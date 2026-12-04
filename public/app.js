@@ -229,7 +229,7 @@
         return el;
       };
       options = h('div', { class: 'options-row' },
-        h('div', { class: 'field' }, h('label', null, 'Passing'), sel('passing', [['noPassOwn', "Can't pass your own marbles"], ['passAny', 'Can pass any marble']])),
+        h('div', { class: 'field' }, h('label', null, 'Passing'), sel('passing', [['noPassOwn', "Can't pass your own marbles"], ['noPassOthers', "Can pass your own, not others'"], ['passAny', 'Can pass any marble']])),
         h('div', { class: 'field' }, h('label', null, 'Marbles each'), sel('marbles', [['4', '4 marbles'], ['5', '5 marbles']])),
         h('div', { class: 'wait-note' }, `Roll a 1 or 6 to come out · 6 rolls again · exact roll to get home · ${online <= 4 ? '4' : '6'}-player board.`));
     }
@@ -906,7 +906,7 @@
         h('span', { class: 'tag' }, `🏠 ${g.home[id]}/${g.M}`)))),
       h('div', { class: 'uno-log wahoo-log' }, g.log.slice(-4).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l))),
       h('div', { class: 'wait-note', style: { fontSize: '0.85rem' } },
-        `Rules: ${g.opts.passing === 'noPassOwn' ? "can't pass your own marbles" : 'can pass any marble'} · ${g.M} marbles each`),
+        `Rules: ${{ noPassOwn: "can't pass your own marbles", noPassOthers: "can pass your own marbles but not others'", passAny: 'can pass any marble' }[g.opts.passing]} · ${g.M} marbles each`),
       hostBar());
 
     const wrap = h('div', null);

@@ -86,7 +86,7 @@ console.log('✓ Oh Hell round sizes');
   let games = 0;
   for (const n of [2, 3, 4, 5, 6]) {
     for (const shortcuts of ['none']) {
-      for (const passing of ['noPassOwn', 'passAny']) {
+      for (const passing of ['noPassOwn', 'noPassOthers', 'passAny']) {
         const marbles = n % 2 ? 5 : 4;
         const ids = Array.from({ length: n }, (_, i) => `p${i}`);
         const st = wahoo.create(ids, { passing, marbles });

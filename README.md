@@ -18,7 +18,7 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - You can never land on your own marble. It takes an exact roll to get into home.
   - No shortcuts: everyone goes all the way around the board.
   - Host options in the lobby:
-    - **Passing:** *Can't pass your own marbles* or *Can pass any marble*.
+    - **Passing:** *Can't pass your own marbles*, *Can pass your own, not others'* (you can still capture by landing exactly on someone), or *Can pass any marble*.
     - **Marbles:** 4 or 5 each.
   - Tap a glowing marble to move it. If it can go more than one place, glowing holes show where it can go, and a red hole means you'll capture someone.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.

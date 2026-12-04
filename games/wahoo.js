@@ -12,7 +12,10 @@
 // - Getting home takes an exact roll.
 // - No shortcuts: everyone goes all the way around the ring.
 // - Host options:
-//     passing:  'noPassOwn' (you can't jump your own marbles) | 'passAny'
+//     passing:  'noPassOwn'    (you can't jump your own marbles; you can jump others')
+//               'noPassOthers' (you can jump your own marbles but not anyone else's —
+//                               you can still capture by landing exactly on them)
+//               'passAny'      (jump anybody)
 //     marbles:  4 or 5 per player
 // - First player with every marble home wins.
 
@@ -36,7 +39,7 @@ function seatLayout(n) {
 function create(playerIds, options = {}) {
   const opts = { ...meta.defaultOptions, ...options };
   delete opts.shortcuts;
-  if (!['noPassOwn', 'passAny'].includes(opts.passing)) opts.passing = 'noPassOwn';
+  if (!['noPassOwn', 'noPassOthers', 'passAny'].includes(opts.passing)) opts.passing = 'noPassOwn';
   opts.marbles = parseInt(opts.marbles, 10) === 5 ? 5 : 4;
   const order = [...playerIds];
   const { size, seats } = seatLayout(order.length);
@@ -114,7 +117,7 @@ function walk(state, seat, pos, steps) {
 function legalMoves(state, pid, d) {
   const seat = state.seatOf[pid];
   const occ = occupancy(state);
-  const noPassOwn = state.opts.passing === 'noPassOwn';
+  const passing = state.opts.passing;
   const moves = [];
   const seen = new Set();
 
@@ -123,10 +126,12 @@ function legalMoves(state, pid, d) {
     const keys = path.map((p) => key(state, pid, p));
     const dest = path[path.length - 1];
     const destKey = keys[keys.length - 1];
-    if (noPassOwn) {
+    if (passing !== 'passAny') {
       for (const kk of keys.slice(0, -1)) {
         const o = occ.get(kk);
-        if (o && o.pid === pid) return;
+        if (!o) continue;
+        if (passing === 'noPassOwn' && o.pid === pid) return;
+        if (passing === 'noPassOthers' && o.pid !== pid) return;
       }
     }
     const o = occ.get(destKey);
