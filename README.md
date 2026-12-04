@@ -1,10 +1,17 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee** and **Oh Hell** for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell** and **Uno** for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
 - **Oh Hell**: 3–7 players. Same rules as cardgames.io: hands go 10 → 1 → 10 (or "down only" / "up only" for a shorter game). Trump is the card turned up after the deal. The dealer bids last and can't make the bids add up to the number of tricks. You must follow suit. You get 1 point per trick, plus 10 if you hit your bid exactly.
+- **Uno**: 2–10 players, standard 108-card deck, 7 cards each, with our house rules:
+  - No stacking: a +2 or +4 makes the next player draw and lose their turn.
+  - If you can't play (or don't want to), you draw until you get a card you can play. You can play that card or keep it and pass.
+  - Press **UNO!** when you're down to one card. You can press it on your turn with two cards left, before playing. If you forget, anyone can hit **Catch!** and you draw 2. You're safe once the next player acts.
+  - No 7-0 swapping and no jump-in.
+  - Wild Draw Four can be played anytime.
+  - The first player to empty their hand wins the round. Round wins are tallied, and you keep dealing new rounds until the host ends the game.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
 
 ---
@@ -58,6 +65,8 @@ npm start          # → http://localhost:3000
 - If you refresh or your connection drops, the page puts you back in your seat. Your identity is remembered in that browser.
 - Someone who joins mid-game watches it and plays in the next one.
 - The host can remove a player (✕ next to their name) or end the game. If a player is removed mid-game, Yahtzee keeps going without them. Oh Hell ends, because a hand can't continue short a player.
+- In Uno, a player who leaves mid-game drops out and the game goes on, as long as at least 2 players are left.
+- Rooms hold up to 10 people.
 - Tap the 💬 button on phones to open players and chat.
 
 ## If someone can't hear the others
@@ -78,6 +87,7 @@ Voice is a mesh: each person sends audio to every other person. That works well 
 server.js          rooms, chat, voice signaling (Express + Socket.IO)
 games/yahtzee.js   Yahtzee rules (server is the referee)
 games/ohhell.js    Oh Hell rules
+games/uno.js       Uno rules (house rules are at the top of the file)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 ```

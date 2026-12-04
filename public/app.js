@@ -137,6 +137,7 @@
     if (!game) main.appendChild(renderLobby());
     else if (game.type === 'yahtzee') main.appendChild(renderYahtzee());
     else if (game.type === 'ohhell') main.appendChild(renderOhHell());
+    else if (game.type === 'uno') main.appendChild(renderUno());
   }
 
   function renderHome() {
@@ -179,12 +180,14 @@
           h('button', { class: 'btn big', onclick: create, style: { marginTop: 'auto' } }, 'Create room'))),
       h('div', { class: 'game-chips' },
         h('span', { class: 'chip' }, '🎲 Yahtzee · 1–8 players'),
-        h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players')));
+        h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players'),
+        h('span', { class: 'chip' }, '🌈 Uno · 2–10 players')));
   }
 
   const GAME_INFO = {
-    yahtzee: { emoji: '🎲', title: 'Yahtzee', desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
-    ohhell: { emoji: '🃏', title: 'Oh Hell', desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
+    yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
+    ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
+    uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
 
   function renderLobby() {
@@ -215,8 +218,12 @@
         h('div', { class: 'wait-note' }, 'Scoring: 1 point per trick, +10 for hitting your bid exactly.'));
     }
 
-    const need = room.gameType === 'ohhell' ? 3 : 1;
-    const max = room.gameType === 'ohhell' ? 7 : 8;
+    if (room.gameType === 'uno') {
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'wait-note' }, 'House rules: no stacking · draw until you can play · press UNO at one card or get caught (+2) · Wild +4 anytime · first to empty their hand wins the round.'));
+    }
+    const need = GAME_INFO[room.gameType].min;
+    const max = GAME_INFO[room.gameType].max;
     const canStart = online >= need && online <= max;
     return h('div', { class: 'lobby' },
       h('div', { class: 'invite' },
@@ -255,6 +262,7 @@
       let score = null;
       if (game && game.type === 'yahtzee' && game.totals[id]) score = game.totals[id].total;
       if (game && game.type === 'ohhell' && id in game.scores) score = game.scores[id];
+      if (game && game.type === 'uno' && id in game.wins) score = `${game.wins[id]} 🏆`;
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
         h('span', { class: 'dot', style: { background: p.color } }),
         h('span', { class: 'name' }, p.name + (id === me ? ' (you)' : '')),
@@ -573,6 +581,149 @@
           h('tbody', null, body.length ? body : h('tr', null, h('td', { colspan: g.order.length + 1 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- Uno ----------
+  let unoPendingWild = null; // card id waiting for a color choice
+  const UNO_COLOR = { R: 'Red', Y: 'Yellow', G: 'Green', B: 'Blue' };
+  const UNO_LABEL = { skip: '⊘', reverse: '⇄', draw2: '+2', wild: '★', wild4: '+4' };
+  const UNO_NAME = { skip: 'Skip', reverse: 'Reverse', draw2: 'Draw Two', wild: 'Wild', wild4: 'Wild Draw Four' };
+
+  function unoCard(c, opts = {}) {
+    const label = UNO_LABEL[c.value] || c.value;
+    const name = c.color === 'W' ? UNO_NAME[c.value] : `${UNO_COLOR[c.color]} ${UNO_NAME[c.value] || c.value}`;
+    return h(opts.onclick ? 'button' : 'div', {
+      class: `ucard uc-${c.color} ${opts.big ? 'big' : ''} ${opts.cls || ''}`,
+      onclick: opts.onclick,
+      'aria-label': name,
+      title: name,
+    },
+    h('span', { class: 'uc-corner' }, label),
+    h('span', { class: 'uc-oval' }, h('span', { class: 'uc-label' }, label)),
+    h('span', { class: 'uc-corner br' }, label));
+  }
+
+  function unoBack(opts = {}) {
+    return h(opts.onclick ? 'button' : 'div', { class: `ucard uc-back ${opts.big ? 'big' : ''} ${opts.cls || ''}`, onclick: opts.onclick, 'aria-label': 'Draw pile' },
+      h('span', { class: 'uc-oval' }, h('span', { class: 'uc-label small' }, opts.text || 'DRAW')));
+  }
+
+  function colorPicker(title, onPick, onCancel) {
+    return h('div', { class: 'overlay', onclick: (e) => { if (onCancel && e.target === e.currentTarget) onCancel(); } },
+      h('div', { class: 'modal', style: { maxWidth: '420px', textAlign: 'center' } },
+        h('h2', { style: { justifyContent: 'center' } }, title),
+        h('div', { class: 'color-grid' }, ['R', 'Y', 'G', 'B'].map((col) =>
+          h('button', { class: `color-btn uc-${col}`, onclick: () => onPick(col) }, UNO_COLOR[col]))),
+        onCancel ? h('div', { class: 'modal-actions', style: { justifyContent: 'center' } }, h('button', { class: 'btn', onclick: onCancel }, 'Cancel')) : null));
+  }
+
+  function renderUno() {
+    const g = game;
+    const playing = g.order.includes(me);
+    const ok = new Set(g.playable);
+    if (unoPendingWild && !ok.has(unoPendingWild)) unoPendingWild = null;
+    const colorName = g.color ? UNO_COLOR[g.color] : 'to be picked';
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Round', h('b', null, String(g.round))),
+      h('div', { class: 'info-pill' }, 'Color', h('span', { class: `color-swatch uc-${g.color || 'W'}` }), h('b', null, colorName)),
+      h('div', { class: 'info-pill', title: g.dir === 1 ? 'Clockwise' : 'Counter-clockwise' }, 'Direction', h('b', { class: 'dir-arrow' }, g.dir === 1 ? '↻' : '↺')),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    // Other players
+    const seats = h('div', { class: 'seats' }, g.seatsFromMe.filter((id) => id !== me).map((id) => {
+      const p = player(id);
+      const n = g.handCounts[id];
+      return h('div', { class: `seat ${g.current === id ? 'turn' : ''}` },
+        h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: p.color } }), p.name,
+          !p.connected ? h('span', { class: 'tag' }, 'away') : null),
+        h('div', { class: 'seat-stats' }, `${n} card${n === 1 ? '' : 's'} · ${g.wins[id]} 🏆`),
+        h('div', { class: 'mini-backs' }, Array.from({ length: Math.min(n, 12) }, () => h('span', { class: 'mini-back uno-back' }))),
+        n === 1 && g.unoCalled[id] ? h('div', { class: 'uno-flag' }, 'UNO!') : null,
+        g.vulnerable === id && playing ? h('button', { class: 'btn catch-btn', onclick: () => act({ type: 'catch', target: id }) }, `🚨 Catch ${p.name}!`) : null);
+    }));
+
+    // Center: draw pile + discard
+    const canDraw = g.myTurn && g.phase === 'playing' && !g.drawnId;
+    const center = h('div', { class: 'uno-center' },
+      h('div', { class: 'pile' },
+        unoBack({ big: true, onclick: canDraw ? () => act({ type: 'draw' }) : undefined, cls: canDraw ? 'glow' : '' }),
+        h('span', { class: 'pile-label' }, `${g.deckCount} left`)),
+      h('div', { class: `pile discard ring-${g.color || 'W'}` },
+        unoCard(g.top, { big: true }),
+        h('span', { class: 'pile-label' }, `Play on ${colorName}`)));
+
+    // Turn message + log
+    let msg;
+    if (g.phase === 'chooseColor') msg = g.myTurn ? 'Pick the starting color!' : `${nameOf(g.current)} is picking the color…`;
+    else if (g.phase === 'playing') {
+      if (g.myTurn) msg = g.drawnId ? 'You drew a card you can play — play it or keep it.' : ok.size ? 'Your turn! Play a matching card or draw.' : 'Nothing matches — tap the deck to draw.';
+      else msg = `${nameOf(g.current)}'s turn`;
+    } else msg = '';
+    const log = h('div', { class: 'uno-log' }, g.log.slice(-3).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l)));
+
+    // My hand + controls
+    let handZone;
+    if (playing && g.hand) {
+      const active = g.myTurn && g.phase === 'playing';
+      const iAmVulnerable = g.vulnerable === me;
+      handZone = h('div', { class: 'hand-zone' },
+        h('div', { class: 'my-stats' },
+          h('span', null, `You: ${g.hand.length} card${g.hand.length === 1 ? '' : 's'}`),
+          h('span', null, `${g.wins[me]} 🏆`),
+          g.hand.length === 1 && g.unoCalled[me] ? h('span', { class: 'uno-flag inline' }, 'UNO!') : null),
+        h('div', { class: 'uno-controls' },
+          g.canUno || iAmVulnerable ? h('button', { class: `btn uno-btn ${iAmVulnerable ? 'urgent' : ''}`, onclick: () => act({ type: 'uno' }) }, 'UNO!') : null,
+          active && g.drawnId ? h('button', { class: 'btn', onclick: () => act({ type: 'pass' }) }, 'Keep it & pass') : null,
+          canDraw ? h('button', { class: 'btn', onclick: () => act({ type: 'draw' }) }, 'Draw') : null),
+        h('div', { class: `hand uno-hand ${active ? 'active' : ''}` }, g.hand.map((c) => {
+          const can = ok.has(c.id);
+          return unoCard(c, {
+            cls: `${active ? (can ? 'ok' : 'no') : ''} ${c.id === g.drawnId ? 'just-drawn' : ''}`,
+            onclick: active && can ? () => {
+              if (c.color === 'W') { unoPendingWild = c.id; render(); return; }
+              act({ type: 'play', card: c.id });
+            } : undefined,
+          });
+        })));
+    } else {
+      handZone = h('div', { class: 'spectator-note' }, "You joined mid-game — you're watching and can play next game.");
+    }
+
+    const table = h('div', { class: 'table uno-table' }, seats, center,
+      msg ? h('div', { class: 'table-msg' }, msg) : null, log, handZone);
+    const wrap = h('div', { class: 'oh' }, info, table);
+
+    if (unoPendingWild) {
+      wrap.appendChild(colorPicker('Pick a color', (col) => {
+        const id = unoPendingWild; unoPendingWild = null;
+        act({ type: 'play', card: id, color: col });
+        render();
+      }, () => { unoPendingWild = null; render(); }));
+    } else if (g.phase === 'chooseColor' && g.myTurn) {
+      wrap.appendChild(colorPicker('The first card is Wild — pick the color', (col) => act({ type: 'chooseStartColor', color: col })));
+    }
+    if (g.phase === 'roundEnd') wrap.appendChild(unoRoundModal());
+    if (g.finished && g.aborted) wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+      h('h2', null, 'Game ended'), h('p', null, 'Not enough players left to keep going.'),
+      h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : null))));
+    return wrap;
+  }
+
+  function unoRoundModal() {
+    const g = game;
+    const w = g.roundWinner;
+    const sorted = [...g.order].sort((a, b) => g.wins[b] - g.wins[a]);
+    const last = g.history[g.history.length - 1];
+    return h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+      h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🎉'), h('h2', null, w === me ? 'You win the round!' : `${nameOf(w)} wins the round!`)),
+      h('table', { class: 'simple' },
+        h('thead', null, h('tr', null, h('th', null, 'Player'), h('th', null, 'Cards left'), h('th', null, 'Rounds won'))),
+        h('tbody', null, sorted.map((id) => h('tr', null, h('td', null, nameOf(id)), h('td', null, String(last.cardsLeft[id] ?? '')), h('td', null, String(g.wins[id])))))),
+      h('div', { class: 'modal-actions' },
+        h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, 'Anyone can deal the next round.'),
+        room.hostId === me ? h('button', { class: 'btn danger', onclick: () => send('endGame') }, 'Back to lobby') : null,
+        h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next round ▶'))));
   }
 
   // ---------- Voice chat (WebRTC mesh; the server only relays signaling) ----------

@@ -8,7 +8,9 @@ const { Server } = require('socket.io');
 const GAMES = {
   yahtzee: require('./games/yahtzee'),
   ohhell: require('./games/ohhell'),
+  uno: require('./games/uno'),
 };
+const MAX_ROOM = 10;
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -33,7 +35,7 @@ const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
 
 const rooms = new Map();
-const COLORS = ['#e4572e', '#2e86ab', '#76b041', '#f2a541', '#9b5de5', '#f15bb5', '#00a6a6', '#8d6e63'];
+const COLORS = ['#e4572e', '#2e86ab', '#76b041', '#f2a541', '#9b5de5', '#f15bb5', '#00a6a6', '#8d6e63', '#c0ca33', '#5c6bc0'];
 
 const publicId = (token) => crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 12);
 
@@ -138,7 +140,14 @@ function startGame(room) {
   if (ids.length < mod.meta.minPlayers) return `${mod.meta.name} needs at least ${mod.meta.minPlayers} players.`;
   if (ids.length > mod.meta.maxPlayers) return `${mod.meta.name} allows at most ${mod.meta.maxPlayers} players.`;
   room.game = mod.create(shuffleCopy(ids), room.options);
+  syncNames(room);
   return null;
+}
+
+// Games that write messages (Uno) look up names here.
+function syncNames(room) {
+  if (!room.game) return;
+  room.game.names = Object.fromEntries(room.players.map((p) => [p.id, p.name]));
 }
 
 function shuffleCopy(a) {
@@ -171,7 +180,7 @@ io.on('connection', (socket) => {
     const id = publicId(token);
     let player = room.players.find((p) => p.id === id);
     if (!player) {
-      if (room.players.length >= 8) return reply(ack, { error: 'This room is full (8 players).' });
+      if (room.players.length >= MAX_ROOM) return reply(ack, { error: `This room is full (${MAX_ROOM} players).` });
       const used = new Set(room.players.map((p) => p.color));
       player = { id, name: cleanName(name), color: COLORS.find((c) => !used.has(c)) || COLORS[0], connected: true, socketId: null };
       room.players.push(player);
@@ -245,6 +254,7 @@ io.on('connection', (socket) => {
     if (!room || !room.game) return reply(ack, { error: 'No game running.' });
     const mod = GAMES[room.game.type];
     if (!room.game.order.includes(player.id)) return reply(ack, { error: "You're watching this game — you'll join the next one." });
+    syncNames(room);
     const res = mod.handle(room.game, player.id, action);
     reply(ack, res);
     if (res.error) return;

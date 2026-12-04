@@ -30,6 +30,55 @@ assert.deepStrictEqual(roundSizes(4, { mode: 'updown', maxCards: 10 }).length, 1
 assert.deepStrictEqual(roundSizes(7, { mode: 'down', maxCards: 10 })[0], 7);
 console.log('✓ Oh Hell round sizes');
 
+// ---- Uno rules: random games straight against the module, checking all 108 cards stay accounted for ----
+{
+  const uno = require('../games/uno');
+  for (const n of [2, 3, 5, 10]) {
+    const ids = Array.from({ length: n }, (_, i) => `p${i}`);
+    const st = uno.create(ids);
+    st.names = Object.fromEntries(ids.map((id) => [id, id]));
+    let rounds = 0; let moves = 0; let catches = 0;
+    while (rounds < 25 && moves < 200000) {
+      moves++;
+      const total = st.deck.length + st.discard.length + ids.reduce((a, id) => a + st.hands[id].length, 0);
+      assert.strictEqual(total, 108, 'card count');
+      if (st.phase === 'roundEnd') { rounds++; assert.strictEqual(uno.handle(st, ids[0], { type: 'next' }).ok, true); continue; }
+      const cur = st.order[st.turn];
+      if (st.phase === 'chooseColor') { assert.ok(uno.handle(st, cur, { type: 'chooseStartColor', color: 'G' }).ok); continue; }
+      // somebody catches a forgetful player half the time
+      if (st.vulnerable && Math.random() < 0.5) {
+        const catcher = ids.find((id) => id !== st.vulnerable);
+        const before = st.hands[st.vulnerable].length;
+        const v = st.vulnerable;
+        assert.ok(uno.handle(st, catcher, { type: 'catch', target: v }).caught);
+        assert.strictEqual(st.hands[v].length, Math.min(before + 2, before + st.deck.length + st.discard.length + 2));
+        catches++;
+        continue;
+      }
+      const v = uno.view(st, cur);
+      if (v.canUno && Math.random() < 0.6) { uno.handle(st, cur, { type: 'uno' }); continue; }
+      // out-of-turn play is rejected
+      const other = ids.find((id) => id !== cur);
+      assert.ok(uno.handle(st, other, { type: 'draw' }).error);
+      if (v.playable.length) {
+        const cid = v.playable[Math.floor(Math.random() * v.playable.length)];
+        const card = st.hands[cur].find((c) => c.id === cid);
+        const res = uno.handle(st, cur, { type: 'play', card: cid, color: card.color === 'W' ? 'R' : undefined });
+        assert.ok(res.ok, res.error);
+      } else if (v.drawnId) {
+        assert.ok(uno.handle(st, cur, { type: 'pass' }).ok);
+      } else {
+        // a non-matching card must be rejected
+        const bad = st.hands[cur].find((c) => !uno.canPlay(st, c));
+        if (bad) assert.ok(uno.handle(st, cur, { type: 'play', card: bad.id }).error);
+        assert.ok(uno.handle(st, cur, { type: 'draw' }).ok);
+      }
+    }
+    assert.strictEqual(rounds, 25, `uno ${n}p finished rounds`);
+    console.log(`✓ Uno rules (${n} players): 25 rounds, ${moves} actions, ${catches} UNO catches, wins:`, ids.map((id) => st.wins[id]).join(','));
+  }
+}
+
 function client(name) {
   const s = io(URL, { transports: ['websocket'], forceNew: true });
   const c = { s, name, token: `tok-${name}-${Math.random()}`, state: null };
@@ -142,6 +191,44 @@ async function playOhHell(clients, options) {
   await host.emit('endGame');
 }
 
+async function playUno(clients) {
+  const host = clients[0];
+  await host.emit('setGame', { gameType: 'uno' });
+  const r = await host.emit('start');
+  assert.ok(r.ok, r.error);
+  let rounds = 0; let actions = 0;
+  while (rounds < 3) {
+    await sleep(2);
+    const g = host.state.game;
+    if (g.phase === 'roundEnd') {
+      rounds++;
+      const rnd = g.round;
+      await clients[2].emit('action', { type: 'next' });
+      await waitFor(() => host.state.game.round > rnd);
+      continue;
+    }
+    const cur = clients.find((c) => c.state.me === g.current);
+    const v = await waitFor(() => cur.state.game.current === cur.state.me && cur.state.game);
+    let res;
+    if (v.phase === 'chooseColor') res = await cur.emit('action', { type: 'chooseStartColor', color: 'B' });
+    else if (v.canUno) res = await cur.emit('action', { type: 'uno' });
+    else if (v.playable.length) {
+      const id = v.playable[0];
+      const card = v.hand.find((c) => c.id === id);
+      res = await cur.emit('action', { type: 'play', card: id, color: card.color === 'W' ? 'Y' : undefined });
+    } else if (v.drawnId) res = await cur.emit('action', { type: 'pass' });
+    else res = await cur.emit('action', { type: 'draw' });
+    assert.ok(res.ok, res.error);
+    actions++;
+    const snap = host.state.game;
+    await waitFor(() => host.state.game !== snap, 3000).catch(() => {});
+  }
+  const g = host.state.game;
+  console.log(`✓ Uno over the network (4p): 3 rounds, ${actions} actions, wins:`, g.order.map((id) => g.wins[id]).join(', '));
+  assert.ok(g.log.length > 0 && !g.log.some((l) => l.includes('Someone')), 'log uses real names');
+  await host.emit('endGame');
+}
+
 (async () => {
   const names = ['Dad', 'Mom', 'Olivia', 'Grandpa'];
   const clients = names.map(client);
@@ -192,6 +279,7 @@ async function playOhHell(clients, options) {
   await playYahtzee(clients);
   await playOhHell(clients, { mode: 'down', maxCards: 5 });
   await playOhHell(clients, { mode: 'updown', maxCards: 3 });
+  await playUno(clients);
 
   clients.forEach((c) => c.s.close());
   console.log('\nAll tests passed.');
