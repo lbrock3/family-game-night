@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno** and **Wahoo** for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo** and **Spades** for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -21,6 +21,15 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
     - **Passing:** *Can't pass your own marbles*, *Can pass your own, not others'* (you can still capture by landing exactly on someone), or *Can pass any marble*.
     - **Marbles:** 4 or 5 each.
   - Tap a glowing marble to move it. If it can go more than one place, glowing holes show where it can go, and a red hole means you'll capture someone.
+- **Spades**: exactly 4 players in two partnerships. Partners sit across from each other, and teams are picked at random when the game starts.
+  - 13 cards each. Spades are always trump, and you must follow suit if you can.
+  - Spades can't be led until one has been played on another suit, unless you hold only spades.
+  - Your team's bid is both partners' bids added together. Make it for 10 points per trick bid. Miss it and you lose 10 per trick bid.
+  - Each extra trick (a "bag") is +1 point, but every 10 bags costs 100 points.
+  - Host options in the lobby:
+    - **Nil bids:** *Nil allowed* (bid 0: +100 if you take no tricks, −100 if you take any); *Nil and blind nil* (cards are dealt face down, and you can bid nil before looking for ±200); or *No nil bids*. Tricks taken by a nil bidder don't count toward the partner's bid; they count as bags.
+    - **Play to:** 250, 300 or 500 points.
+  - The game ends after a hand where a team reaches the target or drops to −200. Higher score wins; a tie plays another hand.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
 
 ---
@@ -75,6 +84,7 @@ npm start          # → http://localhost:3000
 - Someone who joins mid-game watches it and plays in the next one.
 - The host can remove a player (✕ next to their name) or end the game. If a player is removed mid-game, Yahtzee keeps going without them. Oh Hell ends, because a hand can't continue short a player.
 - In Uno, a player who leaves mid-game drops out and the game goes on, as long as at least 2 players are left.
+- In Spades, the game stops if a player leaves, since it needs exactly 4.
 - In Wahoo, a player who leaves mid-game is removed with their marbles, and the game goes on as long as at least 2 players are left.
 - Rooms hold up to 10 people.
 - Tap the 💬 button on phones to open players and chat.
@@ -99,6 +109,8 @@ games/yahtzee.js   Yahtzee rules (server is the referee)
 games/ohhell.js    Oh Hell rules
 games/uno.js       Uno rules (house rules are at the top of the file)
 games/wahoo.js     Wahoo rules (rules and options are at the top of the file)
+games/spades.js    Spades rules and scoring (summary at the top of the file)
+games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 ```

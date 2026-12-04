@@ -139,6 +139,7 @@
     else if (game.type === 'ohhell') main.appendChild(renderOhHell());
     else if (game.type === 'uno') main.appendChild(renderUno());
     else if (game.type === 'wahoo') main.appendChild(renderWahoo());
+    else if (game.type === 'spades') main.appendChild(renderSpades());
   }
 
   function renderHome() {
@@ -183,12 +184,14 @@
         h('span', { class: 'chip' }, '🎲 Yahtzee · 1–8 players'),
         h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players'),
         h('span', { class: 'chip' }, '🌈 Uno · 2–10 players'),
-        h('span', { class: 'chip' }, '🔴 Wahoo · 2–6 players')));
+        h('span', { class: 'chip' }, '🔴 Wahoo · 2–6 players'),
+        h('span', { class: 'chip' }, '♠️ Spades · 4 players')));
   }
 
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
     ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
+    spades: { emoji: '♠️', title: 'Spades', min: 4, max: 4, desc: 'Partners bid together and spades are always trump. Exactly 4 players.' },
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
@@ -232,6 +235,20 @@
         h('div', { class: 'field' }, h('label', null, 'Passing'), sel('passing', [['noPassOwn', "Can't pass your own marbles"], ['noPassOthers', "Can pass your own, not others'"], ['passAny', 'Can pass any marble']])),
         h('div', { class: 'field' }, h('label', null, 'Marbles each'), sel('marbles', [['4', '4 marbles'], ['5', '5 marbles']])),
         h('div', { class: 'wait-note' }, `Roll a 1 or 6 to come out · 6 rolls again · exact roll to get home · ${online <= 4 ? '4' : '6'}-player board.`));
+    }
+    if (room.gameType === 'spades') {
+      const nilSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { nil: e.target.value } }) },
+        h('option', { value: 'nil' }, 'Nil allowed (±100)'),
+        h('option', { value: 'blind' }, 'Nil (±100) and blind nil (±200)'),
+        h('option', { value: 'none' }, 'No nil bids'));
+      nilSel.value = room.options.nil || 'nil';
+      const tSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { target: parseInt(e.target.value, 10) } }) },
+        [500, 300, 250].map((t) => h('option', { value: t }, `${t} points`)));
+      tSel.value = String(room.options.target || 500);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Nil bids'), nilSel),
+        h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
+        h('div', { class: 'wait-note' }, 'Partners sit across from each other (teams are picked at random when the game starts). 10 bags = −100. A team at −200 loses.'));
     }
     if (room.gameType === 'uno') {
       options = h('div', { class: 'options-row' },
@@ -279,8 +296,10 @@
       if (game && game.type === 'ohhell' && id in game.scores) score = game.scores[id];
       if (game && game.type === 'uno' && id in game.wins) score = `${game.wins[id]} 🏆`;
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
+      if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
-        h('span', { class: 'dot', style: { background: game && game.type === 'wahoo' && game.seatOf && id in game.seatOf ? SEAT_COLORS[game.seatOf[id]] : p.color } }),
+        h('span', { class: 'dot', style: { background: game && game.type === 'wahoo' && game.seatOf && id in game.seatOf ? SEAT_COLORS[game.seatOf[id]]
+          : game && game.type === 'spades' && game.order.includes(id) ? TEAM_COLORS[game.teams[0].includes(id) ? 0 : 1] : p.color } }),
         h('span', { class: 'name' }, p.name + (id === me ? ' (you)' : '')),
         inVoice ? h('span', { class: `mic ${speaking && !muted ? 'speaking' : ''}`, title: muted ? 'Muted' : 'In voice' }, muted ? '🔇' : '🎙️') : null,
         id === room.hostId ? h('span', { class: 'tag host' }, 'host') : null,
@@ -740,6 +759,170 @@
         h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, 'Anyone can deal the next round.'),
         room.hostId === me ? h('button', { class: 'btn danger', onclick: () => send('endGame') }, 'Back to lobby') : null,
         h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next round ▶'))));
+  }
+
+  // ---------- Spades ----------
+  const TEAM_COLORS = ['#4fc3f7', '#ffb74d'];
+  function teamName(g, t) {
+    const names = g.teams[t].map(nameOf).join(' & ');
+    if (g.myTeam === null) return names;
+    return t === g.myTeam ? `Us (${names})` : `Them (${names})`;
+  }
+
+  function renderSpades() {
+    const g = game;
+    const playing = g.order.includes(me);
+    const teamIdx = (id) => (g.teams[0].includes(id) ? 0 : 1);
+
+    const scorePill = (t) => h('div', { class: 'info-pill', style: { boxShadow: `inset 0 0 0 2px ${TEAM_COLORS[t]}` } },
+      h('span', null, teamName(g, t)), h('b', null, String(g.score[t])), h('span', { class: 'tag', title: 'Bags (overtricks). 10 bags = −100' }, `${g.bags[t]} bags`));
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Hand', h('b', null, String(g.hand))),
+      scorePill(0), scorePill(1),
+      h('div', { class: 'info-pill' }, 'To', h('b', null, String(g.opts.target))),
+      h('div', { class: 'info-pill' }, g.spadesBroken ? '♠ broken' : '♠ not broken'),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } },
+        h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, '📋 Scores'),
+        hostBar()));
+
+    const teamTricks = (t) => g.teams[t].reduce((a, id) => a + g.tricks[id], 0);
+    const teamBid = (t) => g.teams[t].reduce((a, id) => a + (g.bids[id] || 0), 0);
+    const seatEl2 = (id) => {
+      const p = player(id);
+      const bid = g.bids[id];
+      const t = teamIdx(id);
+      const bidText = bid === null ? (g.current === id && g.phase === 'bidding' ? 'Bidding…' : 'No bid yet') : bid === 0 ? (g.blind[id] ? 'Blind nil' : 'Nil') : `Bid ${bid}`;
+      return h('div', { class: `seat ${g.current === id ? 'turn' : ''}`, style: { borderBottom: `4px solid ${TEAM_COLORS[t]}` } },
+        h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: TEAM_COLORS[t] } }), p.name,
+          g.dealer === id ? h('span', { class: 'dealer-chip', title: 'Dealer' }, 'D') : null,
+          id === g.partner ? h('span', { class: 'tag' }, 'partner') : null,
+          !p.connected ? h('span', { class: 'tag' }, 'away') : null),
+        h('div', { class: 'seat-stats' }, `${bidText} · Won ${g.tricks[id]}`),
+        h('div', { class: 'mini-backs' }, Array.from({ length: Math.min(g.handCounts[id], 13) }, () => h('span', { class: 'mini-back' }))));
+    };
+    const others = g.seatsFromMe.filter((id) => id !== me);
+    const seats = h('div', { class: 'seats' }, others.map(seatEl2));
+
+    let msg = null;
+    if (g.phase === 'trickEnd') msg = `${nameOf(g.trickWinner)} ${g.trickWinner === me ? 'take' : 'takes'} the trick!`;
+    else if (g.phase === 'bidding') msg = g.myTurn ? 'Your bid!' : `${nameOf(g.current)} ${g.current === me ? 'are' : 'is'} bidding…`;
+    else if (g.phase === 'playing' && g.trick.length === 0) msg = g.myTurn ? (g.spadesBroken ? 'Your lead.' : 'Your lead — spades aren\'t broken yet.') : `${nameOf(g.current)} to lead…`;
+    else if (g.phase === 'playing') msg = g.myTurn ? 'Your turn — follow suit if you can.' : `${nameOf(g.current)}'s turn`;
+    const trick = h('div', { class: 'trick-area' },
+      g.trick.map((t) => h('div', { class: `played ${t.pid === g.trickWinner ? 'winner' : ''}` },
+        cardEl(t.card), h('span', { class: 'by', style: { color: TEAM_COLORS[teamIdx(t.pid)] } }, nameOf(t.pid)))),
+      g.trick.length === 0 && msg ? h('div', { class: 'table-msg' }, msg) : null);
+    const trickMsg = g.trick.length && msg ? h('div', { class: 'table-msg', style: { fontSize: g.phase === 'trickEnd' ? '1.3rem' : '1rem' } }, msg) : null;
+
+    // Bidding
+    let bidPanel = null;
+    if (g.phase === 'bidding' && playing && !g.revealed) {
+      bidPanel = h('div', { class: 'bid-panel' },
+        h('h3', null, 'Your cards are face down'),
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn primary', onclick: () => act({ type: 'reveal' }) }, '👀 Look at my cards'),
+          g.myTurn ? h('button', { class: 'btn danger', onclick: () => { if (confirm('Bid BLIND NIL without looking? +200 if you take no tricks, −200 if you take any.')) act({ type: 'bid', bid: 0, blind: true }); } }, '🙈 Bid blind nil') : null),
+        h('div', { class: 'bid-note' }, g.myTurn ? 'Blind nil (±200) is only possible before you look.' : 'You can look now, or wait — blind nil (±200) is only possible before you look.'));
+    } else if (g.phase === 'bidding' && g.myTurn) {
+      const partnerBid = g.bids[g.partner];
+      bidPanel = h('div', { class: 'bid-panel' },
+        h('h3', null, 'How many tricks will you take?'),
+        h('div', { class: 'bid-buttons' },
+          g.opts.nil !== 'none' ? h('button', { class: 'btn danger', title: '+100 if you take no tricks, −100 if you take any', onclick: () => act({ type: 'bid', bid: 0 }) }, 'Nil') : null,
+          Array.from({ length: 13 }, (_, i) => i + 1).map((b) => h('button', { class: 'btn primary', onclick: () => act({ type: 'bid', bid: b }) }, String(b)))),
+        h('div', { class: 'bid-note' }, partnerBid === null ? "Your partner hasn't bid yet." : `Your partner bid ${partnerBid === 0 ? (g.blind[g.partner] ? 'blind nil' : 'nil') : partnerBid}.`));
+    }
+
+    // My hand
+    let handZone;
+    if (playing) {
+      const active = g.phase === 'playing' && g.myTurn;
+      const ok = new Set(g.playable);
+      const myBid = g.bids[me];
+      const t = g.myTeam;
+      handZone = h('div', { class: 'hand-zone' },
+        h('div', { class: 'my-stats' },
+          g.dealer === me ? h('span', { class: 'dealer-chip', title: 'Dealer' }, 'D') : null,
+          h('span', null, `Your bid: ${myBid === null ? '—' : myBid === 0 ? (g.blind[me] ? 'blind nil' : 'nil') : myBid}`),
+          h('span', null, `Won: ${g.tricks[me]}`),
+          g.phase !== 'bidding' ? h('span', { class: 'tag', style: { background: 'rgba(79,195,247,.2)', color: '#cdefff' } }, `Team: ${teamTricks(t)} of ${teamBid(t)}`) : null),
+        g.myCards
+          ? h('div', { class: `hand ${active ? 'active' : ''}` }, g.myCards.map((c) => {
+            const id = cid(c);
+            const can = ok.has(id);
+            return cardEl(c, { cls: active ? (can ? 'ok' : 'no') : '', onclick: active && can ? () => act({ type: 'play', card: id }) : undefined });
+          }))
+          : h('div', { class: 'hand' }, Array.from({ length: 13 }, () => h('div', { class: 'card card-back' }))));
+    } else {
+      handZone = h('div', { class: 'spectator-note' }, "You're watching this game — Spades is exactly 4 players.");
+    }
+
+    const table = h('div', { class: 'table' }, seats, trick, trickMsg, bidPanel, handZone);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.phase === 'roundEnd') wrap.appendChild(spadesHandModal(false));
+    if (g.finished) {
+      if (g.aborted) wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' }, h('h2', null, 'Game ended'),
+        h('p', null, 'A player left, so the game had to stop.'),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : null))));
+      else wrap.appendChild(spadesHandModal(true));
+    } else if (showScores) wrap.appendChild(spadesScores());
+    return wrap;
+  }
+
+  function spadesTeamRows(g, last) {
+    return [0, 1].map((t) => {
+      const r = last.teams[t];
+      const nilText = r.nils.map((n) => `${nameOf(n.id)} ${n.blind ? 'blind nil' : 'nil'} ${n.ok ? '✓' : '✗'} (${n.pts > 0 ? '+' : ''}${n.pts})`).join(', ');
+      return h('tr', null,
+        h('td', { style: { color: TEAM_COLORS[t], fontWeight: 800 } }, teamName(g, t)),
+        h('td', null, r.contract ? `${r.made} of ${r.contract}` : '—'),
+        h('td', { class: r.contract && r.made < r.contract ? 'miss-cell' : 'made-cell' }, r.contract ? `${r.contractPts > 0 ? '+' : ''}${r.contractPts}` : '—'),
+        h('td', null, nilText || '—'),
+        h('td', null, `+${r.bagsAdded}${r.bagPenalty ? ' (−100 for 10 bags!)' : ''}`),
+        h('td', null, h('b', null, `${r.points > 0 ? '+' : ''}${r.points}`)),
+        h('td', null, h('b', null, String(r.total))));
+    });
+  }
+
+  function spadesHandModal(final) {
+    const g = game;
+    const last = g.history[g.history.length - 1];
+    const head = h('thead', null, h('tr', null, ['Team', 'Tricks', 'Contract', 'Nil', 'Bags', 'Hand', 'Total'].map((x) => h('th', null, x))));
+    let title;
+    if (final) {
+      const w = g.winningTeam;
+      title = g.myTeam === null ? `${teamName(g, w)} win!` : w === g.myTeam ? 'Your team wins! 🎉' : `${teamName(g, w)} win`;
+    } else title = `Hand ${last.hand} results`;
+    return h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+      final ? h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)) : h('h2', null, title),
+      h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' }, head, h('tbody', null, spadesTeamRows(g, last)))),
+      h('div', { class: 'modal-actions' },
+        final
+          ? (room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`))
+          : [
+            h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, `Playing to ${g.opts.target}. Anyone can deal.`),
+            h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+            h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next hand ▶')])));
+  }
+
+  function spadesScores() {
+    const g = game;
+    const rows = g.history.map((hh) => h('tr', null,
+      h('td', null, String(hh.hand)),
+      [0, 1].map((t) => {
+        const r = hh.teams[t];
+        const bids = g.teams[t].map((id) => (hh.bids[id] === 0 ? (hh.blind[id] ? 'BN' : 'N') : hh.bids[id])).join('+');
+        return h('td', null, `${bids} → ${g.teams[t].reduce((a, id) => a + hh.tricks[id], 0)} · `, h('b', null, `${r.points > 0 ? '+' : ''}${r.points}`), ` = ${r.total}`);
+      })));
+    return h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) { showScores = false; render(); } } },
+      h('div', { class: 'modal' },
+        h('h2', null, '📋 Scoreboard'),
+        h('p', { class: 'wait-note' }, 'Each cell: bids → tricks taken · points this hand = total. N = nil, BN = blind nil.'),
+        h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' },
+          h('thead', null, h('tr', null, h('th', null, 'Hand'), [0, 1].map((t) => h('th', { style: { color: TEAM_COLORS[t] } }, teamName(g, t))))),
+          h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 3 }, 'No hands finished yet.'))),
+          h('tfoot', null, h('tr', null, h('td', null, 'Total'), [0, 1].map((t) => h('td', null, `${g.score[t]} (${g.bags[t]} bags)`)))))),
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
   }
 
   // ---------- Wahoo ----------

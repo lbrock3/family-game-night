@@ -132,6 +132,79 @@ console.log('✓ Oh Hell round sizes');
   console.log(`✓ Wahoo rules: ${games} full games played to a win`);
 }
 
+// ---- Spades rules ----
+{
+  const sp = require('../games/spades');
+  // scoring unit checks
+  const mk = (bids, tricks, blind = {}) => {
+    const st = sp.create(['a', 'b', 'c', 'd'], { nil: 'blind' });
+    st.bids = bids; st.tricks = tricks; st.blind = { a: false, b: false, c: false, d: false, ...blind };
+    return st;
+  };
+  let st = mk({ a: 4, b: 2, c: 3, d: 3 }, { a: 5, b: 2, c: 3, d: 3 });
+  let r = sp.scoreHand(st);
+  assert.strictEqual(r.teams[0].points, 71); // bid 7, took 8: 70 + 1 bag
+  assert.strictEqual(r.teams[1].points, 50); // bid 5, took 5
+  st = mk({ a: 4, b: 2, c: 3, d: 3 }, { a: 5, b: 1, c: 3, d: 4 });
+  r = sp.scoreHand(st);
+  assert.strictEqual(r.teams[0].points, 71);
+  assert.strictEqual(r.teams[1].points, 50); // bid 5, took 5
+  st = mk({ a: 0, b: 4, c: 5, d: 4 }, { a: 0, b: 3, c: 6, d: 4 });
+  r = sp.scoreHand(st);
+  assert.strictEqual(r.teams[0].points, 100 + 51); // nil made + bid 5 took 6
+  assert.strictEqual(r.teams[1].points, -80); // bid 8 took 7
+  st = mk({ a: 0, b: 4, c: 5, d: 4 }, { a: 2, b: 3, c: 4, d: 4 }, { a: true });
+  r = sp.scoreHand(st);
+  assert.strictEqual(r.teams[0].points, -200 - 50 + 2); // blind nil failed, bid 5 took 4 (set), nil's 2 tricks are bags
+  st = mk({ a: 3, b: 3, c: 3, d: 3 }, { a: 5, b: 1, c: 4, d: 3 });
+  st.bags = [8, 0];
+  r = sp.scoreHand(st);
+  assert.strictEqual(r.teams[0].points, 60 + 3 - 100); // 3 bags pushes 8 -> 11: -100, 1 left
+  assert.strictEqual(st.bags[0], 1);
+  console.log('✓ Spades scoring rules');
+
+  // random full games
+  for (const nil of ['none', 'nil', 'blind']) {
+    const ids = ['a', 'b', 'c', 'd'];
+    const g = sp.create(ids, { nil, target: 250 });
+    let hands = 0; let guard = 0;
+    while (!g.finished && guard++ < 100000) {
+      if (g.phase === 'trickEnd') { sp.resume(g); continue; }
+      if (g.phase === 'roundEnd') {
+        hands++;
+        const last = g.history[g.history.length - 1];
+        assert.strictEqual(Object.values(last.tricks).reduce((a, b) => a + b, 0), 13);
+        assert.ok(sp.handle(g, 'b', { type: 'next' }).ok);
+        continue;
+      }
+      const cur = g.order[g.turn];
+      if (g.phase === 'bidding') {
+        if (nil === 'blind' && !g.revealed[cur] && Math.random() < 0.1) { assert.ok(sp.handle(g, cur, { type: 'bid', bid: 0, blind: true }).ok); continue; }
+        if (!g.revealed[cur]) {
+          assert.ok(sp.handle(g, cur, { type: 'bid', bid: 3 }).error, 'must look first');
+          sp.handle(g, cur, { type: 'reveal' });
+        }
+        if (nil === 'none') assert.ok(sp.handle(g, cur, { type: 'bid', bid: 0 }).error, 'nil off');
+        const sp_ = g.hands[cur].filter((c) => c.s === 'S' || c.r >= 13).length;
+        const bid = nil !== 'none' && sp_ === 0 ? 0 : Math.max(1, sp_);
+        const res = sp.handle(g, cur, { type: 'bid', bid });
+        assert.ok(res.ok, res.error);
+        continue;
+      }
+      const legal = sp.playable(g, cur);
+      if (g.trick.length === 0 && !g.spadesBroken && g.hands[cur].some((c) => c.s !== 'S')) {
+        const sc = g.hands[cur].find((c) => c.s === 'S');
+        if (sc) assert.ok(sp.handle(g, cur, { type: 'play', card: `${sc.r}${sc.s}` }).error, 'spades not broken');
+      }
+      const res = sp.handle(g, cur, { type: 'play', card: legal[Math.floor(Math.random() * legal.length)] });
+      assert.ok(res.ok, res.error);
+    }
+    assert.ok(g.finished);
+    assert.ok(g.score[g.winningTeam] > g.score[1 - g.winningTeam]);
+    console.log(`✓ Spades random game (nil: ${nil}): ${hands + 1} hands, final ${g.score[0]} – ${g.score[1]}`);
+  }
+}
+
 function client(name) {
   const s = io(URL, { transports: ['websocket'], forceNew: true });
   const c = { s, name, token: `tok-${name}-${Math.random()}`, state: null };
@@ -315,6 +388,54 @@ async function playWahoo(clients) {
   await host.emit('endGame');
 }
 
+async function playSpades(clients) {
+  const host = clients[0];
+  await host.emit('setGame', { gameType: 'spades', options: { nil: 'blind', target: 250 } });
+  const r = await host.emit('start');
+  assert.ok(r.ok, r.error);
+  await waitFor(() => clients.every((c) => c.state.game && c.state.game.type === 'spades'));
+  let actions = 0; let hands = 0;
+  while (!host.state.game.finished && actions < 20000) {
+    await sleep(2);
+    const g = host.state.game;
+    if (g.phase === 'trickEnd') { await waitFor(() => host.state.game.phase !== 'trickEnd', 4000); continue; }
+    if (g.phase === 'roundEnd') {
+      hands++;
+      const h0 = g.hand;
+      await clients[3].emit('action', { type: 'next' });
+      await waitFor(() => host.state.game.hand > h0);
+      continue;
+    }
+    const cur = clients.find((c) => c.state.me === g.current);
+    const v = await waitFor(() => cur.state.game.current === cur.state.me && cur.state.game);
+    let res;
+    if (v.phase === 'bidding') {
+      if (!v.revealed) {
+        // the cards are hidden from everyone until they look
+        assert.strictEqual(v.myCards, null);
+        res = await cur.emit('action', { type: 'reveal' });
+        await waitFor(() => cur.state.game.revealed);
+        continue;
+      }
+      const vv = cur.state.game;
+      const n = vv.myCards.filter((c) => c.s === 'S' || c.r >= 13).length;
+      res = await cur.emit('action', { type: 'bid', bid: Math.max(1, n) });
+    } else {
+      res = await cur.emit('action', { type: 'play', card: v.playable[0] });
+    }
+    assert.ok(res.ok, res.error);
+    actions++;
+    const snap = host.state.game;
+    await waitFor(() => host.state.game !== snap, 3000).catch(() => {});
+  }
+  const g = host.state.game;
+  assert.ok(g.finished, 'spades finished');
+  // other players never see your cards
+  assert.ok(clients.every((c) => !('hands' in c.state.game)));
+  console.log(`✓ Spades over the network (4p, to 250): ${hands + 1} hands, ${actions} actions, final ${g.score[0]} – ${g.score[1]}`);
+  await host.emit('endGame');
+}
+
 (async () => {
   const names = ['Dad', 'Mom', 'Olivia', 'Grandpa'];
   const clients = names.map(client);
@@ -367,6 +488,7 @@ async function playWahoo(clients) {
   await playOhHell(clients, { mode: 'updown', maxCards: 3 });
   await playUno(clients);
   await playWahoo(clients);
+  await playSpades(clients);
 
   clients.forEach((c) => c.s.close());
   console.log('\nAll tests passed.');

@@ -11,6 +11,7 @@ const GAMES = {
   ohhell: require('./games/ohhell'),
   uno: require('./games/uno'),
   wahoo: require('./games/wahoo'),
+  spades: require('./games/spades'),
 };
 const MAX_ROOM = 10;
 

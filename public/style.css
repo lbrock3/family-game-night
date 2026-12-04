@@ -393,3 +393,6 @@ table.simple tfoot td { font-weight: 800; font-size: 1.05rem; }
 @media (max-width: 980px) {
   .wahoo { grid-template-columns: 1fr; }
 }
+
+/* ---------- Spades ---------- */
+.card.card-back { background: repeating-linear-gradient(45deg, #7a2732, #7a2732 6px, #9a3542 6px, #9a3542 12px); border: 4px solid #fff; }
