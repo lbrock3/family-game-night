@@ -107,6 +107,8 @@ npm start          # → http://localhost:3000
 
 **In the lobby**, games are grouped into dice & board games and card games. A game that doesn't fit the number of people in the room is grayed out and says why, for example "Needs 4 players." The Start button stays at the bottom of the screen so the host never has to scroll for it.
 
+**On an iPad or iPhone**, you can tap Safari's Share button and choose **Add to Home Screen**. Game Night then opens full-screen from its own icon, like an app.
+
 **Good to know**
 - If you refresh or your connection drops, the page puts you back in your seat. Your identity is remembered in that browser.
 - Someone who joins mid-game watches it and plays in the next one.
