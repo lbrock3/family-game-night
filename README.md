@@ -99,6 +99,14 @@ npm start          # → http://localhost:3000
 3. The host (whoever created the room) picks the game and clicks **Start**.
 4. Click **🎙️ Join voice** to talk. Use the mic button to mute and ✕ to leave voice.
 
+**Buttons in the top bar** (once you're in a room):
+- **📖 Rules:** a plain-language how-to-play sheet for the current game. In the lobby, the **How to play** button shows the rules for the selected game.
+- **A+ Larger text:** makes text, cards, dice and buttons bigger. Each person's choice is remembered on their device.
+- **🔔 Sound:** a gentle chime and a big "Your turn!" banner when it's your turn. Turn the chime off with this button. If you're on another browser tab, the tab title also flashes.
+- **🚪 Leave:** leave the room.
+
+**In the lobby**, games are grouped into dice & board games and card games. A game that doesn't fit the number of people in the room is grayed out and says why, for example "Needs 4 players." The Start button stays at the bottom of the screen so the host never has to scroll for it.
+
 **Good to know**
 - If you refresh or your connection drops, the page puts you back in your seat. Your identity is remembered in that browser.
 - Someone who joins mid-game watches it and plays in the next one.

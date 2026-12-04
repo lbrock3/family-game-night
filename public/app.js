@@ -22,6 +22,12 @@
     return el;
   }
   const $ = (id) => document.getElementById(id);
+  // Button with an icon and a label; the label can be hidden on small phones (the title keeps it accessible).
+  function setBtn(el, ico, lbl) {
+    el.replaceChildren(h('span', { class: 'ico' }, ico), h('span', { class: 'lbl' }, lbl));
+    el.title = lbl;
+    el.setAttribute('aria-label', lbl);
+  }
 
   // ---------- Identity ----------
   function randomToken() {
@@ -90,10 +96,74 @@
 
   socket.on('state', (s) => {
     const prevGame = game;
+    const before = needsMe(prevGame);
     me = s.me; room = s.room; game = s.game;
     if (!game || !prevGame || prevGame.type !== game.type) showScores = false;
     render();
+    if (!before && needsMe(game)) alertTurn(game);
   });
+
+  // ---------- "Your turn" alerts ----------
+  let soundOn = store.get('fgn_sound', '1') === '1';
+  let audioCtx = null;
+  function updateSoundBtn() {
+    const b = document.getElementById('soundBtn');
+    if (!b) return;
+    setBtn(b, soundOn ? '🔔' : '🔕', soundOn ? 'Sound on' : 'Sound off');
+    b.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  }
+  // Is this player being waited on right now?
+  function needsMe(g) {
+    if (!g || g.finished) return false;
+    if (g.type === 'hearts' && g.phase === 'passing') return !!(g.myCards && !g.myPass);
+    return !!g.myTurn;
+  }
+  function chime() {
+    if (!soundOn) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = audioCtx || new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      [[660, 0], [880, 0.16]].forEach(([f, d]) => {
+        const o = audioCtx.createOscillator();
+        const gn = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = f;
+        gn.gain.setValueAtTime(0.0001, t0 + d);
+        gn.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.45);
+        o.connect(gn).connect(audioCtx.destination);
+        o.start(t0 + d);
+        o.stop(t0 + d + 0.5);
+      });
+    } catch { /* sound is optional */ }
+  }
+  let titleTimer = null;
+  function alertTurn(g) {
+    const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass' : 'Your turn!';
+    const el = $('turnAlert');
+    el.textContent = text;
+    el.hidden = false;
+    el.classList.remove('show');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.hidden = true; }, 2200);
+    chime();
+    if (document.hidden && !titleTimer) {
+      let on = false;
+      titleTimer = setInterval(() => { on = !on; document.title = on ? '● Your turn!' : 'Family Game Night'; }, 900);
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && titleTimer) { clearInterval(titleTimer); titleTimer = null; document.title = 'Family Game Night'; }
+  });
+  // Unlock audio on the first tap (browsers require a click before sound can play).
+  document.addEventListener('click', () => {
+    if (!soundOn || audioCtx) return;
+    try { const Ctx = window.AudioContext || window.webkitAudioContext; audioCtx = new Ctx(); } catch { /* ignore */ }
+  }, { once: true });
   socket.on('chat:history', (msgs) => { chat = msgs; renderChat(); });
   socket.on('chat', (m) => {
     chat.push(m);
@@ -128,6 +198,9 @@
     $('topVoice').hidden = !inRoom;
     $('sidebar').hidden = !inRoom;
     $('sidebarToggle').hidden = !inRoom;
+    $('rulesBtn').hidden = !inRoom;
+    $('soundBtn').hidden = !inRoom;
+    $('leaveBtn').hidden = !inRoom;
     const main = $('main');
     main.replaceChildren();
     if (!inRoom) { main.appendChild(renderHome()); return; }
@@ -194,6 +267,10 @@
         h('span', { class: 'chip' }, '🍸 Gin Rummy · 2 players')));
   }
 
+  const GAME_GROUPS = [
+    ['Dice & board games', ['yahtzee', 'wahoo']],
+    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'gin']],
+  ];
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
     ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
@@ -209,12 +286,25 @@
     const isHost = room.hostId === me;
     const online = room.players.filter((p) => p.connected).length;
     const inviteUrl = `${location.origin}${location.pathname}?room=${room.code}`;
-    const picker = h('div', { class: 'game-picker' },
-      Object.entries(GAME_INFO).map(([id, g]) => h('button', {
-        class: `game-option ${room.gameType === id ? 'selected' : ''}`,
+    const fits = (g) => online >= g.min && online <= g.max;
+    const playersText = (g) => (g.min === g.max ? `${g.min} players` : `${g.min}–${g.max} players`);
+    const tile = (id) => {
+      const g = GAME_INFO[id];
+      const ok = fits(g);
+      return h('button', {
+        class: `game-tile ${room.gameType === id ? 'selected' : ''} ${ok ? '' : 'unfit'}`,
         disabled: !isHost,
+        'aria-pressed': room.gameType === id ? 'true' : 'false',
         onclick: () => send('setGame', { gameType: id }),
-      }, h('span', { class: 'emoji' }, g.emoji), h('span', { class: 'title' }, g.title), h('span', { class: 'desc' }, g.desc))));
+      },
+      h('span', { class: 'emoji' }, g.emoji),
+      h('span', { class: 'title' }, g.title),
+      h('span', { class: 'tile-players' }, ok ? playersText(g) : online < g.min ? `Needs ${g.min}${g.min === g.max ? '' : '+'} players` : `Max ${g.max} players`));
+    };
+    const picker = h('div', { class: 'picker-groups' },
+      GAME_GROUPS.map(([label, ids]) => h('div', { class: 'picker-group' },
+        h('div', { class: 'picker-label' }, label),
+        h('div', { class: 'game-tiles' }, ids.map(tile)))));
 
     let options = null;
     if (room.gameType === 'ohhell') {
@@ -283,18 +373,28 @@
     const need = GAME_INFO[room.gameType].min;
     const max = GAME_INFO[room.gameType].max;
     const canStart = online >= need && online <= max;
+    const sel = GAME_INFO[room.gameType];
+    let startNote;
+    if (canStart) startNote = `${online} player${online === 1 ? '' : 's'} ready.`;
+    else if (online < need) startNote = `${sel.title} needs ${need === max ? 'exactly' : 'at least'} ${need} players — ${online} ${online === 1 ? 'is' : 'are'} here. Invite more, or pick another game.`;
+    else startNote = `${sel.title} allows at most ${max} players — ${online} are here. Pick another game.`;
     return h('div', { class: 'lobby' },
       h('div', { class: 'invite' },
-        h('div', null, h('div', { style: { color: 'var(--muted)', fontWeight: 700 } }, 'Room code'), h('div', { class: 'big-code' }, room.code)),
-        h('div', { style: { flex: 1, minWidth: '200px' } }, 'Send this code or the invite link to the family. Everyone types their name, enters the code, and lands here.'),
+        h('div', null, h('div', { class: 'invite-label' }, 'Room code'), h('div', { class: 'big-code' }, room.code)),
+        h('div', { class: 'invite-text' }, 'Send this code or the invite link to the family. Everyone types their name and the code to join.'),
         h('button', { class: 'btn primary', onclick: () => copyText(inviteUrl, 'Invite link copied!') }, '🔗 Copy invite link')),
-      h('h2', null, isHost ? 'Pick a game' : 'Game'),
+      h('h2', null, isHost ? 'Pick a game' : `${player(room.hostId).name} is picking the game`),
       picker,
-      options,
-      h('div', { class: 'lobby-head' },
-        h('div', { class: 'wait-note' }, `${online} player${online === 1 ? '' : 's'} here. ${isHost ? '' : `Waiting for ${player(room.hostId).name} to start…`}`),
+      h('div', { class: 'game-details' },
+        h('div', { class: 'details-head' },
+          h('span', { class: 'emoji' }, sel.emoji),
+          h('div', null, h('div', { class: 'title' }, sel.title), h('div', { class: 'desc' }, sel.desc)),
+          h('button', { class: 'btn', onclick: () => openRules(room.gameType, room.options) }, '📖 How to play')),
+        options),
+      h('div', { class: 'start-bar' },
+        h('div', { class: `start-note ${canStart ? '' : 'warn'}` }, isHost ? startNote : `${startNote} Waiting for ${player(room.hostId).name} to start…`),
         isHost ? h('button', { class: 'btn good big', disabled: !canStart, onclick: () => send('start') },
-          canStart ? `Start ${GAME_INFO[room.gameType].title} ▶` : `Need ${need}–${max} players`) : null));
+          canStart ? `Start ${sel.title} ▶` : `Can't start yet`) : null));
   }
 
   function copyText(text, msg) {
@@ -788,6 +888,80 @@
         room.hostId === me ? h('button', { class: 'btn danger', onclick: () => send('endGame') }, 'Back to lobby') : null,
         h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next round ▶'))));
   }
+
+  // ---------- How to play ----------
+  function rulesFor(type, o = {}) {
+    switch (type) {
+      case 'yahtzee': return [
+        ['Goal', ['Get the highest total score after 13 rounds.']],
+        ['Your turn', ['Press Roll. You get up to 3 rolls.', 'Tap a die to hold it (it lifts up and says HELD). Held dice are not rolled again.', 'When you’re happy, tap a number on your column of the scorecard to score it. Each box can be used once.']],
+        ['Scoring', ['Ones–Sixes: add up only that number.', 'Score 63 or more in the top section for a 35-point bonus.', '3 of a Kind / 4 of a Kind: add up all five dice.', 'Full House (3 + 2) = 25 · Small Straight (4 in a row) = 30 · Large Straight (5 in a row) = 40.', 'YAHTZEE (all five the same) = 50. Each extra Yahtzee is a 100-point bonus.', 'Chance: add up all five dice — use it for anything.', 'If nothing fits, you must put a 0 in a box (you’ll be asked to confirm).']],
+      ];
+      case 'wahoo': return [
+        ['Goal', [`Be the first to move all ${o.marbles || 4} of your marbles around the board and into your home row.`]],
+        ['Your turn', ['Press Roll, then tap a glowing marble to move it.', 'Roll a 1 or a 6 to bring a marble out of your base onto your start hole.', 'Rolling a 6 gives you another roll.', 'If no marble can move, your turn passes automatically.']],
+        ['Rules', ['Landing exactly on someone else’s marble sends it back to their base.', 'You can never land on your own marble.',
+          o.passing === 'passAny' ? 'You can jump over any marble.' : o.passing === 'noPassOthers' ? 'You can jump over your own marbles, but not anyone else’s.' : 'You can’t jump over your own marbles (you can jump other players’).',
+          'You need the exact number to move into your home row.']],
+      ];
+      case 'uno': return [
+        ['Goal', ['Be the first to play all your cards.']],
+        ['Your turn', ['Play a card that matches the color, number or symbol on the pile (bright cards are playable).', 'Wild cards can always be played — then pick the color.', 'Can’t play? Tap the deck. You keep drawing until you get a card you can play, then play it or keep it.']],
+        ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
+        ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
+      ];
+      case 'hearts': return [
+        ['Goal', ['Take as few points as possible. When someone reaches 100, the lowest score wins.']],
+        ['Passing', ['Before each hand, tap 3 cards to pass, then press Pass. Direction rotates: left, right, across, then no pass.']],
+        ['Playing', ['Whoever has the 2♣ leads it.', 'Follow the suit that was led if you can. The highest card of that suit takes the trick.', 'You can’t lead hearts until a heart has been played.', 'No hearts or Q♠ on the very first trick (unless you have nothing else).']],
+        ['Points', ['Each heart = 1 point. Queen of Spades = 13 points.', 'Shoot the moon: take ALL the hearts and the Q♠, and everyone else gets 26 instead of you.']],
+      ];
+      case 'spades': return [
+        ['Goal', [`You and your partner (across from you) play as a team. First team to ${o.target || 500} wins.`]],
+        ['Bidding', ['Guess how many tricks you’ll take. Your bid and your partner’s are added together.',
+          o.nil === 'none' ? 'Every bid must be at least 1.' : 'Nil: bid that you’ll take no tricks at all (+100 if you do it, −100 if not).',
+          o.nil === 'blind' ? 'Blind nil: before looking at your cards, bid nil for ±200.' : null].filter(Boolean)],
+        ['Playing', ['Follow the suit that was led if you can.', 'Spades always win over other suits. You can’t lead a spade until one has been played on another suit.']],
+        ['Scoring', ['Make your team’s bid: 10 points per trick bid, +1 for each extra trick.', 'Miss it: lose 10 points per trick bid.', 'Extra tricks are “bags” — every 10 bags costs 100 points.', 'A team that drops to −200 loses.']],
+      ];
+      case 'ohhell': return [
+        ['Goal', ['Bid exactly how many tricks you’ll take each hand — no more, no less.']],
+        ['Each hand', ['The number of cards changes every hand.', 'The card turned up shows the trump suit — trump beats every other suit.', 'Everyone bids. The dealer bids last and can’t make the bids add up to the number of cards.']],
+        ['Playing', ['Follow the suit that was led if you can. Highest trump wins, otherwise the highest card of the suit led.']],
+        ['Scoring', ['1 point for every trick you take, plus 10 if you take exactly what you bid.']],
+      ];
+      case 'rummy': return [
+        ['Goal', ['Be the first to get rid of all your cards.']],
+        ['Your turn', ['1. Draw: tap the deck, or tap the top discard to take it.', '2. Lay down (optional): tap cards to select them, then press Meld selected. To add cards to a meld already on the table, select them and tap that meld.', '3. Discard: select one card and press Discard selected.']],
+        ['Melds', ['A set: 3 or 4 cards of the same number (7♠ 7♥ 7♦).', 'A run: 3 or more in a row in the same suit (4♥ 5♥ 6♥).', 'Aces can be low (A-2-3) or high (Q-K-A).']],
+        ['Scoring', [`Going out scores the cards left in everyone else’s hands: Ace 1, J/Q/K 10, others their number. ${o.length === 'tally' ? 'We just count who wins each hand.' : `First to ${o.length || 100} wins.`}`]],
+      ];
+      case 'gin': return [
+        ['Goal', ['Make sets and runs in your hand and knock before your opponent.']],
+        ['Your turn', ['Draw from the deck or take the top discard, then pick one card to discard.', 'Your hand is sorted into melds for you. The cards that don’t fit are “deadwood”.']],
+        ['Knocking', ['When your deadwood adds up to 10 or less, a Knock button appears — press it to end the hand.', 'With 0 deadwood you get the GIN! button: +25 bonus.', 'Your opponent can add their loose cards onto your melds. If they end up with less (or equal) deadwood than you, they “undercut” you and get +25.']],
+        ['Scoring', [`Ace 1, J/Q/K 10, others their number. ${o.length === 'tally' ? 'We just count who wins each hand.' : `First to ${o.length || 100} wins.`}`]],
+      ];
+      default: return [];
+    }
+  }
+
+  function openRules(type, opts) {
+    const info = GAME_INFO[type];
+    if (!info) return;
+    const sections = rulesFor(type, opts || {});
+    const close = () => closeRules();
+    const modal = h('div', { class: 'overlay rules-overlay', onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+      h('div', { class: 'modal rules-modal', role: 'dialog', 'aria-label': `How to play ${info.title}` },
+        h('h2', null, `${info.emoji} How to play ${info.title}`),
+        sections.map(([head, items]) => h('section', { class: 'rules-section' },
+          h('h3', null, head),
+          h('ul', null, items.map((t) => h('li', null, t))))),
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary big', onclick: close }, 'Got it'))));
+    $('rulesHost').replaceChildren(modal);
+  }
+  function closeRules() { $('rulesHost').replaceChildren(); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRules(); });
 
   // ---------- Rummy & Gin Rummy ----------
   let rumSel = new Set();
@@ -1560,7 +1734,7 @@
     $('voiceMuteBtn').classList.toggle('on', !voice.muted);
     $('voiceMuteBtn').classList.add('voice-btn');
     const others = room ? room.voice.filter((id) => id !== me).length : 0;
-    joinBtn.textContent = others ? `🎙️ Join voice (${others} talking)` : '🎙️ Join voice';
+    setBtn(joinBtn, '🎙️', others ? `Join voice (${others} talking)` : 'Join voice');
   }
 
   async function voiceJoin() {
@@ -1756,16 +1930,46 @@
     $('chatBadge').hidden = unread === 0;
     $('chatBadge').textContent = String(unread);
   }
-  document.querySelector('.brand').addEventListener('click', () => {
+  function leaveRoom() {
     if (!room) return;
-    if (confirm('Leave this room?')) {
-      voiceLeave();
-      socket.emit('leave');
-      setRoomCode(null); room = null; game = null; chat = [];
-      render();
-    }
+    const msg = game && game.order && game.order.includes(me)
+      ? 'Leave this room? You are in the middle of a game — leaving may end it for everyone.'
+      : 'Leave this room?';
+    if (!confirm(msg)) return;
+    voiceLeave();
+    socket.emit('leave');
+    setRoomCode(null); room = null; game = null; chat = [];
+    closeRules();
+    render();
+  }
+  $('leaveBtn').addEventListener('click', leaveRoom);
+  setBtn($('rulesBtn'), '📖', 'Rules');
+  setBtn($('leaveBtn'), '🚪', 'Leave');
+
+  // ---------- Larger text ----------
+  let bigText = store.get('fgn_big', '0') === '1';
+  function applyBigText() {
+    document.body.classList.toggle('big-text', bigText);
+    setBtn($('textBtn'), bigText ? 'A−' : 'A+', bigText ? 'Normal text' : 'Larger text');
+    $('textBtn').setAttribute('aria-pressed', bigText ? 'true' : 'false');
+  }
+  $('textBtn').addEventListener('click', () => { bigText = !bigText; store.set('fgn_big', bigText ? '1' : '0'); applyBigText(); });
+  applyBigText();
+
+  // ---------- Sound ----------
+  $('soundBtn').addEventListener('click', () => {
+    soundOn = !soundOn;
+    store.set('fgn_sound', soundOn ? '1' : '0');
+    updateSoundBtn();
+    if (soundOn) chime();
   });
-  document.querySelector('.brand').style.cursor = 'pointer';
+  updateSoundBtn();
+
+  // ---------- Rules ----------
+  $('rulesBtn').addEventListener('click', () => {
+    if (game) openRules(game.type, game.opts || game.options || room.options);
+    else if (room) openRules(room.gameType, room.options);
+  });
 
   render();
 })();

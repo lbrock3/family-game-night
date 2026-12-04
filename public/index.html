@@ -16,6 +16,12 @@
       <span class="label">Room</span>
       <button class="room-code" id="roomCodeBtn" title="Copy invite link"></button>
     </div>
+    <div class="top-tools">
+      <button class="btn tool-btn" id="rulesBtn" hidden title="How to play this game">📖 Rules</button>
+      <button class="btn tool-btn" id="textBtn" title="Make text, cards and buttons bigger">A+ Larger text</button>
+      <button class="btn tool-btn" id="soundBtn" hidden title="Turn the your-turn chime on or off">🔔 Sound on</button>
+      <button class="btn tool-btn danger" id="leaveBtn" hidden title="Leave this room">🚪 Leave</button>
+    </div>
     <div class="top-voice" id="topVoice" hidden>
       <button class="btn voice-btn" id="voiceJoinBtn">🎙️ Join voice</button>
       <button class="btn icon-btn" id="voiceMuteBtn" hidden title="Mute / unmute">🔊</button>
@@ -43,6 +49,8 @@
     </aside>
   </div>
 
+  <div id="turnAlert" class="turn-alert" hidden>Your turn!</div>
+  <div id="rulesHost"></div>
   <div id="toasts" class="toasts"></div>
   <div id="floaters" class="floaters"></div>
   <div id="audioSink" hidden></div>
