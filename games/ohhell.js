@@ -15,13 +15,7 @@ const meta = {
   defaultOptions: { mode: 'updown', maxCards: 10 },
 };
 
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+const { shuffle, randInt } = require('./rng');
 
 function newDeck() {
   const d = [];
@@ -61,7 +55,7 @@ function create(playerIds, options = {}) {
     options: opts,
     rounds: roundSizes(order.length, opts),
     roundIdx: 0,
-    dealer: Math.floor(Math.random() * order.length),
+    dealer: randInt(order.length),
     scores,
     history: [],
     finished: false,

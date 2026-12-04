@@ -21,13 +21,7 @@ const meta = {
   defaultOptions: {},
 };
 
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+const { shuffle, randInt } = require('./rng');
 
 function newDeck() {
   const d = [];
@@ -54,7 +48,7 @@ function create(playerIds) {
     order,
     wins,
     round: 0,
-    dealer: Math.floor(Math.random() * order.length),
+    dealer: randInt(order.length),
     history: [],
     finished: false,
   };

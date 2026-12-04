@@ -15,9 +15,7 @@ const meta = {
   defaultOptions: {},
 };
 
-function rollDie() {
-  return 1 + Math.floor(Math.random() * 6);
-}
+const { rollDie } = require('./rng');
 
 function counts(dice) {
   const c = [0, 0, 0, 0, 0, 0, 0];

@@ -4,6 +4,7 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
+const { shuffle, randInt } = require('./games/rng');
 
 const GAMES = {
   yahtzee: require('./games/yahtzee'),
@@ -44,7 +45,7 @@ function makeCode() {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let code;
   do {
-    code = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+    code = Array.from({ length: 4 }, () => letters[randInt(letters.length)]).join('');
   } while (rooms.has(code));
   return code;
 }
@@ -152,12 +153,7 @@ function syncNames(room) {
 }
 
 function shuffleCopy(a) {
-  const b = [...a];
-  for (let i = b.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [b[i], b[j]] = [b[j], b[i]];
-  }
-  return b;
+  return shuffle([...a]);
 }
 
 io.on('connection', (socket) => {

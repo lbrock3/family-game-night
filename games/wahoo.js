@@ -19,6 +19,8 @@
 //     marbles:  4 or 5 per player
 // - First player with every marble home wins.
 
+const { rollDie } = require('./rng');
+
 const SEG = 14;
 
 const meta = {
@@ -183,7 +185,7 @@ function handle(state, pid, action) {
   switch (action.type) {
     case 'roll': {
       if (state.phase !== 'roll') return { error: 'Move a marble first.' };
-      const d = 1 + Math.floor(Math.random() * 6);
+      const d = rollDie();
       state.die = d;
       state.rollId += 1;
       state.moves = legalMoves(state, pid, d);
