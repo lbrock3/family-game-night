@@ -254,7 +254,7 @@ table.scorecard { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 .bid-buttons .btn { min-width: 48px; font-size: 1.2rem; }
 .bid-note { color: #d7f0e0; font-size: 0.9rem; margin-top: 8px; }
 
-.overlay { position: fixed; inset: 0; background: rgba(10, 12, 25, 0.7); display: grid; place-items: center; z-index: 30; padding: 16px; }
+.overlay { position: fixed; inset: 0; background: rgba(10, 12, 25, 0.7); display: grid; place-items: center; z-index: 45; padding: 16px; }
 .modal { background: var(--panel); border-radius: 18px; padding: 24px; max-width: 760px; width: 100%; max-height: 90vh; overflow: auto; box-shadow: var(--shadow); }
 .modal h2 { display: flex; align-items: center; gap: 10px; }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
@@ -579,4 +579,18 @@ main {
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
   .sidebar { padding-top: env(safe-area-inset-top, 0px); }
+}
+
+/* ---------- Pinned top bar ----------
+   Safari on iOS/iPadOS 26 only paints a solid band behind the status bar when the page
+   has a header pinned (position: fixed) to the top; otherwise it lays a see-through fade
+   over the page. So the top bar is fixed, with an opaque background, and the rest of the
+   page starts below it (its height is measured by app.js into --topbar-h). */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+  background: #171b2d;
+}
+.layout { margin-top: var(--topbar-h, 64px); }
+@media (max-width: 860px) {
+  .sidebar { top: var(--topbar-h, 64px); padding-top: 0; }
 }

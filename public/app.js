@@ -2034,7 +2034,7 @@
     setBtn($('textBtn'), bigText ? 'A−' : 'A+', bigText ? 'Normal text' : 'Larger text');
     $('textBtn').setAttribute('aria-pressed', bigText ? 'true' : 'false');
   }
-  $('textBtn').addEventListener('click', () => { bigText = !bigText; store.set('fgn_big', bigText ? '1' : '0'); applyBigText(); });
+  $('textBtn').addEventListener('click', () => { bigText = !bigText; store.set('fgn_big', bigText ? '1' : '0'); applyBigText(); window.dispatchEvent(new Event('resize')); });
   applyBigText();
 
   // ---------- Sound ----------
@@ -2051,6 +2051,13 @@
     if (game) openRules(game.type, game.opts || game.options || room.options);
     else if (room) openRules(room.gameType, room.options);
   });
+
+  // Keep the page content just below the pinned top bar, whatever its height (it wraps on phones).
+  const topbar = document.querySelector('.topbar');
+  const setTopbarH = () => document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(topbar.getBoundingClientRect().height)}px`);
+  if (window.ResizeObserver) new ResizeObserver(setTopbarH).observe(topbar);
+  window.addEventListener('resize', setTopbarH);
+  setTopbarH();
 
   render();
 })();
