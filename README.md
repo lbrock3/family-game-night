@@ -118,6 +118,30 @@ npm start          # → http://localhost:3000
 - Rooms hold up to 10 people.
 - Tap the 💬 button on phones to open players and chat.
 
+## High score boards
+
+Tap **🏆 High scores** on the home page, in the top bar or in the lobby to see each game's boards:
+- **Most wins** for every game. For Uno, it's rounds won.
+- **Best scores** for Yahtzee, Oh Hell, Rummy and Gin (highest), Spades (highest winning team score) and Hearts (lowest winning score).
+- **Recent games.**
+
+Results are saved automatically when a game ends. For Rummy and Gin played hand by hand, and for Uno, each hand or round won counts as a win. A game the host ends early isn't saved. A new top-3 score is announced in the chat. Players are matched by the name they type, so everyone should use the same name each time.
+
+### Keeping high scores on Render (free, about 5 minutes)
+
+Render's free plan erases files on the server whenever it goes to sleep, so the scores need a database. Neon's free plan works and doesn't expire:
+
+1. Sign up at <https://neon.com>. No credit card is needed. Create a project, for example `family-game-night`.
+2. On the project dashboard, click **Connect** and copy the **connection string**. It starts with `postgresql://`.
+3. In Render, open your service, then go to **Environment** → **Add environment variable**:
+   - Key: `DATABASE_URL`
+   - Value: paste the connection string
+4. Save. Render restarts the app. The **Logs** tab should show `High scores are saved in: Postgres database`.
+
+The table is created automatically. Without `DATABASE_URL`, scores are saved in `data/scores.json`. That works when you run the server on your own computer, but on Render free it resets whenever the server sleeps. If the database can't be reached, the app keeps working and falls back to the file.
+
+**To clear the boards:** delete `data/scores.json`, or in Neon's SQL Editor run `DELETE FROM game_results;`. To remove a single game's results, run `DELETE FROM game_results WHERE game = 'yahtzee';`.
+
 ## If someone can't hear the others
 
 Voice uses Google's public STUN servers, which work on most home networks. Some networks block direct connections (school or work Wi-Fi, some cell carriers, strict routers). For those, add a **TURN relay**. Several services offer a free tier (for example Metered or Cloudflare Calls TURN). In Render, open your service → **Environment** and add:
@@ -144,6 +168,7 @@ games/rummy.js     Rummy rules
 games/gin.js       Gin Rummy rules
 games/melds.js     sets/runs and best-arrangement logic shared by Rummy and Gin
 games/rng.js       shared dice/shuffle randomness (cryptographic)
+scores.js          high score saving (Postgres or a local file) and leaderboards
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 ```

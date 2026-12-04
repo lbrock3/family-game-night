@@ -17,11 +17,33 @@ const GAMES = {
   gin: require('./games/gin'),
 };
 const MAX_ROOM = 10;
+const scoresLib = require('./scores');
+
+// ---- High score storage ----
+let store = scoresLib.makeStore();
+store.init()
+  .then(() => console.log(`High scores are saved in: ${store.name}`))
+  .catch((e) => {
+    console.error(`Could not open the high score database (${e.message}). Falling back to a local file.`);
+    store = new scoresLib.FileStore(require('path').join(__dirname, 'data', 'scores.json'));
+  });
 
 const PORT = process.env.PORT || 3000;
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (_req, res) => res.send('ok'));
+
+// Leaderboards for one game: /api/scores?game=yahtzee
+app.get('/api/scores', async (req, res) => {
+  const game = String(req.query.game || '');
+  if (!GAMES[game]) return res.status(400).json({ error: 'Unknown game' });
+  try {
+    res.json(scoresLib.buildBoards(game, await store.forGame(game)));
+  } catch (e) {
+    console.error('Reading scores failed:', e.message);
+    res.status(500).json({ error: 'Could not load high scores right now.' });
+  }
+});
 
 // ICE servers for voice chat. STUN works for most home networks; set TURN_* env
 // vars if some family members can't hear each other (strict school/work networks).
@@ -101,6 +123,43 @@ function broadcast(room) {
       room: summary,
       game: mod ? mod.view(room.game, p.id) : null,
     });
+  }
+}
+
+// Save any games/rounds that just finished, and announce new top-3 scores.
+async function saveResults(room) {
+  const g = room.game;
+  if (!g) return;
+  const names = { ...(g.names || {}), ...Object.fromEntries(room.players.map((p) => [p.id, p.name])) };
+  const recs = scoresLib.collectResults(g, names);
+  for (const rec of recs) {
+    try {
+      const before = rec.kind === 'game' && scoresLib.BEST[rec.game] ? await store.forGame(rec.game) : null;
+      await store.add(rec);
+      if (rec.kind !== 'game') continue;
+      systemChat(room, `🏆 Saved to the ${GAMES[rec.game].meta.name} high score board.`);
+      if (!before) continue;
+      const cfg = scoresLib.BEST[rec.game];
+      const all = [...before, rec];
+      const seen = new Set();
+      for (const p of rec.players) {
+        if (cfg.team || (rec.game === 'hearts' && !p.won)) continue;
+        const rank = scoresLib.rankOf(rec.game, all, p.score);
+        if (rank && rank <= 3 && !seen.has(p.name)) {
+          seen.add(p.name);
+          systemChat(room, `🎉 New high score! ${p.name}'s ${p.score} is #${rank} all-time in ${GAMES[rec.game].meta.name}.`);
+        }
+      }
+      if (cfg.team) {
+        const t = rec.players.find((p) => p.won);
+        if (t) {
+          const rank = scoresLib.rankOf(rec.game, all, t.score);
+          if (rank && rank <= 3) systemChat(room, `🎉 New high score! ${rec.teams[t.team].join(' & ')}'s ${t.score} is #${rank} all-time in Spades.`);
+        }
+      }
+    } catch (e) {
+      console.error('Saving a result failed:', e.message);
+    }
   }
 }
 
@@ -266,9 +325,11 @@ io.on('connection', (socket) => {
         if (room.game !== game) return;
         mod.resume(game);
         broadcast(room);
+        saveResults(room);
       }, res.pause);
     }
     broadcast(room);
+    saveResults(room);
   });
 
   socket.on('kick', ({ id } = {}, ack) => {

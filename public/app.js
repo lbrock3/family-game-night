@@ -256,6 +256,7 @@
           h('h2', null, 'Host a new game'),
           h('p', { style: { color: 'var(--muted)', margin: 0 } }, "You'll get a 4-letter code (and a link) to send to the family."),
           h('button', { class: 'btn big', onclick: create, style: { marginTop: 'auto' } }, 'Create room'))),
+      h('div', { style: { marginTop: '22px' } }, h('button', { class: 'btn big', onclick: () => openHighScores('yahtzee') }, '🏆 High scores')),
       h('div', { class: 'game-chips' },
         h('span', { class: 'chip' }, '🎲 Yahtzee · 1–8 players'),
         h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players'),
@@ -389,7 +390,9 @@
         h('div', { class: 'details-head' },
           h('span', { class: 'emoji' }, sel.emoji),
           h('div', null, h('div', { class: 'title' }, sel.title), h('div', { class: 'desc' }, sel.desc)),
-          h('button', { class: 'btn', onclick: () => openRules(room.gameType, room.options) }, '📖 How to play')),
+          h('div', { class: 'details-buttons' },
+            h('button', { class: 'btn', onclick: () => openRules(room.gameType, room.options) }, '📖 How to play'),
+            h('button', { class: 'btn', onclick: () => openHighScores(room.gameType) }, '🏆 High scores'))),
         options),
       h('div', { class: 'start-bar' },
         h('div', { class: `start-note ${canStart ? '' : 'warn'}` }, isHost ? startNote : `${startNote} Waiting for ${player(room.hostId).name} to start…`),
@@ -961,6 +964,82 @@
     $('rulesHost').replaceChildren(modal);
   }
   function closeRules() { $('rulesHost').replaceChildren(); }
+
+  // ---------- High score boards ----------
+  const MEDALS = ['🥇', '🥈', '🥉'];
+  const fmtDate = (iso) => {
+    try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return ''; }
+  };
+  let hsGame = 'yahtzee';
+  async function openHighScores(type) {
+    if (GAME_INFO[type]) hsGame = type;
+    const body = h('div', { class: 'hs-body' }, h('p', { class: 'wait-note' }, 'Loading…'));
+    const tabs = h('div', { class: 'hs-tabs', role: 'tablist' }, GAME_GROUPS.flatMap(([, ids]) => ids).map((id) => h('button', {
+      class: `hs-tab ${id === hsGame ? 'selected' : ''}`, role: 'tab', 'aria-selected': id === hsGame ? 'true' : 'false',
+      onclick: () => openHighScores(id),
+    }, h('span', null, GAME_INFO[id].emoji), ` ${GAME_INFO[id].title}`)));
+    const modal = h('div', { class: 'overlay rules-overlay', onclick: (e) => { if (e.target === e.currentTarget) closeRules(); } },
+      h('div', { class: 'modal hs-modal', role: 'dialog', 'aria-label': 'High scores' },
+        h('h2', null, '🏆 High scores'),
+        tabs,
+        body,
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary big', onclick: closeRules }, 'Close'))));
+    $('rulesHost').replaceChildren(modal);
+    const want = hsGame;
+    let data;
+    try {
+      const r = await fetch(`/api/scores?game=${encodeURIComponent(want)}`);
+      data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'failed');
+    } catch {
+      body.replaceChildren(h('p', { class: 'wait-note' }, 'Could not load high scores right now. Try again in a moment.'));
+      return;
+    }
+    if (want !== hsGame) return; // another tab was picked meanwhile
+    body.replaceChildren(...hsContent(want, data));
+  }
+
+  function hsContent(type, d) {
+    const info = GAME_INFO[type];
+    if (!d.wins.length) {
+      return [h('div', { class: 'hs-empty' }, h('div', { class: 'trophy' }, info.emoji),
+        h('p', null, `No ${info.title} ${type === 'uno' ? 'rounds' : 'games'} finished yet.`),
+        h('p', { class: 'wait-note' }, 'Finish a game and the results will show up here.'))];
+    }
+    const out = [];
+    const count = type === 'uno' ? `${d.totalRounds} round${d.totalRounds === 1 ? '' : 's'} played`
+      : `${d.totalGames} game${d.totalGames === 1 ? '' : 's'}${d.totalRounds ? ` · ${d.totalRounds} hand${d.totalRounds === 1 ? '' : 's'}` : ''} played`;
+    out.push(h('p', { class: 'wait-note' }, count));
+    out.push(h('section', { class: 'hs-section' },
+      h('h3', null, `Most ${d.winLabel.toLowerCase()}`),
+      h('table', { class: 'simple hs-table' },
+        h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Player'), h('th', null, d.winLabel), h('th', null, 'Played'))),
+        h('tbody', null, d.wins.map((e, i) => h('tr', null,
+          h('td', { class: 'hs-rank' }, MEDALS[i] || String(i + 1)),
+          h('td', null, e.name),
+          h('td', null, h('b', null, String(e.wins))),
+          h('td', null, String(e.played))))))));
+    if (d.best && d.best.entries.length) {
+      out.push(h('section', { class: 'hs-section' },
+        h('h3', null, d.best.label, d.best.order === 'low' ? h('span', { class: 'tag' }, 'lower is better') : null),
+        h('table', { class: 'simple hs-table' },
+          h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Player'), h('th', null, 'Score'), h('th', null, 'Date'))),
+          h('tbody', null, d.best.entries.map((e, i) => h('tr', null,
+            h('td', { class: 'hs-rank' }, MEDALS[i] || String(i + 1)),
+            h('td', null, e.name),
+            h('td', null, h('b', null, String(e.score))),
+            h('td', null, fmtDate(e.at))))))));
+    }
+    if (d.recent.length) {
+      out.push(h('section', { class: 'hs-section' },
+        h('h3', null, type === 'uno' ? 'Recent rounds' : 'Recent games'),
+        h('ul', { class: 'hs-recent' }, d.recent.map((r) => h('li', null,
+          h('span', { class: 'wait-note' }, fmtDate(r.at)), ' — ',
+          r.winners.length ? h('b', null, `${r.winners.join(' & ')} won`) : 'No winner',
+          ` (${r.players.join(', ')})`)))));
+    }
+    return out;
+  }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRules(); });
 
   // ---------- Rummy & Gin Rummy ----------
@@ -1944,6 +2023,8 @@
   }
   $('leaveBtn').addEventListener('click', leaveRoom);
   setBtn($('rulesBtn'), '📖', 'Rules');
+  setBtn($('hiscoreBtn'), '🏆', 'High scores');
+  $('hiscoreBtn').addEventListener('click', () => openHighScores(game ? game.type : room ? room.gameType : 'yahtzee'));
   setBtn($('leaveBtn'), '🚪', 'Leave');
 
   // ---------- Larger text ----------

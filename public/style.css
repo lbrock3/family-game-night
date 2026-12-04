@@ -529,3 +529,18 @@ body.big-text .msg { font-size: 1.05rem; }
 .gin-hand { flex-wrap: wrap; justify-content: center; }
 .gin-group { max-width: 100%; }
 .gin-group-cards { flex-wrap: wrap; justify-content: center; row-gap: 10px; }
+
+/* ---------- High scores ---------- */
+.hs-modal { max-width: 720px; }
+.hs-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.hs-tab { background: var(--panel2); border: 2px solid transparent; color: var(--text); border-radius: 10px; padding: 7px 11px; font: inherit; font-weight: 700; cursor: pointer; }
+.hs-tab.selected { border-color: var(--accent); background: rgba(255, 179, 71, 0.18); }
+.hs-section { margin-top: 14px; }
+.hs-section h3 { color: var(--accent); text-transform: none; letter-spacing: 0; font-size: 1.15rem; display: flex; gap: 8px; align-items: center; }
+.hs-table td, .hs-table th { font-size: 1.02rem; }
+.hs-rank { width: 2.4em; font-size: 1.2rem !important; }
+.hs-recent { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.hs-empty { text-align: center; padding: 18px 0; }
+.hs-empty .trophy { font-size: 3rem; }
+.details-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 860px) { #hiscoreBtn .lbl { display: none; } #hiscoreBtn .ico { margin-right: 0; } }
