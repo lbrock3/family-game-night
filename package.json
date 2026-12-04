@@ -1,0 +1,21 @@
+{
+  "name": "family-game-night",
+  "version": "1.0.0",
+  "description": "Online multiplayer Yahtzee and Oh Hell for family game night, with voice and text chat",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/simulate.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.0"
+  },
+  "license": "MIT"
+}

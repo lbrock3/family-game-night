@@ -1,0 +1,87 @@
+# 🎲 Family Game Night 🃏
+
+Online multiplayer **Yahtzee** and **Oh Hell** for the family, with **voice chat**, text chat and emoji reactions.
+No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
+
+- **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
+- **Oh Hell**: 3–7 players. Same rules as cardgames.io: hands go 10 → 1 → 10 (or "down only" / "up only" for a shorter game). Trump is the card turned up after the deal. The dealer bids last and can't make the bids add up to the number of tricks. You must follow suit. You get 1 point per trick, plus 10 if you hit your bid exactly.
+- **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
+
+---
+
+## Option A: Put it online for free with Render (recommended)
+
+Voice chat needs an `https://` address, and Render provides one automatically.
+
+1. **Put the code on GitHub.** Create a new repo, e.g. `lbrock3/family-game-night`, and upload this folder (don't include `node_modules`).
+   ```bash
+   cd family-game-night
+   git init && git add . && git commit -m "Family Game Night"
+   git branch -M main
+   git remote add origin https://github.com/lbrock3/family-game-night.git
+   git push -u origin main
+   ```
+2. **Create the web service.** Go to <https://render.com> and sign in with GitHub. Choose **New → Web Service** and pick the repo.
+   - Runtime: **Node**
+   - Build command: `npm install`
+   - Start command: `npm start`
+   - Instance type: **Free**
+
+   (Or choose **New → Blueprint**: the included `render.yaml` fills these in for you.)
+3. After a minute or two you'll get a URL like `https://family-game-night-xxxx.onrender.com`. Bookmark it and share it with the family.
+
+**How the free plan behaves:**
+- The server goes to sleep after 15 minutes with nobody connected. The first visit afterward takes 30–60 seconds to wake it up. Open the site a minute before game night.
+- An open game keeps the server awake.
+- Rooms are kept in memory. If the server sleeps or restarts, start a new room.
+
+## Option B: Run it on your own computer
+
+```bash
+npm install
+npm start          # → http://localhost:3000
+```
+- Opening `http://localhost:3000` on the same computer works fully, including voice.
+- Other devices on your Wi-Fi can open `http://YOUR-COMPUTER-IP:3000` and play, with text chat. **Their voice chat won't work**, because browsers only allow the microphone on `https://` (or localhost). For voice from other devices, use Option A, or put the server behind HTTPS (e.g. `tailscale serve 3000`, `cloudflared tunnel --url http://localhost:3000`, or Caddy).
+- To use a different port: `PORT=8080 npm start`.
+
+---
+
+## Playing
+
+1. One person clicks **Create room**, then **🔗 Copy invite link** and texts it to the family.
+2. Everyone opens the link, types their name and clicks **Join**.
+3. The host (whoever created the room) picks the game and clicks **Start**.
+4. Click **🎙️ Join voice** to talk. Use the mic button to mute and ✕ to leave voice.
+
+**Good to know**
+- If you refresh or your connection drops, the page puts you back in your seat. Your identity is remembered in that browser.
+- Someone who joins mid-game watches it and plays in the next one.
+- The host can remove a player (✕ next to their name) or end the game. If a player is removed mid-game, Yahtzee keeps going without them. Oh Hell ends, because a hand can't continue short a player.
+- Tap the 💬 button on phones to open players and chat.
+
+## If someone can't hear the others
+
+Voice uses Google's public STUN servers, which work on most home networks. Some networks block direct connections (school or work Wi-Fi, some cell carriers, strict routers). For those, add a **TURN relay**. Several services offer a free tier (for example Metered or Cloudflare Calls TURN). In Render, open your service → **Environment** and add:
+
+| Key | Example |
+|---|---|
+| `TURN_URL` | `turn:global.relay.metered.ca:80,turn:global.relay.metered.ca:443?transport=tcp` |
+| `TURN_USER` | your TURN username |
+| `TURN_PASS` | your TURN password/credential |
+
+Voice is a mesh: each person sends audio to every other person. That works well for a family-sized group (up to about 6–8 people).
+
+## Project layout
+
+```
+server.js          rooms, chat, voice signaling (Express + Socket.IO)
+games/yahtzee.js   Yahtzee rules (server is the referee)
+games/ohhell.js    Oh Hell rules
+public/            the web page (index.html, style.css, app.js)
+test/simulate.js   bots play full games against a running server: npm start, then npm test
+```
+
+The server runs all game rules, so nobody can cheat by editing the page. Each player only receives their own Oh Hell hand.
+
+To add a game, write `games/<name>.js` with the same functions (`meta`, `create`, `handle`, `view`, `removePlayer`). Register it in `server.js` and add a render function in `public/app.js`.

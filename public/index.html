@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Game Night</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-dice">🎲</span><span>Family Game Night</span></div>
+    <div class="top-room" id="topRoom" hidden>
+      <span class="label">Room</span>
+      <button class="room-code" id="roomCodeBtn" title="Copy invite link"></button>
+    </div>
+    <div class="top-voice" id="topVoice" hidden>
+      <button class="btn voice-btn" id="voiceJoinBtn">🎙️ Join voice</button>
+      <button class="btn icon-btn" id="voiceMuteBtn" hidden title="Mute / unmute">🔊</button>
+      <button class="btn icon-btn danger" id="voiceLeaveBtn" hidden title="Leave voice">✕</button>
+    </div>
+    <button class="btn icon-btn sidebar-toggle" id="sidebarToggle" hidden title="Players & chat">💬<span class="badge" id="chatBadge" hidden></span></button>
+  </header>
+
+  <div class="layout">
+    <main id="main"></main>
+    <aside class="sidebar" id="sidebar" hidden>
+      <section class="panel players-panel">
+        <h3>Players</h3>
+        <ul id="playerList" class="player-list"></ul>
+      </section>
+      <section class="panel chat-panel">
+        <h3>Chat</h3>
+        <div id="chatLog" class="chat-log" aria-live="polite"></div>
+        <div class="reactions" id="reactions"></div>
+        <form id="chatForm" class="chat-form" autocomplete="off">
+          <input id="chatInput" maxlength="400" placeholder="Say something…">
+          <button class="btn primary" type="submit">Send</button>
+        </form>
+      </section>
+    </aside>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+  <div id="floaters" class="floaters"></div>
+  <div id="audioSink" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
