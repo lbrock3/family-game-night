@@ -1,8 +1,9 @@
 // Rummy (basic) — server-authoritative rules.
 // - 2–6 players, one deck. Deal: 10 cards each for 2 players, 7 for 3–4, 6 for 5–6.
-// - On your turn: draw from the deck or take the top discard; then you may lay down melds
-//   (sets of 3–4 of a rank, or runs of 3+ in a suit; aces low or high, no wrapping)
-//   and lay off cards onto any meld on the table; then discard one card.
+// - On your turn: draw from the deck or take the top discard; then you may lay down sets
+//   (3–4 of the same number, or 3+ in a row in one suit; aces low or high, no wrapping)
+//   and add cards to any set on the table; then discard one card.
+//   (In the code these are called "melds"; on screen they are called "sets".)
 // - You can't discard the card you just picked up from the discard pile.
 // - Go out by getting rid of every card (with or without a final discard).
 // - The player who goes out scores the cards left in everyone else's hands:
@@ -144,7 +145,7 @@ function handle(state, pid, action) {
 
   switch (action.type) {
     case 'draw': {
-      if (state.phase !== 'draw') return { error: "You've already drawn — meld, lay off, or discard." };
+      if (state.phase !== 'draw') return { error: "You've already drawn — lay down a set, add to a set, or discard." };
       if (action.from === 'discard') {
         if (!state.discard.length) return { error: 'The discard pile is empty.' };
         const c = state.discard.pop();
@@ -178,24 +179,24 @@ function handle(state, pid, action) {
     case 'meld': {
       if (state.phase !== 'play') return { error: 'Draw a card first.' };
       const cards = takeFromHand(state, pid, action.cards);
-      if (!cards) return { error: 'Pick the cards you want to meld.' };
-      if (!M.isMeld(cards)) return { error: 'That isn’t a meld — you need 3–4 of a kind, or 3+ in a row of the same suit.' };
+      if (!cards) return { error: 'Pick the cards for your set.' };
+      if (!M.isMeld(cards)) return { error: 'That isn’t a set — you need 3–4 of the same number, or 3+ in a row of the same suit.' };
       removeFromHand(state, pid, cards);
       state.melds.push({ id: `m${++state.meldSeq}`, owner: pid, cards: M.orderMeld(cards) });
-      say(state, `${who} melded ${M.orderMeld(cards).map(cardName).join(' ')}.`);
+      say(state, `${who} laid down a set: ${M.orderMeld(cards).map(cardName).join(' ')}.`);
       if (state.hands[pid].length === 0) goOut(state, pid);
       return { ok: true };
     }
     case 'layoff': {
       if (state.phase !== 'play') return { error: 'Draw a card first.' };
       const cards = takeFromHand(state, pid, action.cards);
-      if (!cards) return { error: 'Pick the card(s) you want to lay off.' };
+      if (!cards) return { error: 'Pick the card(s) you want to add to a set.' };
       const meld = state.melds.find((m) => m.id === action.meld);
-      if (!meld) return { error: 'Pick a meld on the table.' };
-      if (!M.isMeld([...meld.cards, ...cards])) return { error: "Those cards don't fit on that meld." };
+      if (!meld) return { error: 'Tap a set on the table.' };
+      if (!M.isMeld([...meld.cards, ...cards])) return { error: "Those cards don't fit on that set." };
       removeFromHand(state, pid, cards);
       meld.cards = M.orderMeld([...meld.cards, ...cards]);
-      say(state, `${who} laid off ${cards.map(cardName).join(' ')}.`);
+      say(state, `${who} added ${cards.map(cardName).join(' ')} to a set.`);
       if (state.hands[pid].length === 0) goOut(state, pid);
       return { ok: true };
     }

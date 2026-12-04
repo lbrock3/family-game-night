@@ -14,7 +14,6 @@ const GAMES = {
   spades: require('./games/spades'),
   hearts: require('./games/hearts'),
   rummy: require('./games/rummy'),
-  gin: require('./games/gin'),
 };
 const MAX_ROOM = 10;
 const scoresLib = require('./scores');

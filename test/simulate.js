@@ -544,7 +544,7 @@ async function playHearts(clients) {
   await host.emit('endGame');
 }
 
-// Simple bot turn for Rummy using the shared meld helper
+// Simple bot turn for Rummy using the shared meld (set) helper
 const M = require('../games/melds');
 async function playRummy(clients) {
   const host = clients[0];
@@ -585,60 +585,8 @@ async function playRummy(clients) {
   }
   const g = host.state.game;
   assert.ok(g.history.length >= 3);
-  console.log(`✓ Rummy over the network (4p): ${g.history.length} hands, ${melds} melds, ${layoffs} lay-offs, wins:`, g.order.map((id) => g.wins[id]).join(', '));
+  console.log(`✓ Rummy over the network (4p): ${g.history.length} hands, ${melds} sets laid down, ${layoffs} cards added to sets, wins:`, g.order.map((id) => g.wins[id]).join(', '));
   await host.emit('endGame');
-}
-
-async function playGin() {
-  const a = client('Ann'); const b = client('Bob');
-  await waitFor(() => a.s.connected && b.s.connected);
-  const created = await a.emit('create', { name: 'Ann', token: a.token });
-  await b.emit('join', { code: created.code, name: 'Bob', token: b.token });
-  await a.emit('setGame', { gameType: 'gin', options: { length: 100 } });
-  const r = await a.emit('start');
-  assert.ok(r.ok, r.error);
-  await waitFor(() => a.state.game && a.state.game.type === 'gin' && b.state.game && b.state.game.type === 'gin');
-  const kinds = {}; let actions = 0;
-  const pair = [a, b];
-  while (!a.state.game.finished && actions < 20000) {
-    await sleep(1);
-    const g = a.state.game;
-    if (g.phase === 'roundEnd') {
-      kinds[g.result.kind] = (kinds[g.result.kind] || 0) + 1;
-      const h0 = g.hand;
-      await b.emit('action', { type: 'next' });
-      await waitFor(() => a.state.game.hand > h0);
-      continue;
-    }
-    const cur = pair.find((c) => c.state.me === g.current);
-    const v = await waitFor(() => cur.state.game.current === cur.state.me && cur.state.game.phase === g.phase && cur.state.game);
-    let res;
-    if (v.phase === 'draw') {
-      const top = v.discardTop;
-      const take = M.bestArrangement([...v.myCards, top]).deadwoodValue < v.arrangement.deadwoodValue - 3;
-      res = await cur.emit('action', { type: 'draw', from: take ? 'discard' : 'stock' });
-    } else {
-      let best = null;
-      for (const [id, dv] of Object.entries(v.knockOptions)) { if (id === v.pickedUp) continue; if (!best || dv < best[1]) best = [id, dv]; }
-      if (best[1] <= 10) {
-        // knocking must be refused if it would leave too much deadwood
-        const worst = Object.entries(v.knockOptions).find(([id, dv]) => dv > 10 && id !== v.pickedUp);
-        if (worst) assert.ok((await cur.emit('action', { type: 'discard', card: worst[0], knock: true })).error);
-      }
-      res = await cur.emit('action', { type: 'discard', card: best[0], knock: best[1] <= 10 });
-    }
-    assert.ok(res.ok, res.error);
-    actions++;
-    const snap = a.state.game;
-    await waitFor(() => a.state.game !== snap, 3000).catch(() => {});
-  }
-  const g = a.state.game;
-  assert.ok(g.finished, 'gin finished');
-  assert.ok(g.scores[g.winners[0]] >= 100);
-  // the opponent's hand is never sent to you
-  assert.ok(!('hands' in g));
-  console.log(`✓ Gin Rummy over the network: ${g.history.length} hands`, JSON.stringify(kinds), 'final', g.order.map((id) => g.scores[id]).join('–'));
-  a.s.close(); b.s.close();
 }
 
 (async () => {
@@ -696,7 +644,6 @@ async function playGin() {
   await playSpades(clients);
   await playHearts(clients);
   await playRummy(clients);
-  await playGin();
 
   clients.forEach((c) => c.s.close());
   console.log('\nAll tests passed.');

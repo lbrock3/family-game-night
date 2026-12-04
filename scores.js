@@ -22,14 +22,12 @@ const BEST = {
   hearts: { order: 'low', label: 'Lowest winning scores' },
   spades: { order: 'high', label: 'Highest winning team scores', team: true },
   rummy: { order: 'high', label: 'Highest final scores' },
-  gin: { order: 'high', label: 'Highest final scores' },
 };
 
 // What a "win" is called on each board.
 const WIN_LABEL = {
   uno: 'Rounds won',
   rummy: 'Wins',
-  gin: 'Wins',
 };
 
 class FileStore {
@@ -215,8 +213,7 @@ function collectResults(game, names) {
       }
       break;
     }
-    case 'rummy':
-    case 'gin': {
+    case 'rummy': {
       if (game.opts.length === 'tally') {
         for (const h of game.history) {
           if (!h.winner) continue;

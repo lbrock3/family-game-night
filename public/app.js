@@ -215,7 +215,6 @@
     else if (game.type === 'spades') main.appendChild(renderSpades());
     else if (game.type === 'hearts') main.appendChild(renderHearts());
     else if (game.type === 'rummy') main.appendChild(renderRummy());
-    else if (game.type === 'gin') main.appendChild(renderGin());
   }
 
   function renderHome() {
@@ -264,19 +263,17 @@
         h('span', { class: 'chip' }, '🔴 Wahoo · 2–6 players'),
         h('span', { class: 'chip' }, '♠️ Spades · 4 players'),
         h('span', { class: 'chip' }, '♥️ Hearts · 4 players'),
-        h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
-        h('span', { class: 'chip' }, '🍸 Gin Rummy · 2 players')));
+        h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players')));
   }
 
   const GAME_GROUPS = [
     ['Dice & board games', ['yahtzee', 'wahoo']],
-    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'gin']],
+    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy']],
   ];
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
     ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
-    rummy: { emoji: '🃁', title: 'Rummy', min: 2, max: 6, desc: 'Draw, lay down sets and runs, and be first to get rid of your cards. 2–6 players.' },
-    gin: { emoji: '🍸', title: 'Gin Rummy', min: 2, max: 2, desc: 'Build melds in your hand, then knock — or go gin! Exactly 2 players.' },
+    rummy: { emoji: '🃁', title: 'Rummy', min: 2, max: 6, desc: 'Draw, lay down sets, and be first to get rid of your cards. 2–6 players.' },
     hearts: { emoji: '♥️', title: 'Hearts', min: 4, max: 4, desc: 'Dodge the hearts and the Queen of Spades — lowest score wins. Exactly 4 players.' },
     spades: { emoji: '♠️', title: 'Spades', min: 4, max: 4, desc: 'Partners bid together and spades are always trump. Exactly 4 players.' },
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
@@ -336,7 +333,7 @@
         h('div', { class: 'field' }, h('label', null, 'Marbles each'), sel('marbles', [['4', '4 marbles'], ['5', '5 marbles']])),
         h('div', { class: 'wait-note' }, `Roll a 1 or 6 to come out · 6 rolls again · exact roll to get home · ${online <= 4 ? '4' : '6'}-player board.`));
     }
-    if (room.gameType === 'rummy' || room.gameType === 'gin') {
+    if (room.gameType === 'rummy') {
       const lenSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { length: e.target.value === 'tally' ? 'tally' : parseInt(e.target.value, 10) } }) },
         h('option', { value: '100' }, 'Play to 100'),
         h('option', { value: '250' }, 'Play to 250'),
@@ -345,9 +342,7 @@
       lenSel.value = String(room.options.length ?? 100);
       options = h('div', { class: 'options-row' },
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
-        h('div', { class: 'wait-note' }, room.gameType === 'rummy'
-          ? 'Sets of 3–4 or runs of 3+ (aces low or high, no wrapping). Lay off on anyone’s melds. Going out scores the cards left in everyone else’s hands.'
-          : 'Knock with 10 or less deadwood · Gin = +25 · undercut = +25 · aces low or high, no wrapping.'));
+        h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
     }
     if (room.gameType === 'hearts') {
       options = h('div', { class: 'options-row' },
@@ -426,7 +421,7 @@
       if (game && game.type === 'uno' && id in game.wins) score = `${game.wins[id]} 🏆`;
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
-      if (game && (game.type === 'rummy' || game.type === 'gin') && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
+      if (game && game.type === 'rummy' && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
       if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
         h('span', { class: 'dot', style: { background: game && game.type === 'wahoo' && game.seatOf && id in game.seatOf ? SEAT_COLORS[game.seatOf[id]]
@@ -935,15 +930,9 @@
       ];
       case 'rummy': return [
         ['Goal', ['Be the first to get rid of all your cards.']],
-        ['Your turn', ['1. Draw: tap the deck, or tap the top discard to take it.', '2. Lay down (optional): tap cards to select them, then press Meld selected. To add cards to a meld already on the table, select them and tap that meld.', '3. Discard: select one card and press Discard selected.']],
-        ['Melds', ['A set: 3 or 4 cards of the same number (7♠ 7♥ 7♦).', 'A run: 3 or more in a row in the same suit (4♥ 5♥ 6♥).', 'Aces can be low (A-2-3) or high (Q-K-A).']],
+        ['Your turn', ['1. Draw: tap the deck, or tap the top discard to take it.', '2. Lay down sets (optional): tap cards to select them, then press Lay down set. To add cards to a set already on the table, select them and tap that set.', '3. Discard: select one card and press Discard selected.']],
+        ['Sets', ['A set is 3 or more cards that go together, either:', 'Same number: 3 or 4 cards of the same number (7♠ 7♥ 7♦), or', 'In a row: 3 or more in a row in the same suit (4♥ 5♥ 6♥).', 'Aces can be low (A-2-3) or high (Q-K-A).']],
         ['Scoring', [`Going out scores the cards left in everyone else’s hands: Ace 1, J/Q/K 10, others their number. ${o.length === 'tally' ? 'We just count who wins each hand.' : `First to ${o.length || 100} wins.`}`]],
-      ];
-      case 'gin': return [
-        ['Goal', ['Make sets and runs in your hand and knock before your opponent.']],
-        ['Your turn', ['Draw from the deck or take the top discard, then pick one card to discard.', 'Your hand is sorted into melds for you. The cards that don’t fit are “deadwood”.']],
-        ['Knocking', ['When your deadwood adds up to 10 or less, a Knock button appears — press it to end the hand.', 'With 0 deadwood you get the GIN! button: +25 bonus.', 'Your opponent can add their loose cards onto your melds. If they end up with less (or equal) deadwood than you, they “undercut” you and get +25.']],
-        ['Scoring', [`Ace 1, J/Q/K 10, others their number. ${o.length === 'tally' ? 'We just count who wins each hand.' : `First to ${o.length || 100} wins.`}`]],
       ];
       default: return [];
     }
@@ -1042,7 +1031,7 @@
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRules(); });
 
-  // ---------- Rummy & Gin Rummy ----------
+  // ---------- Rummy ----------
   let rumSel = new Set();
   let rumSort = 'suit';
   let rumKey = '';
@@ -1067,7 +1056,7 @@
         h('span', { class: 'pile-label' }, 'Discard')));
   }
 
-  function rumHand(cards, { selectable, picked, groups }) {
+  function rumHand(cards, { selectable, picked }) {
     const mk = (c) => {
       const id = cid(c);
       const sel = rumSel.has(id);
@@ -1076,12 +1065,6 @@
         onclick: selectable ? () => { if (sel) rumSel.delete(id); else rumSel.add(id); render(); } : undefined,
       });
     };
-    if (groups) {
-      return h('div', { class: `hand gin-hand ${selectable ? 'active' : ''}` },
-        groups.map((gr) => h('div', { class: `gin-group ${gr.dead ? 'dead' : ''}` },
-          h('div', { class: 'gin-group-cards' }, gr.cards.map(mk)),
-          h('span', { class: 'gin-group-label' }, gr.dead ? `Deadwood ${gr.value}` : 'Meld'))));
-    }
     return h('div', { class: `hand ${selectable ? 'active' : ''}` }, sortCards(cards).map(mk));
   }
 
@@ -1119,21 +1102,21 @@
     const meldArea = h('div', { class: 'rum-melds' },
       g.melds.length ? g.melds.map((m) => h(canLay ? 'button' : 'div', {
         class: `rum-meld ${canLay ? 'target' : ''}`,
-        title: canLay ? 'Lay off your selected card(s) here' : '',
+        title: canLay ? 'Add your selected card(s) to this set' : '',
         onclick: canLay ? () => act({ type: 'layoff', cards: [...rumSel], meld: m.id }) : undefined,
       }, h('div', { class: 'rum-meld-cards' }, m.cards.map((c) => cardEl(c, { small: true }))),
       h('span', { class: 'rum-meld-owner', style: { color: player(m.owner).color } }, nameOf(m.owner))))
-        : h('div', { class: 'wait-note' }, 'No melds on the table yet.'));
+        : h('div', { class: 'wait-note' }, 'No sets on the table yet.'));
 
     let msg;
     if (g.phase === 'draw') msg = g.myTurn ? 'Your turn — draw from the deck or take the discard.' : `${nameOf(g.current)} is drawing…`;
-    else if (g.phase === 'play') msg = g.myTurn ? 'Select cards to meld or lay off (tap a meld on the table), then discard one card.' : `${nameOf(g.current)} is playing…`;
+    else if (g.phase === 'play') msg = g.myTurn ? 'Select cards to lay down a set, or tap a set on the table to add to it. Then discard one card.' : `${nameOf(g.current)} is playing…`;
     const log = h('div', { class: 'uno-log' }, g.log.slice(-3).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l)));
 
     let controls = null;
     if (myPlay) {
       controls = h('div', { class: 'uno-controls rum-controls' },
-        h('button', { class: 'btn primary', disabled: rumSel.size < 3, onclick: () => act({ type: 'meld', cards: [...rumSel] }) }, `Meld selected (${rumSel.size})`),
+        h('button', { class: 'btn primary', disabled: rumSel.size < 3, onclick: () => act({ type: 'meld', cards: [...rumSel] }) }, `Lay down set (${rumSel.size})`),
         h('button', { class: 'btn', disabled: rumSel.size !== 1, onclick: () => act({ type: 'discard', card: [...rumSel][0] }) }, 'Discard selected'),
         rumSel.size ? h('button', { class: 'btn', onclick: () => { rumSel = new Set(); render(); } }, 'Clear') : null);
     }
@@ -1212,103 +1195,6 @@
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: g.order.length + 1 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, g.opts.length === 'tally' ? 'Wins' : 'Total'), g.order.map((id) => h('td', null, String(g.opts.length === 'tally' ? g.wins[id] : g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
-  }
-
-  function renderGin() {
-    const g = game;
-    const playing = g.order.includes(me);
-    const key = `${g.hand}:${g.phase}:${g.current}`;
-    if (key !== rumKey) { rumKey = key; rumSel = new Set(); }
-    const myDiscard = g.myTurn && g.phase === 'discard';
-    // single-card selection in Gin
-    if (rumSel.size > 1) rumSel = new Set([[...rumSel].pop()]);
-    const opp = g.order.find((id) => id !== me) || g.order[1];
-
-    const info = h('div', { class: 'oh-info' },
-      h('div', { class: 'info-pill' }, 'Hand', h('b', null, String(g.hand))),
-      h('div', { class: 'info-pill' }, lenText(g)),
-      g.order.map((id) => h('div', { class: 'info-pill' }, nameOf(id), h('b', null, g.opts.length === 'tally' ? `${g.wins[id]} 🏆` : String(g.scores[id])))),
-      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } },
-        h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, '📋 Scores'),
-        hostBar()));
-
-    const p = player(opp);
-    const seat = h('div', { class: 'seats' }, h('div', { class: `seat ${g.current === opp ? 'turn' : ''}` },
-      h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: p.color } }), playing ? p.name : nameOf(opp),
-        g.dealer === opp ? h('span', { class: 'dealer-chip', title: 'Dealer' }, 'D') : null),
-      h('div', { class: 'seat-stats' }, `${g.handCounts[opp]} cards`),
-      h('div', { class: 'mini-backs' }, Array.from({ length: g.handCounts[opp] }, () => h('span', { class: 'mini-back' })))));
-
-    let msg;
-    if (g.phase === 'draw') msg = g.myTurn ? 'Your turn — draw from the deck or take the discard.' : `${nameOf(g.current)} is drawing…`;
-    else if (g.phase === 'discard') msg = g.myTurn ? 'Pick a card to discard — or knock if your deadwood is low enough.' : `${nameOf(g.current)} is discarding…`;
-    const log = h('div', { class: 'uno-log' }, g.log.slice(-3).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l)));
-
-    let handZone;
-    if (playing && g.myCards) {
-      const byId = Object.fromEntries(g.myCards.map((c) => [cid(c), c]));
-      const groups = g.arrangement.melds.map((ids) => ({ cards: ids.map((id) => byId[id]), dead: false }));
-      if (g.arrangement.deadwood.length) {
-        groups.push({ cards: sortCards(g.arrangement.deadwood.map((id) => byId[id])), dead: true, value: g.arrangement.deadwoodValue });
-      }
-      const sel = [...rumSel][0];
-      const after = sel && g.knockOptions ? g.knockOptions[sel] : null;
-      let controls = null;
-      if (myDiscard) {
-        controls = h('div', { class: 'uno-controls rum-controls' },
-          h('button', { class: 'btn', disabled: !sel, onclick: () => act({ type: 'discard', card: sel }) }, 'Discard'),
-          after !== null && after <= 10 && after > 0 ? h('button', { class: 'btn primary', onclick: () => act({ type: 'discard', card: sel, knock: true }) }, `Knock (${after} deadwood)`) : null,
-          after === 0 ? h('button', { class: 'btn good', onclick: () => act({ type: 'discard', card: sel, knock: true }) }, 'GIN! 🍸') : null,
-          sel && after !== null ? h('span', { class: 'wait-note' }, `After discarding: ${after} deadwood${after > 10 ? ' (need 10 or less to knock)' : ''}`) : h('span', { class: 'wait-note' }, 'Tap a card to select it.'));
-      }
-      handZone = h('div', { class: 'hand-zone' },
-        h('div', { class: 'my-stats' },
-          g.dealer === me ? h('span', { class: 'dealer-chip', title: 'Dealer' }, 'D') : null,
-          h('span', null, `Your deadwood: ${g.arrangement.deadwoodValue}`),
-          h('span', { class: 'tag' }, 'Your hand is arranged into melds automatically')),
-        controls,
-        rumHand(g.myCards, { selectable: myDiscard, picked: g.pickedUp, groups }));
-    } else {
-      handZone = h('div', { class: 'spectator-note' }, "You're watching — Gin Rummy is 2 players.");
-    }
-
-    const table = h('div', { class: 'table' }, seat, piles(g, g.myTurn && g.phase === 'draw'),
-      msg ? h('div', { class: 'table-msg', style: { fontSize: '1rem' } }, msg) : null, log, handZone);
-    const wrap = h('div', { class: 'oh' }, info, table);
-    if (g.phase === 'roundEnd' || (g.finished && !g.aborted)) wrap.appendChild(ginHandModal());
-    else if (g.finished && g.aborted) wrap.appendChild(abortedModal());
-    else if (showScores) wrap.appendChild(rumScores());
-    return wrap;
-  }
-
-  function ginHandModal() {
-    const g = game;
-    const r = g.result;
-    let title;
-    if (g.finished) title = g.winners[0] === me ? 'You win the game! 🏆' : `${nameOf(g.winners[0])} wins the game! 🏆`;
-    else if (r.kind === 'draw') title = 'Draw — the deck ran down to 2 cards';
-    else if (r.kind === 'gin') title = `${nameOf(r.knocker)} went GIN! +${r.pts}`;
-    else if (r.kind === 'knock') title = `${nameOf(r.knocker)} knocked: +${r.pts}`;
-    else title = `${nameOf(r.defender)} undercut ${nameOf(r.knocker)}! +${r.pts}`;
-    const laid = new Set((r.laidOff || []).map(cid));
-    const showHand = (melds, dead, value, label) => h('div', { class: 'gin-reveal' },
-      h('div', { class: 'gin-reveal-label' }, label, h('span', { class: 'tag' }, `deadwood ${value}`)),
-      h('div', { class: 'gin-reveal-row' },
-        melds.map((m) => h('div', { class: 'gin-reveal-group' }, m.map((c) => cardEl(c, { small: true, cls: laid.has(cid(c)) ? 'laid' : '' })))),
-        dead.length ? h('div', { class: 'gin-reveal-group dead' }, dead.map((c) => cardEl(c, { small: true }))) : null));
-    let body = null;
-    if (r.kind !== 'draw') {
-      body = h('div', null,
-        showHand(r.knockerMelds, r.knockerDeadwood, r.knockerValue, `${nameOf(r.knocker)} (knocked)`),
-        showHand(r.defenderMelds, r.defenderDeadwood, r.defenderValue, nameOf(r.defender)),
-        laid.size ? h('p', { class: 'wait-note' }, `Cards outlined in green were laid off by ${nameOf(r.defender)} onto ${r.knocker === me ? 'your' : `${nameOf(r.knocker)}'s`} melds.`) : null);
-    }
-    return h('div', { class: 'overlay' }, h('div', { class: 'modal' },
-      h('h2', null, title),
-      g.finished && r.kind !== 'draw' ? h('p', { class: 'wait-note' }, `Last hand: ${r.kind === 'undercut' ? 'undercut' : r.kind} for ${r.pts}.`) : null,
-      body,
-      h('p', null, g.order.map((id) => `${nameOf(id)}: ${g.opts.length === 'tally' ? `${g.wins[id]} wins` : `${g.scores[id]} pts`}`).join(' · ')),
-      h('div', { class: 'modal-actions' }, nextOrLobby(g, 'Deal next hand ▶'))));
   }
 
   // ---------- Hearts ----------
