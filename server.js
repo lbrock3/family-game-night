@@ -12,6 +12,7 @@ const GAMES = {
   uno: require('./games/uno'),
   wahoo: require('./games/wahoo'),
   spades: require('./games/spades'),
+  hearts: require('./games/hearts'),
 };
 const MAX_ROOM = 10;
 

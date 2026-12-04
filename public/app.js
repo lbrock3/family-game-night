@@ -140,6 +140,7 @@
     else if (game.type === 'uno') main.appendChild(renderUno());
     else if (game.type === 'wahoo') main.appendChild(renderWahoo());
     else if (game.type === 'spades') main.appendChild(renderSpades());
+    else if (game.type === 'hearts') main.appendChild(renderHearts());
   }
 
   function renderHome() {
@@ -185,12 +186,14 @@
         h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players'),
         h('span', { class: 'chip' }, '🌈 Uno · 2–10 players'),
         h('span', { class: 'chip' }, '🔴 Wahoo · 2–6 players'),
-        h('span', { class: 'chip' }, '♠️ Spades · 4 players')));
+        h('span', { class: 'chip' }, '♠️ Spades · 4 players'),
+        h('span', { class: 'chip' }, '♥️ Hearts · 4 players')));
   }
 
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
     ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
+    hearts: { emoji: '♥️', title: 'Hearts', min: 4, max: 4, desc: 'Dodge the hearts and the Queen of Spades — lowest score wins. Exactly 4 players.' },
     spades: { emoji: '♠️', title: 'Spades', min: 4, max: 4, desc: 'Partners bid together and spades are always trump. Exactly 4 players.' },
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
@@ -235,6 +238,10 @@
         h('div', { class: 'field' }, h('label', null, 'Passing'), sel('passing', [['noPassOwn', "Can't pass your own marbles"], ['noPassOthers', "Can pass your own, not others'"], ['passAny', 'Can pass any marble']])),
         h('div', { class: 'field' }, h('label', null, 'Marbles each'), sel('marbles', [['4', '4 marbles'], ['5', '5 marbles']])),
         h('div', { class: 'wait-note' }, `Roll a 1 or 6 to come out · 6 rolls again · exact roll to get home · ${online <= 4 ? '4' : '6'}-player board.`));
+    }
+    if (room.gameType === 'hearts') {
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'wait-note' }, 'Pass 3 cards left, right, across, then hold · 2♣ leads · no points on the first trick · hearts must be broken · shoot the moon gives everyone else 26 · game ends at 100, lowest score wins.'));
     }
     if (room.gameType === 'spades') {
       const nilSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { nil: e.target.value } }) },
@@ -296,6 +303,7 @@
       if (game && game.type === 'ohhell' && id in game.scores) score = game.scores[id];
       if (game && game.type === 'uno' && id in game.wins) score = `${game.wins[id]} 🏆`;
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
+      if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
         h('span', { class: 'dot', style: { background: game && game.type === 'wahoo' && game.seatOf && id in game.seatOf ? SEAT_COLORS[game.seatOf[id]]
@@ -759,6 +767,153 @@
         h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, 'Anyone can deal the next round.'),
         room.hostId === me ? h('button', { class: 'btn danger', onclick: () => send('endGame') }, 'Back to lobby') : null,
         h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next round ▶'))));
+  }
+
+  // ---------- Hearts ----------
+  let heartsSel = new Set();
+  let heartsSelHand = 0;
+  const PASS_WORD = { left: 'left', right: 'right', across: 'across' };
+
+  function renderHearts() {
+    const g = game;
+    const playing = g.order.includes(me);
+    if (heartsSelHand !== g.hand || g.phase !== 'passing' || g.myPass) { heartsSel = new Set(); heartsSelHand = g.hand; }
+
+    const passText = g.passDir === 'hold' ? 'No pass this hand' : `Pass ${PASS_WORD[g.passDir]}`;
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Hand', h('b', null, String(g.hand))),
+      h('div', { class: 'info-pill' }, passText),
+      h('div', { class: 'info-pill' }, g.heartsBroken ? '♥ broken' : '♥ not broken'),
+      h('div', { class: 'info-pill' }, 'Game ends at', h('b', null, String(g.endAt))),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } },
+        h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, '📋 Scores'),
+        hostBar()));
+
+    const seats = h('div', { class: 'seats' }, g.seatsFromMe.filter((id) => id !== me).map((id) => {
+      const p = player(id);
+      let status = `Hand: ${g.handPoints[id]} pts · Total ${g.scores[id]}`;
+      if (g.phase === 'passing') status = g.passed[id] ? '✓ Passed' : 'Choosing cards…';
+      return h('div', { class: `seat ${g.current === id ? 'turn' : ''}` },
+        h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: p.color } }), p.name,
+          g.passedTo === id ? h('span', { class: 'tag' }, 'you pass to') : null,
+          !p.connected ? h('span', { class: 'tag' }, 'away') : null),
+        h('div', { class: 'seat-stats' }, status),
+        h('div', { class: 'mini-backs' }, Array.from({ length: Math.min(g.handCounts[id], 13) }, () => h('span', { class: 'mini-back' }))));
+    }));
+
+    let msg = null;
+    if (g.phase === 'passing') msg = g.myPass ? 'Waiting for everyone to pass…' : `Choose 3 cards to pass to ${nameOf(g.passedTo)}.`;
+    else if (g.phase === 'trickEnd') {
+      const pts = g.trick.reduce((a, t) => a + (t.card.s === 'H' ? 1 : t.card.s === 'S' && t.card.r === 12 ? 13 : 0), 0);
+      msg = `${nameOf(g.trickWinner)} ${g.trickWinner === me ? 'take' : 'takes'} the trick${pts ? ` (+${pts})` : ''}!`;
+    } else if (g.phase === 'playing' && g.trick.length === 0) {
+      if (g.myTurn) msg = g.firstTrick ? 'Lead the 2♣.' : g.heartsBroken ? 'Your lead.' : "Your lead — hearts aren't broken yet.";
+      else msg = `${nameOf(g.current)} to lead…`;
+    } else if (g.phase === 'playing') msg = g.myTurn ? (g.firstTrick ? 'Your turn — no points on the first trick.' : 'Your turn — follow suit if you can.') : `${nameOf(g.current)}'s turn`;
+
+    const trick = h('div', { class: 'trick-area' },
+      g.trick.map((t) => h('div', { class: `played ${t.pid === g.trickWinner ? 'winner' : ''}` },
+        cardEl(t.card), h('span', { class: 'by', style: { color: player(t.pid).color } }, nameOf(t.pid)))),
+      g.trick.length === 0 && msg ? h('div', { class: 'table-msg' }, msg) : null);
+    const trickMsg = g.trick.length && msg ? h('div', { class: 'table-msg', style: { fontSize: g.phase === 'trickEnd' ? '1.3rem' : '1rem' } }, msg) : null;
+
+    let passPanel = null;
+    if (g.phase === 'passing' && playing && !g.myPass) {
+      passPanel = h('div', { class: 'bid-panel' },
+        h('h3', null, `Pick 3 cards to pass ${PASS_WORD[g.passDir]} to ${nameOf(g.passedTo)} (${heartsSel.size}/3)`),
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn primary', disabled: heartsSel.size !== 3, onclick: () => act({ type: 'pass', cards: [...heartsSel] }) }, 'Pass these 3 ▶')),
+        h('div', { class: 'bid-note' }, 'Tap cards in your hand to pick them. Tip: the Q♠ and high hearts are dangerous to keep.'));
+    }
+
+    let handZone;
+    if (playing && g.myCards) {
+      const passing = g.phase === 'passing' && !g.myPass;
+      const active = g.phase === 'playing' && g.myTurn;
+      const ok = new Set(g.playable);
+      const got = new Set(g.received || []);
+      handZone = h('div', { class: 'hand-zone' },
+        h('div', { class: 'my-stats' },
+          h('span', null, `This hand: ${g.handPoints[me]} pts`),
+          h('span', null, `Total: ${g.scores[me]}`),
+          got.size ? h('span', { class: 'tag' }, `received from ${nameOf(g.order[(g.order.indexOf(me) + ({ left: 3, right: 1, across: 2 }[g.passDir] || 0)) % 4])}`) : null),
+        h('div', { class: `hand ${active || passing ? 'active' : ''}` }, g.myCards.map((c) => {
+          const id = cid(c);
+          let cls = '';
+          let onclick;
+          if (passing) {
+            cls = heartsSel.has(id) ? 'ok picked' : 'ok';
+            onclick = () => {
+              if (heartsSel.has(id)) heartsSel.delete(id);
+              else if (heartsSel.size < 3) heartsSel.add(id);
+              render();
+            };
+          } else if (active) {
+            cls = ok.has(id) ? 'ok' : 'no';
+            if (ok.has(id)) onclick = () => act({ type: 'play', card: id });
+          }
+          if (got.has(id)) cls += ' received';
+          return cardEl(c, { cls, onclick });
+        })));
+    } else {
+      handZone = h('div', { class: 'spectator-note' }, "You're watching this game — Hearts is exactly 4 players.");
+    }
+
+    const table = h('div', { class: 'table' }, seats, trick, trickMsg, passPanel, handZone);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.phase === 'roundEnd') wrap.appendChild(heartsHandModal(false));
+    if (g.finished) {
+      if (g.aborted) wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' }, h('h2', null, 'Game ended'),
+        h('p', null, 'A player left, so the game had to stop.'),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : null))));
+      else wrap.appendChild(heartsHandModal(true));
+    } else if (showScores) wrap.appendChild(heartsScores());
+    return wrap;
+  }
+
+  function heartsHandModal(final) {
+    const g = game;
+    const last = g.history[g.history.length - 1];
+    let title;
+    if (final) {
+      const names = g.winners.map(nameOf);
+      title = g.winners.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+    } else title = `Hand ${last.hand} results`;
+    const sorted = [...g.order].sort((a, b) => g.scores[a] - g.scores[b]);
+    return h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+      final ? h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title), h('p', { class: 'wait-note' }, 'Lowest score wins.')) : h('h2', null, title),
+      last.shooter ? h('p', { style: { fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent)' } }, `🌙 ${nameOf(last.shooter)} shot the moon! Everyone else takes 26.`) : null,
+      h('table', { class: 'simple' },
+        h('thead', null, h('tr', null, ['Player', 'Hearts', 'Q♠', 'This hand', 'Total'].map((x) => h('th', null, x)))),
+        h('tbody', null, sorted.map((id) => h('tr', null,
+          h('td', null, nameOf(id)),
+          h('td', null, String(last.hearts[id])),
+          h('td', null, last.queen === id ? '♠ 13' : ''),
+          h('td', { class: last.pts[id] === 0 ? 'made-cell' : 'miss-cell' }, `+${last.pts[id]}`),
+          h('td', null, h('b', null, String(g.scores[id]))))))),
+      h('div', { class: 'modal-actions' },
+        final
+          ? (room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`))
+          : [
+            h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, `Next hand: ${(() => { const nd = ['left', 'right', 'across', 'hold'][g.hand % 4]; return nd === 'hold' ? 'no passing' : `pass ${nd}`; })()}. Anyone can deal.`),
+            h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+            h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next hand ▶')])));
+  }
+
+  function heartsScores() {
+    const g = game;
+    const rows = g.history.map((hh) => h('tr', null,
+      h('td', null, `${hh.hand} (${hh.passDir === 'hold' ? 'hold' : hh.passDir})`),
+      g.order.map((id) => h('td', { class: hh.pts[id] === 0 ? 'made-cell' : '' }, `+${hh.pts[id]} = ${hh.totals[id]}${hh.shooter === id ? ' 🌙' : ''}`))));
+    return h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) { showScores = false; render(); } } },
+      h('div', { class: 'modal' },
+        h('h2', null, '📋 Scoreboard'),
+        h('p', { class: 'wait-note' }, `Lowest score wins. The game ends when someone reaches ${g.endAt}. 🌙 = shot the moon.`),
+        h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' },
+          h('thead', null, h('tr', null, h('th', null, 'Hand'), g.order.map((id) => h('th', { style: { color: player(id).color } }, nameOf(id))))),
+          h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
+          h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
   }
 
   // ---------- Spades ----------

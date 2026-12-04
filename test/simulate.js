@@ -205,6 +205,68 @@ console.log('✓ Oh Hell round sizes');
   }
 }
 
+// ---- Hearts rules ----
+{
+  const hz = require('../games/hearts');
+  const cid = (c) => `${c.r}${c.s}`;
+  let moons = 0; let hands = 0;
+  for (let game = 0; game < 30; game++) {
+    const ids = ['a', 'b', 'c', 'd'];
+    const g = hz.create(ids);
+    let guard = 0;
+    while (!g.finished && guard++ < 100000) {
+      if (g.phase === 'trickEnd') { hz.resume(g); continue; }
+      if (g.phase === 'roundEnd') {
+        const last = g.history[g.history.length - 1];
+        const sum = Object.values(last.pts).reduce((x, y) => x + y, 0);
+        assert.ok(sum === 26 || (last.shooter && sum === 78), `points per hand ${sum}`);
+        if (last.shooter) moons++;
+        hands++;
+        hz.handle(g, 'c', { type: 'next' });
+        continue;
+      }
+      if (g.phase === 'passing') {
+        const dir = g.passDir;
+        const before = Object.fromEntries(ids.map((id) => [id, g.hands[id].slice(0, 3).map(cid)]));
+        assert.ok(hz.handle(g, 'a', { type: 'pass', cards: before.a.slice(0, 2) }).error, 'must pass 3');
+        for (const id of ids) assert.ok(hz.handle(g, id, { type: 'pass', cards: before[id] }).ok);
+        // a's three cards must now be in the right neighbour's hand
+        const to = { left: 'b', right: 'd', across: 'c' }[dir];
+        assert.ok(before.a.every((x) => g.hands[to].some((c) => cid(c) === x)), 'pass went to the right player');
+        assert.ok(ids.every((id) => g.hands[id].length === 13));
+        continue;
+      }
+      const cur = g.order[g.turn];
+      const legal = hz.playable(g, cur);
+      if (g.firstTrick && g.trick.length === 0) assert.deepStrictEqual(legal, ['2C']);
+      if (g.firstTrick && g.trick.length > 0) {
+        const hand = g.hands[cur];
+        const canFollow = hand.some((c) => c.s === g.trick[0].card.s);
+        const hasSafe = hand.some((c) => c.s !== 'H' && !(c.s === 'S' && c.r === 12));
+        if (!canFollow && hasSafe) assert.ok(legal.every((x) => !x.endsWith('H') && x !== '12S'), 'no points on first trick');
+      }
+      // play to try to shoot the moon sometimes: lead/follow high
+      const cards = legal.map((x) => g.hands[cur].find((c) => cid(c) === x));
+      cards.sort((p, q) => (game % 3 === 0 ? q.r - p.r : Math.random() - 0.5));
+      assert.ok(hz.handle(g, cur, { type: 'play', card: cid(cards[0]) }).ok);
+    }
+    assert.ok(g.finished);
+    const min = Math.min(...Object.values(g.scores));
+    assert.ok(g.winners.every((w) => g.scores[w] === min));
+    assert.ok(Math.max(...Object.values(g.scores)) >= 100);
+  }
+  console.log(`✓ Hearts rules: 30 games, ${hands} hands, ${moons} moon shots`);
+  // forced moon check
+  const g = hz.create(['a', 'b', 'c', 'd']);
+  g.phase = 'trickEnd'; g.trick = []; g.trickWinner = 'a';
+  g.order.forEach((id) => { g.hands[id] = []; g.taken[id] = []; });
+  for (let r = 2; r <= 14; r++) g.taken.a.push({ s: 'H', r });
+  g.taken.a.push({ s: 'S', r: 12 });
+  hz.resume(g);
+  assert.deepStrictEqual(g.history[0].pts, { a: 0, b: 26, c: 26, d: 26 });
+  console.log('✓ Hearts shoot-the-moon scoring');
+}
+
 function client(name) {
   const s = io(URL, { transports: ['websocket'], forceNew: true });
   const c = { s, name, token: `tok-${name}-${Math.random()}`, state: null };
@@ -436,6 +498,52 @@ async function playSpades(clients) {
   await host.emit('endGame');
 }
 
+async function playHearts(clients) {
+  const host = clients[0];
+  await host.emit('setGame', { gameType: 'hearts' });
+  const r = await host.emit('start');
+  assert.ok(r.ok, r.error);
+  await waitFor(() => clients.every((c) => c.state.game && c.state.game.type === 'hearts'));
+  let hands = 0; let actions = 0;
+  while (hands < 4 && actions < 20000) {
+    await sleep(2);
+    const g = host.state.game;
+    if (g.finished) break;
+    if (g.phase === 'trickEnd') { await waitFor(() => host.state.game.phase !== 'trickEnd', 4000); continue; }
+    if (g.phase === 'roundEnd') {
+      hands++;
+      const h0 = g.hand;
+      await clients[1].emit('action', { type: 'next' });
+      await waitFor(() => host.state.game.hand > h0);
+      continue;
+    }
+    if (g.phase === 'passing') {
+      for (const c of clients) {
+        const v = c.state.game;
+        if (v.myPass) continue;
+        const res = await c.emit('action', { type: 'pass', cards: v.myCards.slice(-3).map((x) => `${x.r}${x.s}`) });
+        assert.ok(res.ok, res.error);
+      }
+      await waitFor(() => host.state.game.phase !== 'passing');
+      // everyone sees the 3 cards they received
+      await waitFor(() => clients.every((c) => c.state.game.received.length === 3));
+      continue;
+    }
+    const cur = clients.find((c) => c.state.me === g.current);
+    const v = await waitFor(() => cur.state.game.current === cur.state.me && cur.state.game);
+    const res = await cur.emit('action', { type: 'play', card: v.playable[0] });
+    assert.ok(res.ok, res.error);
+    actions++;
+    const snap = host.state.game;
+    await waitFor(() => host.state.game !== snap, 3000).catch(() => {});
+  }
+  const g = host.state.game;
+  assert.strictEqual(g.history.length, 4);
+  assert.deepStrictEqual(g.history.map((x) => x.passDir), ['left', 'right', 'across', 'hold']);
+  console.log(`✓ Hearts over the network (4 hands: left, right, across, hold), totals:`, g.order.map((id) => g.scores[id]).join(', '));
+  await host.emit('endGame');
+}
+
 (async () => {
   const names = ['Dad', 'Mom', 'Olivia', 'Grandpa'];
   const clients = names.map(client);
@@ -489,6 +597,7 @@ async function playSpades(clients) {
   await playUno(clients);
   await playWahoo(clients);
   await playSpades(clients);
+  await playHearts(clients);
 
   clients.forEach((c) => c.s.close());
   console.log('\nAll tests passed.');
