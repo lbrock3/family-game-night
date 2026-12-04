@@ -401,3 +401,39 @@ table.simple tfoot td { font-weight: 800; font-size: 1.05rem; }
 .hand.active .card.picked { transform: translateY(-28px); box-shadow: 0 0 0 4px #ff5c8a, 0 10px 16px rgba(0, 0, 0, 0.45); }
 .hand.active .card.picked:hover { transform: translateY(-30px); }
 .card.received::before { content: 'NEW'; position: absolute; top: -10px; right: -6px; background: #ff5c8a; color: #fff; font-size: 0.62rem; font-weight: 800; padding: 1px 5px; border-radius: 6px; z-index: 1; }
+
+/* ---------- Rummy / Gin ---------- */
+.rum-piles { gap: 30px; padding: 4px 0; }
+.card.glow-card { cursor: pointer; box-shadow: 0 0 0 4px var(--accent), 0 0 22px rgba(255, 179, 71, 0.7); }
+.card.glow-card:hover { transform: translateY(-4px); }
+.card.empty-pile { background: rgba(0, 0, 0, 0.2); border: 2px dashed rgba(255, 255, 255, 0.3); box-shadow: none; }
+.rum-melds { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; min-height: 40px; }
+.rum-meld { background: rgba(0, 0, 0, 0.22); border: 2px solid transparent; border-radius: 12px; padding: 8px 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; color: inherit; }
+.rum-meld.target { cursor: pointer; border-color: rgba(255, 179, 71, 0.7); }
+.rum-meld.target:hover { background: rgba(255, 179, 71, 0.18); }
+.rum-meld-cards { display: flex; }
+.rum-meld-cards .card { margin-left: -28px; }
+.rum-meld-cards .card:first-child { margin-left: 0; }
+.rum-meld-owner { font-size: 0.78rem; font-weight: 800; }
+.rum-controls { flex-wrap: wrap; justify-content: center; }
+.gin-hand { gap: 18px; align-items: flex-end; }
+.gin-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gin-group-cards { display: flex; padding-top: 14px; }
+.gin-group .card { margin-left: -18px; }
+.gin-group .card:first-child { margin-left: 0; }
+.gin-group-label { font-size: 0.78rem; font-weight: 800; color: #bff3d3; }
+.gin-group.dead .gin-group-label { color: #ffc9c9; }
+.gin-reveal { margin: 10px 0; }
+.gin-reveal-label { font-weight: 800; display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.gin-reveal-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.gin-reveal-group { display: flex; }
+.gin-reveal-group .card { margin-left: -24px; }
+.gin-reveal-group .card:first-child { margin-left: 0; }
+.gin-reveal-group.dead { padding: 4px; border: 2px dashed rgba(255, 107, 107, 0.6); border-radius: 10px; }
+.card.laid { box-shadow: 0 0 0 3px var(--good); }
+.mini-cards { display: flex; flex-wrap: wrap; gap: 2px; }
+.card.tiny { width: 34px; height: 48px; }
+.card.tiny .center { display: none; }
+.card.tiny .corner.br { display: none; }
+.card.tiny .corner .r { font-size: 0.8rem; }
+.card.tiny .corner .s { font-size: 0.7rem; }

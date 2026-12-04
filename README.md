@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades** and **Hearts** for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy** and **Gin Rummy** for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -37,6 +37,19 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Each heart is 1 point and the Q♠ is 13.
   - Shoot the moon: take all 13 hearts and the Q♠ and everyone else gets 26 instead.
   - The game ends after a hand where someone reaches 100. Lowest score wins.
+- **Rummy**: 2–6 players. Each player gets 10 cards with 2 players, 7 with 3–4 players, and 6 with 5–6 players.
+  - On your turn, draw from the deck or take the top discard.
+  - Then lay down melds: sets of 3–4 of a rank, or runs of 3+ in a suit. Aces can be low (A-2-3) or high (Q-K-A), but runs can't wrap (K-A-2).
+  - You can lay off cards onto anyone's melds. Then discard one card, but not the card you just took from the discard pile.
+  - Get rid of all your cards to go out. You score the cards left in everyone else's hands: Ace 1, faces 10, others face value.
+  - If the deck runs out, the discard pile is shuffled into a new deck. If it runs out a third time in one hand, that hand is a stalemate with no winner.
+  - Tap cards to select them. Use **Meld selected**, tap a meld on the table to lay off, or **Discard selected**.
+- **Gin Rummy**: exactly 2 players, 10 cards each.
+  - Draw, then discard. Your melds stay in your hand, and the app arranges your hand into the best melds automatically.
+  - When your discard leaves 10 or fewer points of deadwood, you can **Knock**. Your opponent then lays off their deadwood onto your melds automatically.
+  - Gin (0 deadwood) scores 25 plus your opponent's deadwood, and nothing can be laid off. A knock scores the difference in deadwood. An undercut, where the opponent ties or beats you, scores the difference + 25 for the opponent.
+  - If the deck gets down to 2 cards with no knock, the hand is a draw.
+- **Rummy and Gin game length** (host picks in the lobby): play to 100, 250 or 500, or hand by hand, where we just count wins.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
 
 ---
@@ -91,7 +104,8 @@ npm start          # → http://localhost:3000
 - Someone who joins mid-game watches it and plays in the next one.
 - The host can remove a player (✕ next to their name) or end the game. If a player is removed mid-game, Yahtzee keeps going without them. Oh Hell ends, because a hand can't continue short a player.
 - In Uno, a player who leaves mid-game drops out and the game goes on, as long as at least 2 players are left.
-- In Spades and Hearts, the game stops if a player leaves, since they need exactly 4.
+- In Spades and Hearts, the game stops if a player leaves, since they need exactly 4. Gin Rummy also stops, since it needs exactly 2.
+- In Rummy, a player who leaves drops out and the game goes on, as long as at least 2 players are left.
 - In Wahoo, a player who leaves mid-game is removed with their marbles, and the game goes on as long as at least 2 players are left.
 - Rooms hold up to 10 people.
 - Tap the 💬 button on phones to open players and chat.
@@ -118,6 +132,9 @@ games/uno.js       Uno rules (house rules are at the top of the file)
 games/wahoo.js     Wahoo rules (rules and options are at the top of the file)
 games/spades.js    Spades rules and scoring (summary at the top of the file)
 games/hearts.js    Hearts rules and scoring (summary at the top of the file)
+games/rummy.js     Rummy rules
+games/gin.js       Gin Rummy rules
+games/melds.js     sets/runs and best-arrangement logic shared by Rummy and Gin
 games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
