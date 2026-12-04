@@ -85,11 +85,11 @@ console.log('✓ Oh Hell round sizes');
   const wahoo = require('../games/wahoo');
   let games = 0;
   for (const n of [2, 3, 4, 5, 6]) {
-    for (const shortcuts of ['none', 'center', 'stars']) {
+    for (const shortcuts of ['none']) {
       for (const passing of ['noPassOwn', 'passAny']) {
         const marbles = n % 2 ? 5 : 4;
         const ids = Array.from({ length: n }, (_, i) => `p${i}`);
-        const st = wahoo.create(ids, { shortcuts, passing, marbles });
+        const st = wahoo.create(ids, { passing, marbles });
         st.names = Object.fromEntries(ids.map((id) => [id, id]));
         let turns = 0; let captures = 0; let centers = 0; let hops = 0;
         while (!st.finished && turns < 200000) {
@@ -120,13 +120,12 @@ console.log('✓ Oh Hell round sizes');
               seen.add(k);
             });
           }
-          if (shortcuts === 'none') assert.ok(m.via !== 'center' && m.via !== 'stars');
-          if (shortcuts === 'center') assert.ok(m.via !== 'stars');
+          assert.ok(m.via === 'out' || m.via === 'walk', 'no shortcuts');
         }
         assert.ok(st.finished, 'game should finish');
         assert.strictEqual(st.marbles[st.winners[0]].filter((x) => x.zone === 'home').length, marbles);
         games++;
-        if (n === 4 || n === 6) console.log(`  Wahoo ${n}p ${shortcuts}/${passing}: ${turns} rolls, ${captures} captures, ${centers} center entries, ${hops} star hops`);
+        if (n === 4 || n === 6) console.log(`  Wahoo ${n}p ${passing}: ${turns} rolls, ${captures} captures`);
       }
     }
   }
@@ -285,7 +284,7 @@ async function playUno(clients) {
 
 async function playWahoo(clients) {
   const host = clients[0];
-  await host.emit('setGame', { gameType: 'wahoo', options: { shortcuts: 'stars', passing: 'noPassOwn', marbles: 4 } });
+  await host.emit('setGame', { gameType: 'wahoo', options: { passing: 'noPassOwn', marbles: 4 } });
   const r = await host.emit('start');
   assert.ok(r.ok, r.error);
   await waitFor(() => clients.every((c) => c.state.game && c.state.game.type === 'wahoo'));
@@ -312,7 +311,7 @@ async function playWahoo(clients) {
   }
   const g = host.state.game;
   assert.ok(g.finished, 'wahoo network game finished');
-  console.log(`✓ Wahoo over the network (4p, stars): ${actions} actions, winner home ${g.home[g.winners[0]]}/${g.M}`);
+  console.log(`✓ Wahoo over the network (4p): ${actions} actions, winner home ${g.home[g.winners[0]]}/${g.M}`);
   await host.emit('endGame');
 }
 

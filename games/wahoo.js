@@ -10,25 +10,20 @@
 // - Landing on another player's marble sends it back to their base.
 // - You can never land on your own marble. Whether you may *pass* your own marbles is a host option.
 // - Getting home takes an exact roll.
+// - No shortcuts: everyone goes all the way around the ring.
 // - Host options:
-//     shortcuts: 'none' | 'center' | 'stars'
-//       center: land exactly on the center hole by going one step in from any star (corner) hole;
-//               leave the center with a 1, which puts you on your own star (the last one before home).
-//       stars:  center hole, plus: starting a move on a star hole, you can hop star to star
-//               (one pip per hop, never past your own star) and keep moving from there.
 //     passing:  'noPassOwn' (you can't jump your own marbles) | 'passAny'
 //     marbles:  4 or 5 per player
 // - First player with every marble home wins.
 
 const SEG = 14;
-const STAR = 7; // offset of the star hole inside each 14-hole segment
 
 const meta = {
   id: 'wahoo',
   name: 'Wahoo',
   minPlayers: 2,
   maxPlayers: 6,
-  defaultOptions: { shortcuts: 'center', passing: 'noPassOwn', marbles: 4 },
+  defaultOptions: { passing: 'noPassOwn', marbles: 4 },
 };
 
 function seatLayout(n) {
@@ -40,7 +35,7 @@ function seatLayout(n) {
 
 function create(playerIds, options = {}) {
   const opts = { ...meta.defaultOptions, ...options };
-  if (!['none', 'center', 'stars'].includes(opts.shortcuts)) opts.shortcuts = 'center';
+  delete opts.shortcuts;
   if (!['noPassOwn', 'passAny'].includes(opts.passing)) opts.passing = 'noPassOwn';
   opts.marbles = parseInt(opts.marbles, 10) === 5 ? 5 : 4;
   const order = [...playerIds];
@@ -74,7 +69,6 @@ function create(playerIds, options = {}) {
 
 // ---------- geometry ----------
 const entry = (seat) => seat * SEG;
-const isStar = (i) => i % SEG === STAR;
 
 function rel(state, seat, i) {
   return (((i - entry(seat)) % state.T) + state.T) % state.T;
@@ -85,21 +79,16 @@ function key(state, pid, pos) {
     case 'base': return 'b';
     case 'track': return `t${pos.i}`;
     case 'home': return `h${state.seatOf[pid]}_${pos.j}`;
-    case 'center': return 'c';
     default: return '?';
   }
 }
 
-function ownStar(state, seat) {
-  return (((entry(seat) - SEG + STAR) % state.T) + state.T) % state.T;
-}
-
-// Who is sitting on each shared hole (track + center). Home holes are private.
+// Who is sitting on each hole. Home holes are private to their owner.
 function occupancy(state) {
   const occ = new Map();
   for (const pid of state.order) {
     state.marbles[pid].forEach((m, k) => {
-      if (m.zone === 'track' || m.zone === 'center' || m.zone === 'home') occ.set(key(state, pid, m), { pid, k });
+      if (m.zone === 'track' || m.zone === 'home') occ.set(key(state, pid, m), { pid, k });
     });
   }
   return occ;
@@ -156,35 +145,8 @@ function legalMoves(state, pid, d) {
       if (d === 1 || d === 6) tryAdd(k, [{ zone: 'track', i: entry(seat) }], 'out');
       return;
     }
-    if (m.zone === 'center') {
-      if (d === 1) tryAdd(k, [{ zone: 'track', i: ownStar(state, seat) }], 'center-exit');
-      return;
-    }
     // normal route
     tryAdd(k, walk(state, seat, m, d), 'walk');
-    if (m.zone !== 'track' || state.opts.shortcuts === 'none') return;
-
-    // into the center: reach a star hole with exactly one pip left
-    const full = walk(state, seat, m, d - 1) || [];
-    const atStar = d === 1 ? m : full[full.length - 1];
-    if (atStar && atStar.zone === 'track' && isStar(atStar.i) && full.length === d - 1) {
-      tryAdd(k, [...full, { zone: 'center' }], 'center');
-    }
-
-    // star hops
-    if (state.opts.shortcuts === 'stars' && isStar(m.i)) {
-      const r0 = rel(state, seat, m.i);
-      const lastStarRel = state.T - SEG + STAR;
-      const hops = [];
-      for (let h = 1; h <= d; h++) {
-        const r = r0 + SEG * h;
-        if (r > lastStarRel) break;
-        const star = { zone: 'track', i: (entry(seat) + r) % state.T };
-        hops.push(star);
-        const rest = d - h === 0 ? [] : walk(state, seat, star, d - h);
-        if (rest) tryAdd(k, [...hops, ...rest], 'stars');
-      }
-    }
   });
   return moves;
 }
@@ -246,9 +208,6 @@ function handle(state, pid, action) {
       const d = state.die;
       let msg;
       if (mv.via === 'out') msg = `${who} rolled a ${d} and brought a marble out.`;
-      else if (mv.via === 'center') msg = `${who} rolled a ${d} and dropped into the center!`;
-      else if (mv.via === 'center-exit') msg = `${who} rolled a 1 and left the center.`;
-      else if (mv.via === 'stars') msg = `${who} rolled a ${d} and hopped the star holes.`;
       else if (mv.to.zone === 'home') msg = `${who} rolled a ${d} and moved a marble home.`;
       else msg = `${who} rolled a ${d}.`;
       if (mv.capture) msg += ` Wahoo! ${nameOf(state, mv.capture)}'s marble goes back to base.`;
@@ -289,7 +248,6 @@ function view(state, pid) {
     T: state.T,
     M: state.M,
     seg: SEG,
-    star: STAR,
     opts: state.opts,
     marbles,
     home,

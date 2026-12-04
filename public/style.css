@@ -373,8 +373,6 @@ table.simple tfoot td { font-weight: 800; font-size: 1.05rem; }
 .wb-wood { fill: #7a4a2a; stroke: #5b3720; stroke-width: 4; }
 .wb-face { fill: #f1e3c6; }
 .wb-hole { fill: #3b2a1d; stroke: rgba(0, 0, 0, 0.25); stroke-width: 1.5; }
-.wb-hole.center { fill: #2a1d14; stroke: #c9a227; stroke-width: 3; }
-.wb-star { fill: #e6c45c; opacity: 0.75; }
 .wb-name { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-size: 17px; font-weight: 700; paint-order: stroke; stroke: #3d2516; stroke-width: 4px; }
 .wb-name.turn { font-size: 20px; text-decoration: underline; }
 .wb-trail { fill: none; stroke: rgba(60, 40, 20, 0.45); stroke-width: 4; stroke-dasharray: 2 7; stroke-linecap: round; }

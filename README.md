@@ -16,8 +16,8 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Roll a 1 or a 6 to bring a marble out onto your start hole. Rolling a 6 gives you another roll.
   - Land on someone's marble to send it back to their base.
   - You can never land on your own marble. It takes an exact roll to get into home.
+  - No shortcuts: everyone goes all the way around the board.
   - Host options in the lobby:
-    - **Shortcuts:** *No shortcuts*; *Center hole* (land in the center by stepping in from any star hole with your last pip, then leave it with a 1, which puts you on the last star before your home); or *Center hole + star hops* (a marble starting its move on a star can hop star-to-star, one pip per hop, up to your last star, then keep moving).
     - **Passing:** *Can't pass your own marbles* or *Can pass any marble*.
     - **Marbles:** 4 or 5 each.
   - Tap a glowing marble to move it. If it can go more than one place, glowing holes show where it can go, and a red hole means you'll capture someone.

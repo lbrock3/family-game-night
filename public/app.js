@@ -229,7 +229,6 @@
         return el;
       };
       options = h('div', { class: 'options-row' },
-        h('div', { class: 'field' }, h('label', null, 'Shortcuts'), sel('shortcuts', [['center', 'Center hole'], ['stars', 'Center hole + star hops'], ['none', 'No shortcuts']])),
         h('div', { class: 'field' }, h('label', null, 'Passing'), sel('passing', [['noPassOwn', "Can't pass your own marbles"], ['passAny', 'Can pass any marble']])),
         h('div', { class: 'field' }, h('label', null, 'Marbles each'), sel('marbles', [['4', '4 marbles'], ['5', '5 marbles']])),
         h('div', { class: 'wait-note' }, `Roll a 1 or 6 to come out · 6 rolls again · exact roll to get home · ${online <= 4 ? '4' : '6'}-player board.`));
@@ -771,7 +770,6 @@
   function wHome(g, seat, j) { return polar(W_R - 30 * (j + 1), wAngle(g, seat * g.seg - 0.5)); }
   function wBase(g, seat, slot) { return polar(W_BASE, wAngle(g, seat * g.seg + 2.2 + (slot - (g.M - 1) / 2) * (g.size === 6 ? 1.15 : 1))); }
   function wKeyPos(g, keyStr) {
-    if (keyStr === 'c') return [0, 0];
     if (keyStr[0] === 't') return wTrack(g, parseInt(keyStr.slice(1), 10));
     if (keyStr[0] === 'h') {
       const [seat, j] = keyStr.slice(1).split('_').map(Number);
@@ -779,20 +777,10 @@
     }
     return null;
   }
-  function starPath(cx, cy, r) {
-    const pts = [];
-    for (let k = 0; k < 10; k++) {
-      const rr = k % 2 ? r * 0.45 : r;
-      const a = (-90 + k * 36) * Math.PI / 180;
-      pts.push(`${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`);
-    }
-    return pts.join(' ');
-  }
 
   function renderWahoo() {
     const g = game;
     const playing = g.order.includes(me);
-    const shortcuts = g.opts.shortcuts !== 'none';
     const newRoll = g.rollId !== lastWahooRoll;
     lastWahooRoll = g.rollId;
     const myMoves = g.myTurn && g.phase === 'move' ? g.moves : [];
@@ -852,16 +840,10 @@
     // track
     for (let i = 0; i < g.T; i++) {
       const [x, y] = wTrack(g, i);
-      const isStarHole = i % g.seg === g.star;
-      if (isStarHole && shortcuts) svg.appendChild(sv('polygon', { points: starPath(x, y, 17), class: 'wb-star' }));
       const entrySeat = i % g.seg === 0 ? i / g.seg : -1;
       const attrs = { cx: x, cy: y, r: 8, class: 'wb-hole' };
       if (entrySeat >= 0 && usedSeats.has(entrySeat)) { attrs.stroke = SEAT_COLORS[entrySeat]; attrs['stroke-width'] = 4; }
       svg.appendChild(sv('circle', attrs));
-    }
-    if (shortcuts) {
-      svg.appendChild(sv('polygon', { points: starPath(0, 0, 30), class: 'wb-star' }));
-      svg.appendChild(sv('circle', { cx: 0, cy: 0, r: 13, class: 'wb-hole center' }));
     }
     // names around the edge
     for (const id of g.order) {
@@ -924,7 +906,7 @@
         h('span', { class: 'tag' }, `🏠 ${g.home[id]}/${g.M}`)))),
       h('div', { class: 'uno-log wahoo-log' }, g.log.slice(-4).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l))),
       h('div', { class: 'wait-note', style: { fontSize: '0.85rem' } },
-        `Shortcuts: ${{ none: 'none', center: 'center hole', stars: 'center hole + star hops' }[g.opts.shortcuts]} · ${g.opts.passing === 'noPassOwn' ? "can't pass your own marbles" : 'can pass any marble'}`),
+        `Rules: ${g.opts.passing === 'noPassOwn' ? "can't pass your own marbles" : 'can pass any marble'} · ${g.M} marbles each`),
       hostBar());
 
     const wrap = h('div', null);
