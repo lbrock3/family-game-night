@@ -50,8 +50,9 @@ console.log('✓ Oh Hell round sizes');
         const catcher = ids.find((id) => id !== st.vulnerable);
         const before = st.hands[st.vulnerable].length;
         const v = st.vulnerable;
+        const avail = st.deck.length + Math.max(0, st.discard.length - 1);
         assert.ok(uno.handle(st, catcher, { type: 'catch', target: v }).caught);
-        assert.strictEqual(st.hands[v].length, Math.min(before + 2, before + st.deck.length + st.discard.length + 2));
+        assert.strictEqual(st.hands[v].length, before + Math.min(2, avail));
         catches++;
         continue;
       }
@@ -77,6 +78,59 @@ console.log('✓ Oh Hell round sizes');
     assert.strictEqual(rounds, 25, `uno ${n}p finished rounds`);
     console.log(`✓ Uno rules (${n} players): 25 rounds, ${moves} actions, ${catches} UNO catches, wins:`, ids.map((id) => st.wins[id]).join(','));
   }
+}
+
+// ---- Wahoo rules: random full games for every option combination ----
+{
+  const wahoo = require('../games/wahoo');
+  let games = 0;
+  for (const n of [2, 3, 4, 5, 6]) {
+    for (const shortcuts of ['none', 'center', 'stars']) {
+      for (const passing of ['noPassOwn', 'passAny']) {
+        const marbles = n % 2 ? 5 : 4;
+        const ids = Array.from({ length: n }, (_, i) => `p${i}`);
+        const st = wahoo.create(ids, { shortcuts, passing, marbles });
+        st.names = Object.fromEntries(ids.map((id) => [id, id]));
+        let turns = 0; let captures = 0; let centers = 0; let hops = 0;
+        while (!st.finished && turns < 200000) {
+          turns++;
+          const cur = st.order[st.turn];
+          const other = ids.find((id) => id !== cur);
+          assert.ok(wahoo.handle(st, other, { type: 'roll' }).error, 'out of turn');
+          const r = wahoo.handle(st, cur, { type: 'roll' });
+          assert.ok(r.ok, r.error);
+          if (st.phase !== 'move') continue;
+          const ms = st.moves;
+          // prefer captures / progress sometimes
+          const m = ms.find((x) => x.capture) && Math.random() < 0.7 ? ms.find((x) => x.capture) : ms[Math.floor(Math.random() * ms.length)];
+          if (m.capture) captures++;
+          if (m.via === 'center') centers++;
+          if (m.via === 'stars') hops++;
+          assert.ok(wahoo.handle(st, cur, { type: 'move', k: 99, to: 'zz' }).error, 'bad move rejected');
+          const res = wahoo.handle(st, cur, { type: 'move', k: m.k, to: m.toKey });
+          assert.ok(res.ok, res.error);
+          // invariants: no two marbles share a hole
+          const seen = new Set();
+          for (const id of ids) {
+            assert.strictEqual(st.marbles[id].length, marbles);
+            st.marbles[id].forEach((mm) => {
+              if (mm.zone === 'base') return;
+              const k = mm.zone === 'home' ? `h${id}_${mm.j}` : mm.zone === 'center' ? 'c' : `t${mm.i}`;
+              assert.ok(!seen.has(k), 'two marbles in one hole ' + k);
+              seen.add(k);
+            });
+          }
+          if (shortcuts === 'none') assert.ok(m.via !== 'center' && m.via !== 'stars');
+          if (shortcuts === 'center') assert.ok(m.via !== 'stars');
+        }
+        assert.ok(st.finished, 'game should finish');
+        assert.strictEqual(st.marbles[st.winners[0]].filter((x) => x.zone === 'home').length, marbles);
+        games++;
+        if (n === 4 || n === 6) console.log(`  Wahoo ${n}p ${shortcuts}/${passing}: ${turns} rolls, ${captures} captures, ${centers} center entries, ${hops} star hops`);
+      }
+    }
+  }
+  console.log(`✓ Wahoo rules: ${games} full games played to a win`);
 }
 
 function client(name) {
@@ -229,6 +283,39 @@ async function playUno(clients) {
   await host.emit('endGame');
 }
 
+async function playWahoo(clients) {
+  const host = clients[0];
+  await host.emit('setGame', { gameType: 'wahoo', options: { shortcuts: 'stars', passing: 'noPassOwn', marbles: 4 } });
+  const r = await host.emit('start');
+  assert.ok(r.ok, r.error);
+  await waitFor(() => clients.every((c) => c.state.game && c.state.game.type === 'wahoo'));
+  let actions = 0;
+  while (!host.state.game.finished && actions < 20000) {
+    await sleep(1);
+    const g = host.state.game;
+    const cur = clients.find((c) => c.state.me === g.current);
+    const v = await waitFor(() => cur.state.game.current === cur.state.me && cur.state.game);
+    const snapRoll = v.rollId;
+    let res;
+    if (v.phase === 'roll') {
+      res = await cur.emit('action', { type: 'roll' });
+      assert.ok(res.ok, res.error);
+      await waitFor(() => cur.state.game.rollId > snapRoll);
+    } else {
+      const m = v.moves.find((x) => x.to.startsWith('h')) || v.moves.find((x) => x.capture) || v.moves[0];
+      res = await cur.emit('action', { type: 'move', k: m.k, to: m.to });
+      assert.ok(res.ok, res.error);
+      await waitFor(() => cur.state.game.phase !== 'move' || cur.state.game.current !== cur.state.me || cur.state.game.rollId !== snapRoll, 3000).catch(() => {});
+      await waitFor(() => host.state.game.phase !== 'move' || host.state.game.finished, 3000).catch(() => {});
+    }
+    actions++;
+  }
+  const g = host.state.game;
+  assert.ok(g.finished, 'wahoo network game finished');
+  console.log(`✓ Wahoo over the network (4p, stars): ${actions} actions, winner home ${g.home[g.winners[0]]}/${g.M}`);
+  await host.emit('endGame');
+}
+
 (async () => {
   const names = ['Dad', 'Mom', 'Olivia', 'Grandpa'];
   const clients = names.map(client);
@@ -280,6 +367,7 @@ async function playUno(clients) {
   await playOhHell(clients, { mode: 'down', maxCards: 5 });
   await playOhHell(clients, { mode: 'updown', maxCards: 3 });
   await playUno(clients);
+  await playWahoo(clients);
 
   clients.forEach((c) => c.s.close());
   console.log('\nAll tests passed.');

@@ -138,6 +138,7 @@
     else if (game.type === 'yahtzee') main.appendChild(renderYahtzee());
     else if (game.type === 'ohhell') main.appendChild(renderOhHell());
     else if (game.type === 'uno') main.appendChild(renderUno());
+    else if (game.type === 'wahoo') main.appendChild(renderWahoo());
   }
 
   function renderHome() {
@@ -181,12 +182,14 @@
       h('div', { class: 'game-chips' },
         h('span', { class: 'chip' }, '🎲 Yahtzee · 1–8 players'),
         h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players'),
-        h('span', { class: 'chip' }, '🌈 Uno · 2–10 players')));
+        h('span', { class: 'chip' }, '🌈 Uno · 2–10 players'),
+        h('span', { class: 'chip' }, '🔴 Wahoo · 2–6 players')));
   }
 
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
     ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
+    wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
 
@@ -218,6 +221,19 @@
         h('div', { class: 'wait-note' }, 'Scoring: 1 point per trick, +10 for hitting your bid exactly.'));
     }
 
+    if (room.gameType === 'wahoo') {
+      const sel = (key, choices) => {
+        const el = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { [key]: key === 'marbles' ? parseInt(e.target.value, 10) : e.target.value } }) },
+          choices.map(([v, label]) => h('option', { value: v }, label)));
+        el.value = String(room.options[key]);
+        return el;
+      };
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Shortcuts'), sel('shortcuts', [['center', 'Center hole'], ['stars', 'Center hole + star hops'], ['none', 'No shortcuts']])),
+        h('div', { class: 'field' }, h('label', null, 'Passing'), sel('passing', [['noPassOwn', "Can't pass your own marbles"], ['passAny', 'Can pass any marble']])),
+        h('div', { class: 'field' }, h('label', null, 'Marbles each'), sel('marbles', [['4', '4 marbles'], ['5', '5 marbles']])),
+        h('div', { class: 'wait-note' }, `Roll a 1 or 6 to come out · 6 rolls again · exact roll to get home · ${online <= 4 ? '4' : '6'}-player board.`));
+    }
     if (room.gameType === 'uno') {
       options = h('div', { class: 'options-row' },
         h('div', { class: 'wait-note' }, 'House rules: no stacking · draw until you can play · press UNO at one card or get caught (+2) · Wild +4 anytime · first to empty their hand wins the round.'));
@@ -263,8 +279,9 @@
       if (game && game.type === 'yahtzee' && game.totals[id]) score = game.totals[id].total;
       if (game && game.type === 'ohhell' && id in game.scores) score = game.scores[id];
       if (game && game.type === 'uno' && id in game.wins) score = `${game.wins[id]} 🏆`;
+      if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
-        h('span', { class: 'dot', style: { background: p.color } }),
+        h('span', { class: 'dot', style: { background: game && game.type === 'wahoo' && game.seatOf && id in game.seatOf ? SEAT_COLORS[game.seatOf[id]] : p.color } }),
         h('span', { class: 'name' }, p.name + (id === me ? ' (you)' : '')),
         inVoice ? h('span', { class: `mic ${speaking && !muted ? 'speaking' : ''}`, title: muted ? 'Muted' : 'In voice' }, muted ? '🔇' : '🎙️') : null,
         id === room.hostId ? h('span', { class: 'tag host' }, 'host') : null,
@@ -724,6 +741,197 @@
         h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, 'Anyone can deal the next round.'),
         room.hostId === me ? h('button', { class: 'btn danger', onclick: () => send('endGame') }, 'Back to lobby') : null,
         h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next round ▶'))));
+  }
+
+  // ---------- Wahoo ----------
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, ...kids) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v);
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid === null || kid === undefined || kid === false) continue;
+      el.appendChild(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  const SEAT_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00'];
+  const SEAT_NAMES = ['Red', 'Blue', 'Green', 'Yellow', 'Purple', 'Orange'];
+  const W_R = 228;
+  const W_BASE = 268;
+  let wahooSel = null;
+  let lastWahooRoll = -1;
+
+  function wAngle(g, idx) { return ((-90 + ((idx + 0.5) * 360) / g.T) * Math.PI) / 180; }
+  function polar(r, a) { return [r * Math.cos(a), r * Math.sin(a)]; }
+  function wTrack(g, i) { return polar(W_R, wAngle(g, i)); }
+  function wHome(g, seat, j) { return polar(W_R - 30 * (j + 1), wAngle(g, seat * g.seg - 0.5)); }
+  function wBase(g, seat, slot) { return polar(W_BASE, wAngle(g, seat * g.seg + 2.2 + (slot - (g.M - 1) / 2) * (g.size === 6 ? 1.15 : 1))); }
+  function wKeyPos(g, keyStr) {
+    if (keyStr === 'c') return [0, 0];
+    if (keyStr[0] === 't') return wTrack(g, parseInt(keyStr.slice(1), 10));
+    if (keyStr[0] === 'h') {
+      const [seat, j] = keyStr.slice(1).split('_').map(Number);
+      return wHome(g, seat, j);
+    }
+    return null;
+  }
+  function starPath(cx, cy, r) {
+    const pts = [];
+    for (let k = 0; k < 10; k++) {
+      const rr = k % 2 ? r * 0.45 : r;
+      const a = (-90 + k * 36) * Math.PI / 180;
+      pts.push(`${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  }
+
+  function renderWahoo() {
+    const g = game;
+    const playing = g.order.includes(me);
+    const shortcuts = g.opts.shortcuts !== 'none';
+    const newRoll = g.rollId !== lastWahooRoll;
+    lastWahooRoll = g.rollId;
+    const myMoves = g.myTurn && g.phase === 'move' ? g.moves : [];
+    const movable = new Set(myMoves.map((m) => m.k));
+    // auto-select when only one marble can move
+    if (!myMoves.length) wahooSel = null;
+    else if (wahooSel !== null && !movable.has(wahooSel)) wahooSel = null;
+    if (wahooSel === null && movable.size === 1 && myMoves.length > 1) wahooSel = myMoves[0].k;
+    const selMoves = myMoves.filter((m) => m.k === wahooSel);
+
+    const doMove = (m) => { wahooSel = null; act({ type: 'move', k: m.k, to: m.to }); };
+    const clickMarble = (pid, k, keyStr) => {
+      if (pid !== me || !myMoves.length) return;
+      let kk = k;
+      if (keyStr === 'b') {
+        const bm = myMoves.find((m) => m.from === 'b');
+        if (!bm) return;
+        kk = bm.k;
+      }
+      const ms = myMoves.filter((m) => m.k === kk);
+      if (!ms.length) return;
+      if (ms.length === 1) { doMove(ms[0]); return; }
+      wahooSel = wahooSel === kk ? null : kk;
+      render();
+    };
+
+    const usedSeats = new Set(g.order.map((id) => g.seatOf[id]));
+    const svg = sv('svg', { viewBox: '-322 -322 644 644', class: 'wahoo-board', role: 'img', 'aria-label': 'Wahoo board' });
+    const defs = sv('defs');
+    SEAT_COLORS.forEach((c, i) => {
+      defs.appendChild(sv('radialGradient', { id: `mg${i}`, cx: '35%', cy: '30%', r: '70%' },
+        sv('stop', { offset: '0%', 'stop-color': '#fff', 'stop-opacity': '0.85' }),
+        sv('stop', { offset: '35%', 'stop-color': c }),
+        sv('stop', { offset: '100%', 'stop-color': c, 'stop-opacity': '1' })));
+    });
+    svg.appendChild(defs);
+    svg.appendChild(sv('circle', { cx: 0, cy: 0, r: 316, class: 'wb-wood' }));
+    svg.appendChild(sv('circle', { cx: 0, cy: 0, r: 296, class: 'wb-face' }));
+
+    // seat areas: base pads, home stretch lanes, names
+    for (const id of g.order) {
+      const seat = g.seatOf[id];
+      const col = SEAT_COLORS[seat];
+      const [hx1, hy1] = wHome(g, seat, 0);
+      const [hx2, hy2] = wHome(g, seat, g.M - 1);
+      svg.appendChild(sv('line', { x1: hx1, y1: hy1, x2: hx2, y2: hy2, stroke: col, 'stroke-width': 26, 'stroke-linecap': 'round', opacity: 0.28 }));
+      const [b1x, b1y] = wBase(g, seat, 0);
+      const [b2x, b2y] = wBase(g, seat, g.M - 1);
+      svg.appendChild(sv('line', { x1: b1x, y1: b1y, x2: b2x, y2: b2y, stroke: col, 'stroke-width': 30, 'stroke-linecap': 'round', opacity: 0.3 }));
+      for (let j = 0; j < g.M; j++) {
+        const [x, y] = wHome(g, seat, j);
+        svg.appendChild(sv('circle', { cx: x, cy: y, r: 8, class: 'wb-hole', stroke: col, 'stroke-width': 2 }));
+        const [bx, by] = wBase(g, seat, j);
+        svg.appendChild(sv('circle', { cx: bx, cy: by, r: 8, class: 'wb-hole', stroke: col, 'stroke-width': 2 }));
+      }
+    }
+    // track
+    for (let i = 0; i < g.T; i++) {
+      const [x, y] = wTrack(g, i);
+      const isStarHole = i % g.seg === g.star;
+      if (isStarHole && shortcuts) svg.appendChild(sv('polygon', { points: starPath(x, y, 17), class: 'wb-star' }));
+      const entrySeat = i % g.seg === 0 ? i / g.seg : -1;
+      const attrs = { cx: x, cy: y, r: 8, class: 'wb-hole' };
+      if (entrySeat >= 0 && usedSeats.has(entrySeat)) { attrs.stroke = SEAT_COLORS[entrySeat]; attrs['stroke-width'] = 4; }
+      svg.appendChild(sv('circle', attrs));
+    }
+    if (shortcuts) {
+      svg.appendChild(sv('polygon', { points: starPath(0, 0, 30), class: 'wb-star' }));
+      svg.appendChild(sv('circle', { cx: 0, cy: 0, r: 13, class: 'wb-hole center' }));
+    }
+    // names around the edge
+    for (const id of g.order) {
+      const seat = g.seatOf[id];
+      const [x, y] = polar(W_BASE + 34, wAngle(g, seat * g.seg + 2.2));
+      svg.appendChild(sv('text', { x, y, class: `wb-name ${g.current === id ? 'turn' : ''}`, 'text-anchor': 'middle', 'dominant-baseline': 'middle', fill: SEAT_COLORS[seat] },
+        (id === me ? 'You' : player(id).name).slice(0, 12)));
+    }
+    // last move trail
+    if (g.lastMove && g.lastMove.path && g.lastMove.from !== 'b') {
+      const pts = [g.lastMove.from, ...g.lastMove.path].map((k) => wKeyPos(g, k.startsWith('h') ? k : k)).filter(Boolean);
+      if (pts.length > 1) svg.appendChild(sv('polyline', { points: pts.map((p) => p.join(',')).join(' '), class: 'wb-trail' }));
+    }
+    // destination markers for the selected marble
+    for (const m of selMoves) {
+      const p = wKeyPos(g, m.to);
+      if (!p) continue;
+      svg.appendChild(sv('circle', { cx: p[0], cy: p[1], r: 14, class: `wb-dest ${m.capture ? 'capture' : ''}`, onclick: () => doMove(m) },
+        sv('title', null, m.capture ? `Move here and send ${nameOf(m.capture)} home` : 'Move here')));
+    }
+    // marbles
+    for (const id of g.order) {
+      const seat = g.seatOf[id];
+      let slot = 0;
+      g.marbles[id].forEach((keyStr, k) => {
+        let p;
+        if (keyStr === 'b') p = wBase(g, seat, slot++);
+        else p = wKeyPos(g, keyStr);
+        if (!p) return;
+        const can = id === me && (keyStr === 'b' ? myMoves.some((m) => m.from === 'b') : movable.has(k));
+        const sel = id === me && wahooSel !== null && (keyStr === 'b' ? myMoves.find((m) => m.k === wahooSel)?.from === 'b' : wahooSel === k);
+        svg.appendChild(sv('circle', {
+          cx: p[0], cy: p[1], r: 10.5, fill: `url(#mg${seat})`,
+          class: `wb-marble ${can ? 'can' : ''} ${sel ? 'sel' : ''}`,
+          onclick: () => clickMarble(id, k, keyStr),
+        }));
+      });
+    }
+
+    // side panel
+    const cur = g.current;
+    let banner;
+    if (g.finished) banner = h('div', { class: 'turn-banner' }, 'Game over!');
+    else if (g.myTurn) banner = h('div', { class: 'turn-banner' }, 'Your turn!', h('span', { class: 'sub' }, g.phase === 'roll' ? 'Roll the die' : 'Move a marble'));
+    else banner = h('div', { class: 'turn-banner' }, `${nameOf(cur)}'s turn`, h('span', { class: 'sub' }, g.phase === 'roll' ? 'Rolling…' : 'Moving…'));
+    let hint = '';
+    if (g.myTurn && g.phase === 'move') hint = wahooSel !== null ? 'Tap a glowing hole to move there (or another marble).' : 'Tap a glowing marble to move it.';
+    else if (g.myTurn) hint = g.die === 6 && g.log.length && g.log[g.log.length - 1].includes('again') ? 'You rolled a 6 — roll again!' : 'A 1 or a 6 brings a marble out.';
+    const myColor = playing ? SEAT_COLORS[g.seatOf[me]] : null;
+    const panel = h('div', { class: 'wahoo-panel' },
+      h('div', { class: 'tray wahoo-tray' },
+        banner,
+        h('div', { class: 'dice-row' }, die(g.die || 0, 0, { held: false, clickable: false, rolling: newRoll && g.die })),
+        g.myTurn && g.phase === 'roll' ? h('button', { class: 'btn primary big', onclick: () => act({ type: 'roll' }) }, '🎲 Roll') : null,
+        h('div', { class: 'hint' }, hint),
+        myColor ? h('div', { class: 'hint' }, 'Your marbles: ', h('b', { style: { color: myColor } }, SEAT_NAMES[g.seatOf[me]])) : null),
+      h('div', { class: 'wahoo-players' }, g.order.map((id) => h('div', { class: `wp ${cur === id ? 'turn' : ''}` },
+        h('span', { class: 'dot', style: { background: SEAT_COLORS[g.seatOf[id]] } }),
+        h('span', { class: 'name' }, nameOf(id)),
+        h('span', { class: 'tag' }, `🏠 ${g.home[id]}/${g.M}`)))),
+      h('div', { class: 'uno-log wahoo-log' }, g.log.slice(-4).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l))),
+      h('div', { class: 'wait-note', style: { fontSize: '0.85rem' } },
+        `Shortcuts: ${{ none: 'none', center: 'center hole', stars: 'center hole + star hops' }[g.opts.shortcuts]} · ${g.opts.passing === 'noPassOwn' ? "can't pass your own marbles" : 'can pass any marble'}`),
+      hostBar());
+
+    const wrap = h('div', null);
+    if (!playing) wrap.appendChild(h('div', { class: 'spectator-note', style: { maxWidth: '1150px', margin: '0 auto 14px' } }, "You joined mid-game — you're watching and can play next game."));
+    wrap.appendChild(h('div', { class: 'wahoo' }, h('div', { class: 'wahoo-board-wrap' }, svg), panel));
+    if (g.finished) wrap.appendChild(winnerModal(g.winners, (id) => g.home[id], g.order));
+    return wrap;
   }
 
   // ---------- Voice chat (WebRTC mesh; the server only relays signaling) ----------

@@ -365,3 +365,33 @@ table.simple tfoot td { font-weight: 800; font-size: 1.05rem; }
   .uno-center { gap: 24px; }
   .uno-hand .ucard { margin-left: -24px; }
 }
+
+/* ---------- Wahoo ---------- */
+.wahoo { display: grid; grid-template-columns: minmax(300px, 680px) minmax(260px, 340px); gap: 22px; max-width: 1080px; margin: 0 auto; align-items: start; justify-content: center; }
+.wahoo-board-wrap { width: 100%; }
+.wahoo-board { width: 100%; height: auto; display: block; filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.45)); }
+.wb-wood { fill: #7a4a2a; stroke: #5b3720; stroke-width: 4; }
+.wb-face { fill: #f1e3c6; }
+.wb-hole { fill: #3b2a1d; stroke: rgba(0, 0, 0, 0.25); stroke-width: 1.5; }
+.wb-hole.center { fill: #2a1d14; stroke: #c9a227; stroke-width: 3; }
+.wb-star { fill: #e6c45c; opacity: 0.75; }
+.wb-name { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-size: 17px; font-weight: 700; paint-order: stroke; stroke: #3d2516; stroke-width: 4px; }
+.wb-name.turn { font-size: 20px; text-decoration: underline; }
+.wb-trail { fill: none; stroke: rgba(60, 40, 20, 0.45); stroke-width: 4; stroke-dasharray: 2 7; stroke-linecap: round; }
+.wb-marble { stroke: rgba(0, 0, 0, 0.45); stroke-width: 1.5; transition: r 0.1s; }
+.wb-marble.can { cursor: pointer; stroke: #fff; stroke-width: 3; animation: marbleGlow 0.9s infinite alternate; }
+.wb-marble.sel { stroke: #111; stroke-width: 4; r: 12.5; }
+@keyframes marbleGlow { from { filter: drop-shadow(0 0 0 #ffb347); } to { filter: drop-shadow(0 0 7px #ffb347); } }
+.wb-dest { fill: rgba(255, 179, 71, 0.35); stroke: #ff8c1a; stroke-width: 3; cursor: pointer; animation: destPulse 0.8s infinite alternate; }
+.wb-dest.capture { fill: rgba(255, 82, 82, 0.35); stroke: #ff3b3b; }
+@keyframes destPulse { from { stroke-opacity: 0.5; } to { stroke-opacity: 1; } }
+.wahoo-panel { display: flex; flex-direction: column; gap: 14px; }
+.wahoo-tray { position: static; }
+.wahoo-players { background: var(--panel); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.wp { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+.wp.turn { background: rgba(255, 179, 71, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.5); }
+.wp .name { flex: 1; font-weight: 700; }
+.wahoo-log { background: var(--panel); border-radius: var(--radius); padding: 10px; text-align: left; }
+@media (max-width: 980px) {
+  .wahoo { grid-template-columns: 1fr; }
+}

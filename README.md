@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell** and **Uno** for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno** and **Wahoo** for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -12,6 +12,15 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - No 7-0 swapping and no jump-in.
   - Wild Draw Four can be played anytime.
   - The first player to empty their hand wins the round. Round wins are tallied, and you keep dealing new rounds until the host ends the game.
+- **Wahoo** (Aggravation): 2–6 players. Games of up to 4 use a 4-player board (2 players sit across from each other). Games of 5–6 use a 6-player board.
+  - Roll a 1 or a 6 to bring a marble out onto your start hole. Rolling a 6 gives you another roll.
+  - Land on someone's marble to send it back to their base.
+  - You can never land on your own marble. It takes an exact roll to get into home.
+  - Host options in the lobby:
+    - **Shortcuts:** *No shortcuts*; *Center hole* (land in the center by stepping in from any star hole with your last pip, then leave it with a 1, which puts you on the last star before your home); or *Center hole + star hops* (a marble starting its move on a star can hop star-to-star, one pip per hop, up to your last star, then keep moving).
+    - **Passing:** *Can't pass your own marbles* or *Can pass any marble*.
+    - **Marbles:** 4 or 5 each.
+  - Tap a glowing marble to move it. If it can go more than one place, glowing holes show where it can go, and a red hole means you'll capture someone.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
 
 ---
@@ -66,6 +75,7 @@ npm start          # → http://localhost:3000
 - Someone who joins mid-game watches it and plays in the next one.
 - The host can remove a player (✕ next to their name) or end the game. If a player is removed mid-game, Yahtzee keeps going without them. Oh Hell ends, because a hand can't continue short a player.
 - In Uno, a player who leaves mid-game drops out and the game goes on, as long as at least 2 players are left.
+- In Wahoo, a player who leaves mid-game is removed with their marbles, and the game goes on as long as at least 2 players are left.
 - Rooms hold up to 10 people.
 - Tap the 💬 button on phones to open players and chat.
 
@@ -88,6 +98,7 @@ server.js          rooms, chat, voice signaling (Express + Socket.IO)
 games/yahtzee.js   Yahtzee rules (server is the referee)
 games/ohhell.js    Oh Hell rules
 games/uno.js       Uno rules (house rules are at the top of the file)
+games/wahoo.js     Wahoo rules (rules and options are at the top of the file)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 ```

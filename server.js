@@ -9,6 +9,7 @@ const GAMES = {
   yahtzee: require('./games/yahtzee'),
   ohhell: require('./games/ohhell'),
   uno: require('./games/uno'),
+  wahoo: require('./games/wahoo'),
 };
 const MAX_ROOM = 10;
 
