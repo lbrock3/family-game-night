@@ -112,6 +112,12 @@ async function yahtzeeTurn(c) {
 
   const outsider = client('Visitor');
   await waitFor(() => outsider.s.connected);
+  const theirList = await outsider.emit('saves:list', { token: outsider.token });
+  assert.ok(theirList.ok);
+  assert.strictEqual(theirList.games.length, 0, 'a visitor sees none of the family games');
+  const noToken = await outsider.emit('saves:list', {});
+  assert.strictEqual(noToken.games.length, 0);
+  console.log("✓ Visitors don't see other people's saved games");
   const del = await outsider.emit('saves:delete', { code, token: outsider.token });
   assert.ok(del.error, 'someone who did not play cannot delete it');
   outsider.s.close();
@@ -147,6 +153,10 @@ async function yahtzeeTurn(c) {
     await yahtzeeTurn(g.current === a.state.me ? a : b2);
   }
   console.log('✓ Game continues after the seat change');
+  await sleep(900);
+  const dadList = await b2.emit('saves:list', { token: b2.token });
+  assert.ok(dadList.games.some((x) => x.code === code && x.mine), "the game now shows on Dad's new device");
+  console.log("✓ After taking a seat, the game is listed on that device");
 
   // --- 5. Crash (no clean shutdown) loses at most the last moment ---
   await sleep(900);

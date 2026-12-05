@@ -8,7 +8,8 @@
     "start": "node server.js",
     "test": "node test/simulate.js",
     "test:saves": "node test/saves.js",
-    "test:jacktionary": "node test/jacktionary.js"
+    "test:jacktionary": "node test/jacktionary.js",
+    "test:robustness": "node test/robustness.js"
   },
   "engines": {
     "node": ">=18"

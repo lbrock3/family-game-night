@@ -120,7 +120,8 @@ See **GODADDY.md** for step-by-step instructions. It's included with GoDaddy Web
 
 **Saved games**
 - Every game saves itself after every move. You never need to press Save.
-- To stop for the night, just close the page (or tap **Leave**). To pick it back up, open the site: the home screen shows **💾 Continue a saved game** with each unfinished game, who's playing, and when it was last played. Tap **Continue**. You can also type the game's room code.
+- To stop for the night, just close the page (or tap **Leave**). To pick it back up, open the site: the home screen shows **💾 Continue a saved game** with your unfinished games, who's playing, and when each was last played. Tap **Continue**. You can also type the game's room code.
+- The list only shows games you played on that device and browser, so visitors to the site never see the family's games, names or codes. On a different device, type the room code under **Join a game** (the room code is also shown in chat when someone leaves mid-game).
 - Everyone who comes back on the same device and browser goes straight back to their seat.
 - On a different device (an iPad instead of a phone, say), tap your name in the blue **"Are you one of these players?"** box. The host taps **Allow**, and you're back in your seat with your cards and score.
 - Whoever arrives first becomes the host.
@@ -172,6 +173,7 @@ public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
 test/jacktionary.js  bots play Jacktionary in every mode, with the timer and a restart: npm run test:jacktionary
+test/robustness.js   throws malformed messages at every event and game; the server must stay up: npm run test:robustness
 ```
 
 The server runs all game rules, so nobody can cheat by editing the page. Each player only receives their own Oh Hell hand.

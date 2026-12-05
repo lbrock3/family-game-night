@@ -331,7 +331,7 @@
     };
     box.replaceChildren(
       h('h2', null, '💾 Continue a saved game'),
-      h('p', { class: 'saved-hint' }, `Games save automatically after every move and are kept for ${res.keepDays || 30} days.`),
+      h('p', { class: 'saved-hint' }, `Your games from this device. They save after every move and are kept for ${res.keepDays || 30} days. On a different device? Type the room code under Join a game.`),
       h('div', { class: 'saved-list' }, games.map(row)));
     box.hidden = false;
   }
@@ -1147,7 +1147,7 @@
           g.canChallenge && !g.accepts[me] ? h('span', { class: 'jk-banner-btns' },
             h('button', { class: 'btn danger', onclick: () => jkChallenge() }, '⚖️ Challenge'),
             h('button', { class: 'btn good', onclick: () => act({ type: 'accept' }) }, '👍 Looks good')) :
-            h('span', { class: 'wait-note' }, 'Waiting for everyone to accept or challenge…'));
+            h('span', { class: 'wait-note' }, 'Waiting for everyone to accept or challenge (the game ends when the clock runs out)…'));
       } else {
         banner = h('div', { class: 'jk-banner' },
           h('span', null, `${byMe ? 'You' : nameOf(g.pending.by)} played ${words} for ${g.pending.score}.`),
@@ -1321,7 +1321,7 @@
           ? ['Any word can be played. If you think one isn\'t real, tap Challenge before the next player moves.', 'If it\'s not in the dictionary, the tiles come off the board and score nothing.', 'If it is a real word, the challenger loses their next turn.']
           : ['Words are checked against the dictionary as you play, so a made-up word can\'t be played. The preview tells you before you press Play.']],
         o.timer ? ['Turn timer', [`Each turn has ${o.timer / 60} minute${o.timer === 60 ? '' : 's'}. When time runs out, the turn passes.`]] : null,
-        ['Ending', ['When the bag is empty and someone uses their last tile, the game ends. They get the points of everyone else\'s leftover tiles, and everyone else loses theirs.', 'The game also ends after a long stretch of turns where nobody scores.']],
+        ['Ending', [`When the bag is empty and someone uses their last tile, the game ends${o.check === 'challenge' ? ' — after everyone else has had a minute (or the turn timer) to challenge that last word or tap Looks good' : ''}.`, 'They get the points of everyone else\'s leftover tiles, and everyone else loses theirs.', 'The game also ends after a long stretch of turns where nobody scores.']],
       ].filter(Boolean);
       case 'rummy': return [
         ['Goal', ['Be the first to get rid of all your cards.']],

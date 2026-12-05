@@ -49,6 +49,10 @@ const PREMIUM = (() => {
 })();
 
 const TIMERS = [0, 60, 120, 180, 300];
+// After someone plays their last tile in a challenge game, the others get this long to
+// challenge (or tap "Looks good") before the game ends, even with the turn timer off —
+// so one player who has wandered off can't hold up the finish.
+const LAST_WORD_SECONDS = 60;
 
 function newBag(players) {
   const scale = players >= 5 ? 1.5 : 1;
@@ -117,6 +121,7 @@ function evaluate(state, pid, tiles) {
   const spots = new Set();
   const cells = [];
   for (const t of tiles) {
+    if (!t || typeof t !== 'object') return { error: 'Put some tiles on the board first.' };
     const tile = rack.find((x) => x.id === t.id);
     if (!tile || used.has(t.id)) return { error: "That tile isn't on your rack." };
     used.add(t.id);
@@ -395,16 +400,18 @@ function handle(state, pid, action) {
 
 // ---------- Turn timer (called by the server) ----------
 function deadline(state) {
-  if (!state.opts.timer || state.finished) return null;
-  if (state.phase !== 'playing' && state.phase !== 'lastPlay') return null;
+  if (state.finished) return null;
   // (Tests speed the clock up with JK_MS_PER_SECOND; normally a second is 1000 ms.)
-  return state.turnStarted + state.opts.timer * (Number(process.env.JK_MS_PER_SECOND) || 1000);
+  const second = Number(process.env.JK_MS_PER_SECOND) || 1000;
+  if (state.phase === 'lastPlay') return state.turnStarted + (state.opts.timer || LAST_WORD_SECONDS) * second;
+  if (state.phase !== 'playing' || !state.opts.timer) return null;
+  return state.turnStarted + state.opts.timer * second;
 }
 
 function timeout(state) {
   if (state.finished) return;
   if (state.phase === 'lastPlay') {
-    log(state, 'Time is up — no challenge.');
+    log(state, 'No challenge — the last word stands.');
     finish(state, state.pending ? state.pending.by : null);
     return;
   }

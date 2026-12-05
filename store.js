@@ -123,8 +123,8 @@ function fileStore() {
   };
   return {
     kind: 'file',
-    async put(rec) { db[key(rec.site, rec.code)] = rec; await flush(); },
-    async get(site, code) { return db[key(site, code)] || null; },
+    async put(rec) { db[key(rec.site, rec.code)] = JSON.parse(JSON.stringify(rec)); await flush(); },
+    async get(site, code) { const r = db[key(site, code)]; return r ? JSON.parse(JSON.stringify(r)) : null; },
     async list(site) {
       const cutoff = Date.now() - KEEP_MS;
       return Object.values(db)
