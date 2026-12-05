@@ -20,7 +20,22 @@ const MAX_ROOM = 10;
 
 const PORT = process.env.PORT || 3000;
 const app = express();
-app.use(express.static(path.join(__dirname, 'public')));
+
+// Hosts like GoDaddy tell browsers to keep .js and .css files for weeks, so after an
+// update people would keep running the old page. The page asks for "app.js?v=<fingerprint>"
+// instead; the fingerprint changes whenever the file does, so browsers fetch the new one.
+// The page itself (index.html) is never cached.
+const PUBLIC = path.join(__dirname, 'public');
+const fs = require('fs');
+const fingerprint = (file) => crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIC, file))).digest('hex').slice(0, 10);
+const indexHtml = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8')
+  .replace('href="style.css"', `href="style.css?v=${fingerprint('style.css')}"`)
+  .replace('src="app.js"', `src="app.js?v=${fingerprint('app.js')}"`);
+app.get(['/', '/index.html'], (_req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(indexHtml);
+});
+app.use(express.static(PUBLIC, { index: false }));
 app.get('/healthz', (_req, res) => res.send('ok'));
 
 // ICE servers for voice chat. STUN works for most home networks; set TURN_* env
