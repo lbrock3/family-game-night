@@ -88,6 +88,7 @@
 
   // ---------- Socket events ----------
   socket.on('connect', () => {
+    if (!currentCode && homeSaves && homeSaves.box.isConnected) loadSaves(homeSaves.box, homeSaves.resume);
     if (currentCode) {
       socket.emit('join', { code: currentCode, name: myName, token }, (res) => {
         if (res && res.error) { setRoomCode(null); render(); }
@@ -306,8 +307,19 @@
     return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }
 
+  // The home screen's saved-games list. It's fetched again whenever the connection comes
+  // back, so a dropped connection (an iPad waking up, the server restarting after an
+  // update) never leaves the list missing.
+  let homeSaves = null;
   async function loadSaves(box, resume) {
-    const res = await new Promise((resolve) => socket.emit('saves:list', { token }, (r) => resolve(r || {})));
+    homeSaves = { box, resume };
+    if (!socket.connected) return; // the 'connect' handler loads it as soon as we're online
+    const res = await new Promise((resolve) => {
+      const t = setTimeout(() => resolve({ retry: true }), 6000);
+      socket.emit('saves:list', { token }, (r) => { clearTimeout(t); resolve(r || {}); });
+    });
+    if (homeSaves && homeSaves.box !== box) return; // the screen has moved on
+    if (res.retry) { if (socket.connected) loadSaves(box, resume); return; }
     if (!res.ok || !res.games || res.games.length === 0) { box.hidden = true; box.replaceChildren(); return; }
     // Your own games first, then the rest of the family's.
     const games = [...res.games].sort((a, b) => (b.mine - a.mine) || (b.updatedAt - a.updatedAt));
