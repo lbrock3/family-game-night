@@ -518,16 +518,11 @@ table.simple tfoot td { font-weight: 800; font-size: 1.05rem; }
 .rules-section h3 { color: var(--accent); text-transform: none; letter-spacing: 0; font-size: 1.15rem; margin: 14px 0 6px; }
 .rules-section ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; font-size: 1.05rem; }
 
-/* ---------- Larger text mode ---------- */
-body.big-text #main, body.big-text .sidebar, body.big-text .topbar, body.big-text #rulesHost, body.big-text .toasts, body.big-text .turn-alert { zoom: 1.22; }
-body.big-text .msg { font-size: 1.05rem; }
-
 @media (max-width: 860px) {
   .top-tools { margin-left: 0; }
   .tool-btn { padding: 7px 10px; font-size: 0.9rem; }
   .game-tiles { grid-template-columns: repeat(2, 1fr); }
   .turn-alert { font-size: 1.9rem; padding: 14px 28px; }
-  body.big-text #main, body.big-text .sidebar, body.big-text .topbar { zoom: 1.12; }
 }
 
 .turn-alert { white-space: nowrap; }
@@ -539,8 +534,8 @@ body.big-text .msg { font-size: 1.05rem; }
   .top-room .label { display: none; }
   .room-code { font-size: 1rem; padding: 3px 9px; }
   .top-tools, .top-voice { gap: 5px; }
-  #textBtn .lbl, #soundBtn .lbl { display: none; }
-  #textBtn .ico, #soundBtn .ico { margin-right: 0; }
+  #soundBtn .lbl { display: none; }
+  #soundBtn .ico { margin-right: 0; }
   .voice-btn { padding: 7px 10px; font-size: 0.9rem; }
 }
 
@@ -629,7 +624,7 @@ main {
 }
 
 /* Dice and scorecard side by side only when there's room; otherwise stack them.
-   (Measured on the game area itself, so it also works with Larger text.) */
+   (Measured on the game area itself.) */
 main { container-type: inline-size; container-name: gamearea; }
 .yz { grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.15fr); }
 @container gamearea (max-width: 700px) {
@@ -743,5 +738,3 @@ main { container-type: inline-size; container-name: gamearea; }
   .jk-board { gap: 1px; padding: 3px; border-width: 3px; }
   .jk-controls .btn { padding: 9px 12px; }
 }
-/* Larger text: a big, readable board matters more than fitting everything on one screen. */
-body.big-text .jk-board-wrap { max-width: 640px; }

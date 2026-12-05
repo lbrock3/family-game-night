@@ -2251,15 +2251,8 @@
   setBtn($('rulesBtn'), '📖', 'Rules');
   setBtn($('leaveBtn'), '🚪', 'Leave');
 
-  // ---------- Larger text ----------
-  let bigText = store.get('fgn_big', '0') === '1';
-  function applyBigText() {
-    document.body.classList.toggle('big-text', bigText);
-    setBtn($('textBtn'), bigText ? 'A−' : 'A+', bigText ? 'Normal text' : 'Larger text');
-    $('textBtn').setAttribute('aria-pressed', bigText ? 'true' : 'false');
-  }
-  $('textBtn').addEventListener('click', () => { bigText = !bigText; store.set('fgn_big', bigText ? '1' : '0'); applyBigText(); window.dispatchEvent(new Event('resize')); });
-  applyBigText();
+  // Larger text was removed; forget the old setting on devices that had it on.
+  try { localStorage.removeItem('fgn_big'); } catch { /* ignore */ }
 
   // ---------- Sound ----------
   $('soundBtn').addEventListener('click', () => {

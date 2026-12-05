@@ -110,7 +110,6 @@ See **GODADDY.md** for step-by-step instructions. It's included with GoDaddy Web
 
 **Buttons in the top bar** (once you're in a room):
 - **📖 Rules:** a plain-language how-to-play sheet for the current game. In the lobby, the **How to play** button shows the rules for the selected game.
-- **A+ Larger text:** makes text, cards, dice and buttons bigger. Each person's choice is remembered on their device.
 - **🔔 Sound:** a gentle chime and a big "Your turn!" banner when it's your turn. Turn the chime off with this button. If you're on another browser tab, the tab title also flashes.
 - **🚪 Leave:** leave the room. If you're in the middle of a game, your seat is saved so you can come back.
 
