@@ -566,3 +566,25 @@ main {
 
 .call-rummy { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; font-weight: 800; font-size: 1.1rem; }
 .call-rummy.quiet { font-weight: 600; font-size: 0.95rem; color: #ffd5a8; }
+
+/* ---------- Yahtzee: keep player names in view ----------
+   The scorecard scrolls inside its own box (never taller than the screen), and the
+   names row is pinned to the top of that box, so names stay visible down to TOTAL. */
+.scorecard-wrap {
+  overflow: auto;
+  max-height: calc(100dvh - var(--topbar-h, 64px) - 32px);
+  overscroll-behavior: contain;
+}
+.scorecard thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--card);
+  box-shadow: inset 0 -2px 0 #e0d8c4, 0 4px 6px -4px rgba(0, 0, 0, 0.25);
+}
+.scorecard thead th.cur { background: #fff1d6; }
+.scorecard thead th:first-child { z-index: 3; } /* the top-left corner stays above both pinned edges */
+.scorecard td:first-child { z-index: 1; }
+/* Larger text magnifies the box too, so shrink its limit to match */
+body.big-text .scorecard-wrap { max-height: calc((100dvh - var(--topbar-h, 64px) - 32px) / 1.22); }
+@media (max-width: 860px) {
+  body.big-text .scorecard-wrap { max-height: calc((100dvh - var(--topbar-h, 64px) - 24px) / 1.12); }
+}
