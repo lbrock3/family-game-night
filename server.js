@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { shuffle, randInt } = require('./games/rng');
+const saves = require('./store');
 
 const GAMES = {
   yahtzee: require('./games/yahtzee'),
@@ -44,24 +45,41 @@ const COLORS = ['#e4572e', '#2e86ab', '#76b041', '#f2a541', '#9b5de5', '#f15bb5'
 
 const publicId = (token) => crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 12);
 
-function makeCode() {
+// A new code must not clash with a live room or with a saved game on this site.
+async function makeCode(site) {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  let code;
-  do {
-    code = Array.from({ length: 4 }, () => letters[randInt(letters.length)]).join('');
-  } while (rooms.has(code));
-  return code;
+  for (let i = 0; i < 50; i++) {
+    const code = Array.from({ length: 4 }, () => letters[randInt(letters.length)]).join('');
+    if (rooms.has(code)) continue;
+    let saved = null;
+    try { saved = await saves.get(site, code); } catch { /* database hiccup: a live-room check is enough */ }
+    if (!saved && !rooms.has(code)) return code;
+  }
+  throw new Error('Could not make a room code.');
 }
+
+// The web address a player connected through: "brockgame.com", the GoDaddy
+// preview link, "localhost"... Saved games are kept separately for each one.
+function siteOf(socket) {
+  const h = socket.handshake.headers;
+  const raw = String(h['x-forwarded-host'] || h.host || 'local').split(',')[0].trim().toLowerCase();
+  return raw.replace(/:\d+$/, '').replace(/^www\./, '').slice(0, 190) || 'local';
+}
+
+const isFinished = (game) => !!game && (game.phase === 'finished' || game.finished === true);
 
 function cleanName(name) {
   const n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 20);
   return n || 'Player';
 }
 
-function newRoom(hostId) {
+function newRoom(hostId, code, site) {
   const room = {
-    code: makeCode(),
+    code,
+    site,
     hostId,
+    claims: [],
+    saveTimer: null,
     players: [],
     gameType: 'yahtzee',
     options: { ...GAMES.yahtzee.meta.defaultOptions },
@@ -84,11 +102,97 @@ function roomSummary(room) {
     options: room.options,
     inGame: !!room.game,
     voice: [...room.voice],
+    // Seats in the current game whose player isn't here: someone on a new device can ask to take one.
+    openSeats: room.game && !isFinished(room.game)
+      ? room.game.order.filter((id) => !room.players.some((p) => p.id === id && p.connected))
+        .map((id) => { const p = room.players.find((q) => q.id === id); return { id, name: p ? p.name : 'Player', color: p ? p.color : '#888' }; })
+      : [],
+    claims: room.claims.map((c) => ({ from: c.from, seat: c.seat })),
   };
+}
+
+// ---------- Saving games ----------
+// A running game is saved shortly after every change, so a server restart, an
+// update, or everyone closing their browsers never loses it.
+function saveRecord(room) {
+  const mod = GAMES[room.game.type];
+  const seated = room.game.order.map((id) => room.players.find((p) => p.id === id)).filter(Boolean);
+  return {
+    site: room.site,
+    code: room.code,
+    updatedAt: Date.now(),
+    summary: {
+      gameType: room.game.type,
+      title: mod.meta.name,
+      players: seated.map((p) => ({ id: p.id, name: p.name, color: p.color })),
+    },
+    data: {
+      v: 1,
+      hostId: room.hostId,
+      gameType: room.gameType,
+      options: room.options,
+      players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color })),
+      game: room.game,
+      chat: room.chat.slice(-50),
+    },
+  };
+}
+
+function scheduleSave(room) {
+  if (!room.game) return;
+  if (isFinished(room.game)) {
+    // A finished game has nothing to resume.
+    clearTimeout(room.saveTimer); room.saveTimer = null;
+    forgetSave(room);
+    return;
+  }
+  if (room.saveTimer) return;
+  room.saveTimer = setTimeout(() => saveNow(room), 600);
+}
+
+function saveNow(room) {
+  clearTimeout(room.saveTimer);
+  room.saveTimer = null;
+  if (!room.game || isFinished(room.game)) return Promise.resolve();
+  return saves.put(saveRecord(room)).catch((e) => console.error(`Could not save game ${room.code}:`, e.message));
+}
+
+function forgetSave(room) {
+  clearTimeout(room.saveTimer);
+  room.saveTimer = null;
+  saves.remove(room.site, room.code).catch((e) => console.error(`Could not delete save ${room.code}:`, e.message));
+}
+
+// Rebuild a room from its save (after a restart, or when nobody had it open).
+const restoring = new Map();
+function restoreRoom(site, code) {
+  if (rooms.has(code)) return Promise.resolve(rooms.get(code));
+  const key = `${site}|${code}`;
+  if (!restoring.has(key)) {
+    restoring.set(key, (async () => {
+      const rec = await saves.get(site, code);
+      if (!rec || rooms.has(code)) return rooms.get(code) || null;
+      const d = rec.data;
+      if (!d || !d.game || !GAMES[d.game.type]) return null;
+      const room = newRoom(d.hostId, code, site);
+      room.gameType = d.gameType;
+      room.options = d.options;
+      room.players = d.players.map((p) => ({ ...p, connected: false, socketId: null }));
+      room.game = d.game;
+      room.chat = Array.isArray(d.chat) ? d.chat : [];
+      const mod = GAMES[room.game.type];
+      if (mod.resume) mod.resume(room.game); // finish a trick that was on display when it was saved
+      syncNames(room);
+      systemChat(room, `Saved game of ${mod.meta.name} reopened.`);
+      return room;
+    })().finally(() => restoring.delete(key)));
+  }
+  return restoring.get(key);
 }
 
 function broadcast(room) {
   room.lastActive = Date.now();
+  scheduleSave(room);
   const summary = roomSummary(room);
   const mod = room.game ? GAMES[room.game.type] : null;
   for (const p of room.players) {
@@ -162,10 +266,13 @@ function shuffleCopy(a) {
 io.on('connection', (socket) => {
   const reply = (ack, payload) => { if (typeof ack === 'function') ack(payload); };
 
-  socket.on('create', ({ name, token } = {}, ack) => {
+  socket.on('create', async ({ name, token } = {}, ack) => {
     if (!token) return reply(ack, { error: 'Missing token' });
     const id = publicId(token);
-    const room = newRoom(id);
+    const site = siteOf(socket);
+    let code;
+    try { code = await makeCode(site); } catch { return reply(ack, { error: 'Could not create a room. Try again.' }); }
+    const room = newRoom(id, code, site);
     const player = { id, name: cleanName(name), color: COLORS[0], connected: true, socketId: null };
     room.players.push(player);
     attach(socket, room, player);
@@ -173,23 +280,35 @@ io.on('connection', (socket) => {
     broadcast(room);
   });
 
-  socket.on('join', ({ code, name, token } = {}, ack) => {
-    const room = rooms.get(String(code || '').toUpperCase().trim());
-    if (!room) return reply(ack, { error: 'No game room with that code.' });
+  socket.on('join', async ({ code, name, token } = {}, ack) => {
+    const c = String(code || '').toUpperCase().trim().slice(0, 8);
     if (!token) return reply(ack, { error: 'Missing token' });
+    let room = rooms.get(c);
+    if (!room) {
+      try { room = await restoreRoom(siteOf(socket), c); } catch (e) {
+        console.error('Could not open saved game:', e.message);
+        return reply(ack, { error: 'Could not open the saved game right now. Try again in a minute.' });
+      }
+    }
+    if (!room) return reply(ack, { error: 'No game room with that code.' });
     const id = publicId(token);
+    // Nobody can approve seats or start games without a host, so the first person
+    // to arrive becomes host if the host isn't here.
+    const hostHere = room.players.some((p) => p.id === room.hostId && p.connected);
     let player = room.players.find((p) => p.id === id);
     if (!player) {
       if (room.players.length >= MAX_ROOM) return reply(ack, { error: `This room is full (${MAX_ROOM} players).` });
       const used = new Set(room.players.map((p) => p.color));
       player = { id, name: cleanName(name), color: COLORS.find((c) => !used.has(c)) || COLORS[0], connected: true, socketId: null };
       room.players.push(player);
-      if (room.game) systemChat(room, `${player.name} joined and will play in the next game.`);
+      if (room.game && seatsOpen(room)) systemChat(room, `${player.name} joined.`);
+      else if (room.game) systemChat(room, `${player.name} joined and will play in the next game.`);
       else systemChat(room, `${player.name} joined.`);
     } else {
       if (name) player.name = cleanName(name);
       if (!player.connected) systemChat(room, `${player.name} is back.`);
     }
+    if (!hostHere && room.hostId !== player.id) room.hostId = player.id;
     attach(socket, room, player);
     reply(ack, { ok: true, code: room.code });
     broadcast(room);
@@ -205,9 +324,57 @@ io.on('connection', (socket) => {
   socket.on('leave', () => {
     const { room, player } = getCtx(socket);
     if (!room) return;
-    removeFromRoom(room, player, `${player.name} left.`);
     socket.leave(room.code);
     socket.data.code = null;
+    if (room.game && !isFinished(room.game) && room.game.order.includes(player.id)) {
+      // Leaving mid-game keeps your seat, so the game can be finished later.
+      // (The host can still remove someone for good with Remove.)
+      goOffline(room, player, `${player.name} left — their seat is saved. Room code ${room.code} brings them back.`);
+      return;
+    }
+    removeFromRoom(room, player, `${player.name} left.`);
+  });
+
+  // Someone on a different device (or a new browser) takes over a seat in a saved game.
+  socket.on('claimSeat', ({ seat } = {}, ack) => {
+    const { room, player } = getCtx(socket);
+    if (!room || !room.game) return reply(ack, { error: 'No game running.' });
+    if (room.game.order.includes(player.id)) return reply(ack, { error: 'You already have a seat.' });
+    if (!seatIsOpen(room, seat)) return reply(ack, { error: 'That seat is not free.' });
+    if (player.id === room.hostId) {
+      takeSeat(room, player, seat);
+      return reply(ack, { ok: true });
+    }
+    room.claims = room.claims.filter((c) => c.from !== player.id);
+    room.claims.push({ from: player.id, seat });
+    const seatName = (room.players.find((p) => p.id === seat) || {}).name || 'a player';
+    systemChat(room, `${player.name} asked to take ${seatName}'s seat. The host can allow it.`);
+    reply(ack, { ok: true, pending: true });
+    broadcast(room);
+  });
+
+  socket.on('answerClaim', ({ from, allow } = {}, ack) => {
+    const { room, player } = getCtx(socket);
+    if (!room) return;
+    if (player.id !== room.hostId) return reply(ack, { error: 'Only the host can answer.' });
+    const claim = room.claims.find((c) => c.from === from);
+    if (!claim) return reply(ack, { error: 'That request is gone.' });
+    room.claims = room.claims.filter((c) => c !== claim);
+    const claimer = room.players.find((p) => p.id === from);
+    if (!claimer) { reply(ack, { ok: true }); broadcast(room); return; }
+    if (!allow) {
+      systemChat(room, `The host said no to ${claimer.name}'s seat request.`);
+      reply(ack, { ok: true });
+      broadcast(room);
+      return;
+    }
+    if (!seatIsOpen(room, claim.seat) || room.game.order.includes(claimer.id)) {
+      reply(ack, { error: 'That seat is no longer free.' });
+      broadcast(room);
+      return;
+    }
+    takeSeat(room, claimer, claim.seat);
+    reply(ack, { ok: true });
   });
 
   socket.on('setGame', ({ gameType, options } = {}, ack) => {
@@ -245,6 +412,8 @@ io.on('connection', (socket) => {
     if (player.id !== room.hostId) return reply(ack, { error: 'Only the host can end the game.' });
     if (room.pauseTimer) { clearTimeout(room.pauseTimer); room.pauseTimer = null; }
     room.game = null;
+    room.claims = [];
+    forgetSave(room);
     reply(ack, { ok: true });
     broadcast(room);
   });
@@ -280,6 +449,53 @@ io.on('connection', (socket) => {
     if (s) { s.emit('kicked', 'The host removed you from the room.'); s.leave(room.code); s.data.code = null; }
     removeFromRoom(room, target, `${target.name} was removed by the host.`);
     reply(ack, { ok: true });
+  });
+
+  // ---- Saved games list (home screen) ----
+  socket.on('saves:list', async ({ token } = {}, ack) => {
+    const site = siteOf(socket);
+    const me = token ? publicId(token) : null;
+    try {
+      const list = await saves.list(site);
+      reply(ack, {
+        ok: true,
+        keepDays: saves.KEEP_DAYS,
+        games: list.map((r) => {
+          const live = rooms.get(r.code);
+          return {
+            code: r.code,
+            gameType: r.summary.gameType,
+            title: r.summary.title,
+            players: r.summary.players.map((p) => ({ name: p.name, color: p.color })),
+            mine: !!me && r.summary.players.some((p) => p.id === me),
+            updatedAt: live && live.game && live.site === site ? live.lastActive : r.updatedAt,
+            playingNow: !!(live && live.site === site && live.players.some((p) => p.connected)),
+          };
+        }),
+      });
+    } catch (e) {
+      console.error('Could not list saved games:', e.message);
+      reply(ack, { error: 'Saved games are not available right now.' });
+    }
+  });
+
+  socket.on('saves:delete', async ({ code, token } = {}, ack) => {
+    const site = siteOf(socket);
+    const c = String(code || '').toUpperCase().trim().slice(0, 8);
+    try {
+      const rec = await saves.get(site, c);
+      if (!rec) return reply(ack, { ok: true });
+      const me = token ? publicId(token) : null;
+      if (!rec.summary.players.some((p) => p.id === me)) return reply(ack, { error: 'Only someone who played in that game can delete it.' });
+      const live = rooms.get(c);
+      if (live && live.players.some((p) => p.connected)) return reply(ack, { error: 'Someone is playing that game right now.' });
+      if (live) { clearTimeout(live.saveTimer); clearTimeout(live.pauseTimer); rooms.delete(c); }
+      await saves.remove(site, c);
+      reply(ack, { ok: true });
+    } catch (e) {
+      console.error('Could not delete saved game:', e.message);
+      reply(ack, { error: 'Could not delete that game right now.' });
+    }
   });
 
   socket.on('chat', ({ text } = {}) => {
@@ -337,18 +553,57 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     const { room, player } = getCtx(socket);
     if (!room || !player || player.socketId !== socket.id) return;
-    player.connected = false;
-    player.socketId = null;
-    if (room.voice.delete(player.id)) io.to(room.code).emit('voice:left', { id: player.id });
-    systemChat(room, `${player.name} disconnected.`);
-    // hand host to someone online
-    if (room.hostId === player.id) {
-      const next = room.players.find((p) => p.connected);
-      if (next) room.hostId = next.id;
-    }
-    broadcast(room);
+    goOffline(room, player, `${player.name} disconnected.`);
   });
 });
+
+// The player keeps their place in the room (and their seat in the game) but is not here.
+function goOffline(room, player, message) {
+  player.connected = false;
+  player.socketId = null;
+  room.claims = room.claims.filter((c) => c.from !== player.id);
+  if (room.voice.delete(player.id)) io.to(room.code).emit('voice:left', { id: player.id });
+  systemChat(room, message);
+  // hand host to someone online
+  if (room.hostId === player.id) {
+    const next = room.players.find((p) => p.connected);
+    if (next) room.hostId = next.id;
+  }
+  broadcast(room);
+}
+
+const seatsOpen = (room) => !!room.game && !isFinished(room.game) && room.game.order.some((id) => seatIsOpen(room, id));
+
+function seatIsOpen(room, seat) {
+  return !!room.game && !isFinished(room.game) && room.game.order.includes(seat)
+    && !room.players.some((p) => p.id === seat && p.connected);
+}
+
+// Give `claimer` the seat that belonged to player id `seat`. Player ids are random
+// 12-character codes, so swapping them everywhere in the saved game is safe.
+function takeSeat(room, claimer, seat) {
+  const mod = GAMES[room.game.type];
+  if (room.pauseTimer) {
+    clearTimeout(room.pauseTimer);
+    room.pauseTimer = null;
+    if (mod.resume) mod.resume(room.game);
+  }
+  const old = room.players.find((p) => p.id === seat);
+  const swap = (obj) => JSON.parse(JSON.stringify(obj).split(seat).join(claimer.id));
+  room.game = swap(room.game);
+  room.chat = room.chat.map((m) => (m.from === seat ? { ...m, from: claimer.id } : m));
+  room.claims = room.claims.filter((c) => c.from !== claimer.id && c.seat !== seat);
+  if (room.hostId === seat) room.hostId = claimer.id;
+  if (old) {
+    // Take the seat's place in the player list and keep its color.
+    claimer.color = old.color;
+    room.players = room.players.filter((p) => p !== claimer);
+    room.players[room.players.indexOf(old)] = claimer;
+    systemChat(room, old.name === claimer.name ? `${claimer.name} is back in their seat.` : `${claimer.name} took ${old.name}'s seat.`);
+  }
+  syncNames(room);
+  broadcast(room);
+}
 
 function removeFromRoom(room, player, message) {
   room.players = room.players.filter((p) => p !== player);
@@ -372,10 +627,32 @@ function removeFromRoom(room, player, message) {
 setInterval(() => {
   const cutoff = Date.now() - 12 * 60 * 60 * 1000;
   for (const [code, room] of rooms) {
-    if (room.lastActive < cutoff && !room.players.some((p) => p.connected)) rooms.delete(code);
+    // (A game in a removed room stays saved and can be reopened from the home screen.)
+    if (room.lastActive < cutoff && !room.players.some((p) => p.connected)) {
+      if (room.saveTimer) saveNow(room);
+      clearTimeout(room.pauseTimer);
+      rooms.delete(code);
+    }
   }
+  saves.prune().catch((e) => console.error('Could not clean up old saves:', e.message));
 }, 30 * 60 * 1000).unref();
 
+// When the host restarts the app (an update, for example), write any unsaved moves first.
+let stopping = false;
+async function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal}: saving games before stopping…`);
+  const pending = [...rooms.values()].filter((r) => r.saveTimer).map(saveNow);
+  const timeout = new Promise((r) => setTimeout(r, 5000));
+  await Promise.race([Promise.allSettled(pending), timeout]);
+  await Promise.race([saves.close().catch(() => {}), timeout]);
+  process.exit(0);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
 server.listen(PORT, () => {
-  console.log(`Family Game Night running at http://localhost:${PORT}`);
+  console.log(`Family Game Night running at http://localhost:${PORT} (saved games: ${saves.kind})`);
+  saves.prune().catch((e) => console.error('Saved games are not available:', e.message));
 });

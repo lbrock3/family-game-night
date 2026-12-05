@@ -74,7 +74,7 @@ Voice chat needs an `https://` address, and Render provides one automatically.
 **How the free plan behaves:**
 - The server goes to sleep after 15 minutes with nobody connected. The first visit afterward takes 30–60 seconds to wake it up. Open the site a minute before game night.
 - An open game keeps the server awake.
-- Rooms are kept in memory. If the server sleeps or restarts, start a new room.
+- Saved games are written to a file on Render's disk, which the free plan erases when the server sleeps or restarts. To keep saved games for days, use GoDaddy (Option C) or a Render paid plan with a disk.
 
 ## Option B: Run it on your own computer
 
@@ -103,16 +103,26 @@ See **GODADDY.md** for step-by-step instructions. It's included with GoDaddy Web
 - **📖 Rules:** a plain-language how-to-play sheet for the current game. In the lobby, the **How to play** button shows the rules for the selected game.
 - **A+ Larger text:** makes text, cards, dice and buttons bigger. Each person's choice is remembered on their device.
 - **🔔 Sound:** a gentle chime and a big "Your turn!" banner when it's your turn. Turn the chime off with this button. If you're on another browser tab, the tab title also flashes.
-- **🚪 Leave:** leave the room.
+- **🚪 Leave:** leave the room. If you're in the middle of a game, your seat is saved so you can come back.
 
 **In the lobby**, games are grouped into dice & board games and card games. A game that doesn't fit the number of people in the room is grayed out and says why, for example "Needs 4 players." The Start button stays at the bottom of the screen so the host never has to scroll for it.
 
 **On an iPad or iPhone**, you can tap Safari's Share button and choose **Add to Home Screen**. Game Night then opens full-screen from its own icon, like an app.
 
+**Saved games**
+- Every game saves itself after every move. You never need to press Save.
+- To stop for the night, just close the page (or tap **Leave**). To pick it back up, open the site: the home screen shows **💾 Continue a saved game** with each unfinished game, who's playing, and when it was last played. Tap **Continue**. You can also type the game's room code.
+- Everyone who comes back on the same device and browser goes straight back to their seat.
+- On a different device (an iPad instead of a phone, say), tap your name in the blue **"Are you one of these players?"** box. The host taps **Allow**, and you're back in your seat with your cards and score.
+- Whoever arrives first becomes the host.
+- Saved games are kept for 30 days. Finished games and games the host ends with **End game** are removed. Someone who played in a game can also **Delete** it from the home screen.
+- Updates and server restarts don't lose games. At most the last second of play could be lost if the server crashes.
+- Games played on different web addresses are kept apart. Games played on the GoDaddy preview link won't show up on brockgame.com.
+
 **Good to know**
 - If you refresh or your connection drops, the page puts you back in your seat. Your identity is remembered in that browser.
-- Someone who joins mid-game watches it and plays in the next one.
-- The host can remove a player (✕ next to their name) or end the game. If a player is removed mid-game, Yahtzee keeps going without them. Oh Hell ends, because a hand can't continue short a player.
+- Someone who joins mid-game watches it and plays in the next one (unless they take an empty seat in a saved game).
+- The host can remove a player for good (✕ next to their name) or end the game. If a player is removed mid-game, Yahtzee keeps going without them. Oh Hell ends, because a hand can't continue short a player.
 - In Uno, a player who leaves mid-game drops out and the game goes on, as long as at least 2 players are left.
 - In Spades and Hearts, the game stops if a player leaves, since they need exactly 4.
 - In Rummy, a player who leaves drops out and the game goes on, as long as at least 2 players are left.
@@ -135,7 +145,8 @@ Voice is a mesh: each person sends audio to every other person. That works well 
 ## Project layout
 
 ```
-server.js          rooms, chat, voice signaling (Express + Socket.IO)
+server.js          rooms, chat, voice signaling, saving/resuming games (Express + Socket.IO)
+store.js           where saved games live: MySQL on GoDaddy, a JSON file anywhere else
 games/yahtzee.js   Yahtzee rules (server is the referee)
 games/ohhell.js    Oh Hell rules
 games/uno.js       Uno rules (house rules are at the top of the file)
@@ -147,6 +158,7 @@ games/melds.js     set-checking logic for Rummy
 games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
+test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
 ```
 
 The server runs all game rules, so nobody can cheat by editing the page. Each player only receives their own Oh Hell hand.

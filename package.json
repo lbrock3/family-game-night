@@ -6,13 +6,15 @@
   "scripts": {
     "build": "echo \"Nothing to build\"",
     "start": "node server.js",
-    "test": "node test/simulate.js"
+    "test": "node test/simulate.js",
+    "test:saves": "node test/saves.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "express": "^4.21.0",
+    "mysql2": "^3.26.1",
     "socket.io": "^4.8.0"
   },
   "devDependencies": {

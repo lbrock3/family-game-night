@@ -220,6 +220,7 @@
     document.querySelector('.brand').classList.toggle('in-game', !!info);
     renderPlayers();
     renderVoiceButtons();
+    if (game) main.appendChild(renderSeatNotices());
     if (!game) main.appendChild(renderLobby());
     else if (game.type === 'yahtzee') main.appendChild(renderYahtzee());
     else if (game.type === 'ohhell') main.appendChild(renderOhHell());
@@ -254,6 +255,13 @@
       if (res.ok) { setRoomCode(res.code); render(); } // the room may already have arrived in the same bundle
     };
     codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+    const resume = async (code) => {
+      if (!saveName()) return;
+      const res = await send('join', { code, name: myName, token });
+      if (res.ok) { setRoomCode(res.code); render(); }
+    };
+    const savedBox = h('div', { class: 'saved-games', hidden: true });
+    loadSaves(savedBox, resume);
     return h('div', { class: 'home' },
       h('h1', null, '🎲 Family Game Night 🃏'),
       h('div', { class: 'tagline' }, 'Play together from anywhere — with voice and text chat.'),
@@ -268,6 +276,7 @@
           h('h2', null, 'Host a new game'),
           h('p', { style: { color: 'var(--muted)', margin: 0 } }, "You'll get a 4-letter code (and a link) to send to the family."),
           h('button', { class: 'btn big', onclick: create, style: { marginTop: 'auto' } }, 'Create room'))),
+      savedBox,
       h('div', { class: 'game-chips' },
         h('span', { class: 'chip' }, '🎲 Yahtzee · 1–8 players'),
         h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players'),
@@ -276,6 +285,92 @@
         h('span', { class: 'chip' }, '♠️ Spades · 4 players'),
         h('span', { class: 'chip' }, '♥️ Hearts · 4 players'),
         h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players')));
+  }
+
+  // ---------- Saved games (home screen) ----------
+  function timeAgo(ms) {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 90) return 'just now';
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m} minutes ago`;
+    const hrs = Math.round(m / 60);
+    if (hrs < 24) return `${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+    const d = Math.round(hrs / 24);
+    if (d === 1) return 'yesterday';
+    if (d < 7) return `${d} days ago`;
+    return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  async function loadSaves(box, resume) {
+    const res = await new Promise((resolve) => socket.emit('saves:list', { token }, (r) => resolve(r || {})));
+    if (!res.ok || !res.games || res.games.length === 0) { box.hidden = true; box.replaceChildren(); return; }
+    // Your own games first, then the rest of the family's.
+    const games = [...res.games].sort((a, b) => (b.mine - a.mine) || (b.updatedAt - a.updatedAt));
+    const row = (g) => {
+      const info = GAME_INFO[g.gameType] || { emoji: '🎲', title: g.title };
+      const del = async () => {
+        if (!confirm(`Delete this saved game of ${info.title}? It can't be brought back.`)) return;
+        const r = await send('saves:delete', { code: g.code, token });
+        if (r.ok) { toast('Saved game deleted.'); loadSaves(box, resume); }
+      };
+      return h('div', { class: `saved-row ${g.mine ? 'mine' : ''}` },
+        h('div', { class: 'saved-emoji', 'aria-hidden': 'true' }, info.emoji),
+        h('div', { class: 'saved-info' },
+          h('div', { class: 'saved-title' }, info.title, h('span', { class: 'saved-code' }, g.code)),
+          h('div', { class: 'saved-players' },
+            g.players.map((p, i) => h('span', null, i ? ', ' : '', h('span', { class: 'dot', style: { background: p.color } }), p.name))),
+          h('div', { class: 'saved-when' }, g.playingNow ? '🟢 Being played right now' : `Last played ${timeAgo(g.updatedAt)}`)),
+        h('div', { class: 'saved-actions' },
+          h('button', { class: 'btn primary', onclick: () => resume(g.code) }, g.playingNow ? 'Join' : 'Continue'),
+          g.mine && !g.playingNow ? h('button', { class: 'btn quiet small', onclick: del, title: 'Delete this saved game' }, 'Delete') : null));
+    };
+    box.replaceChildren(
+      h('h2', null, '💾 Continue a saved game'),
+      h('p', { class: 'saved-hint' }, `Games save automatically after every move and are kept for ${res.keepDays || 30} days.`),
+      h('div', { class: 'saved-list' }, games.map(row)));
+    box.hidden = false;
+  }
+
+  // ---------- Saved-game seats (in a room) ----------
+  // Shown above the game: someone who isn't seated can take an empty seat (the host approves),
+  // and the host sees requests to approve.
+  function renderSeatNotices() {
+    const wrap = h('div', { class: 'seat-notices' });
+    if (!game || game.finished || game.phase === 'finished') return wrap;
+    const seated = game.order.includes(me);
+    const myClaim = (room.claims || []).find((c) => c.from === me);
+    const open = room.openSeats || [];
+    if (!seated && open.length) {
+      wrap.classList.add('offer'); // hides the "you're watching" note while a seat can be taken
+      if (myClaim) {
+        const seat = open.find((s) => s.id === myClaim.seat);
+        wrap.appendChild(h('div', { class: 'seat-banner' },
+          h('span', null, `⏳ Waiting for the host to let you take ${seat ? seat.name : 'that'}'s seat…`)));
+      } else {
+        wrap.appendChild(h('div', { class: 'seat-banner' },
+          h('span', null, room.hostId === me ? 'Are you one of these players? Tap your name to take your seat:' : 'Are you one of these players? Tap your name — the host will let you in:'),
+          h('div', { class: 'seat-buttons' }, open.map((s) => h('button', {
+            class: 'btn',
+            onclick: async () => {
+              const r = await send('claimSeat', { seat: s.id });
+              if (r.pending) toast('Asked the host — hang on a moment.');
+            },
+          }, h('span', { class: 'dot', style: { background: s.color } }), s.name)))));
+      }
+    }
+    if (room.hostId === me) {
+      for (const c of room.claims || []) {
+        const seat = open.find((s) => s.id === c.seat);
+        wrap.appendChild(h('div', { class: 'seat-banner ask' },
+          h('span', null, seat && seat.name === player(c.from).name
+            ? `🙋 ${seat.name} is back on another device and wants their seat.`
+            : `🙋 ${player(c.from).name} wants to take ${seat ? seat.name : 'a'}'s seat.`),
+          h('div', { class: 'seat-buttons' },
+            h('button', { class: 'btn primary', onclick: () => send('answerClaim', { from: c.from, allow: true }) }, 'Allow'),
+            h('button', { class: 'btn quiet', onclick: () => send('answerClaim', { from: c.from, allow: false }) }, 'No'))));
+      }
+    }
+    return wrap;
   }
 
   const GAME_GROUPS = [
@@ -1860,7 +1955,7 @@
   function leaveRoom() {
     if (!room) return;
     const msg = game && game.order && game.order.includes(me)
-      ? 'Leave this room? You are in the middle of a game — leaving may end it for everyone.'
+      ? `Leave this game for now?\n\nYour seat is saved. To come back, choose it under "Continue a saved game" or use room code ${room.code}.`
       : 'Leave this room?';
     if (!confirm(msg)) return;
     voiceLeave();

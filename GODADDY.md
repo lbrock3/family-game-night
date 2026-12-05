@@ -43,6 +43,16 @@ If all four work, GoDaddy is fine for game night.
 - **With GitHub connected:** unzip the update, then `git add .`, `git commit -m "..."` and `git push`, exactly as now. GoDaddy redeploys on its own.
 - **With zip uploads:** upload the new `family-game-night-godaddy.zip` in the app's dashboard.
 
+## Saved games and the database
+
+Games save automatically to the **MySQL database that comes with your app** (app **Settings → Hosted Database**). GoDaddy gives the app the database connection settings (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`) automatically, so there's nothing to set up. The app creates its one table, `fgn_saved_games`, the first time it runs.
+
+- Publishing an update or pushing to GitHub doesn't touch the database, so saved games survive.
+- The preview and the live app share the database, but each web address keeps its own saved games, so testing on the preview link never mixes with brockgame.com.
+- **Export SQL** on the Hosted Database page downloads a backup whenever you want one.
+- If the database ever isn't connected, the app falls back to a file on GoDaddy's disk, which GoDaddy also keeps between deploys.
+- To check which one it's using, open **Logs**. The start-up line ends with `(saved games: mysql)` or `(saved games: file)`.
+
 ## Settings you might use later
 
 Set these under the app's **Secrets / environment variables** in GoDaddy:
@@ -50,13 +60,15 @@ Set these under the app's **Secrets / environment variables** in GoDaddy:
 | Name | What it's for |
 |---|---|
 | `TURN_URL`, `TURN_USER`, `TURN_PASS` | Only if some players can't hear each other on strict networks (see README) |
+| `SAVE_DAYS` | How many days to keep saved games (default 30) |
 
 You don't need to set `PORT`. GoDaddy provides it.
 
 ## If something goes wrong
 
 - **Build failed:** open the build log. GoDaddy's assistant usually explains the fix. This app only needs `npm install`, a build step that does nothing, and `npm start`.
-- **"No game room with that code" after an update:** rooms live in memory, so a redeploy clears them. Create a new room.
+- **"No game room with that code" after an update:** a room with no game running isn't saved, so create a new room. Rooms with a game in progress reopen by themselves when someone uses the code or taps **Continue**.
+- **"Could not open the saved game right now":** the database didn't answer. Wait a minute and try again, and check **Logs** for a line starting with `Could not`.
 - GoDaddy support is available 24/7 by phone and chat.
 
 ## Leaving Render
