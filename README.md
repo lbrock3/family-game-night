@@ -88,6 +88,10 @@ npm start          # → http://localhost:3000
 
 ---
 
+## Option C: GoDaddy Node.js Hosting
+
+See **GODADDY.md** for step-by-step instructions. It's included with GoDaddy Web Hosting plans, has a free preview to try first, and doesn't go to sleep.
+
 ## Playing
 
 1. One person clicks **Create room**, then **🔗 Copy invite link** and texts it to the family.

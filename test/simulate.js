@@ -268,7 +268,8 @@ console.log('✓ Oh Hell round sizes');
 }
 
 function client(name) {
-  const s = io(URL, { transports: ['websocket'], forceNew: true });
+  // TRANSPORTS=polling tests the fallback used when a host blocks WebSockets
+  const s = io(URL, { transports: (process.env.TRANSPORTS || 'websocket').split(','), forceNew: true });
   const c = { s, name, token: `tok-${name}-${Math.random()}`, state: null };
   s.on('state', (st) => { c.state = st; });
   c.emit = (ev, data) => new Promise((res) => s.emit(ev, data, (r) => res(r || {})));

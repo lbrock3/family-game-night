@@ -56,7 +56,9 @@
   let config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
   fetch('/config').then((r) => r.json()).then((c) => { config = c; }).catch(() => {});
 
-  const socket = io({ transports: ['websocket', 'polling'] });
+  // Try a live WebSocket first; if a host or network blocks it, fall back to HTTP polling
+  // (slightly slower, but every game still works).
+  const socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true });
 
   const player = (id) => (room && room.players.find((p) => p.id === id)) || { id, name: 'Someone', color: '#888', connected: false };
   const nameOf = (id) => (id === me ? 'You' : player(id).name);
@@ -242,14 +244,14 @@
     const create = async () => {
       if (!saveName()) return;
       const res = await send('create', { name: myName, token });
-      if (res.ok) setRoomCode(res.code);
+      if (res.ok) { setRoomCode(res.code); render(); } // the room may already have arrived in the same bundle
     };
     const join = async () => {
       if (!saveName()) return;
       const code = codeInput.value.trim().toUpperCase();
       if (code.length !== 4) { toast('Room codes are 4 letters.', 'error'); return; }
       const res = await send('join', { code, name: myName, token });
-      if (res.ok) setRoomCode(res.code);
+      if (res.ok) { setRoomCode(res.code); render(); } // the room may already have arrived in the same bundle
     };
     codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
     return h('div', { class: 'home' },
