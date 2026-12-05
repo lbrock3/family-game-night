@@ -652,7 +652,8 @@ async function shutdown(signal) {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
-server.listen(PORT, () => {
-  console.log(`Family Game Night running at http://localhost:${PORT} (saved games: ${saves.kind})`);
+server.listen(PORT, async () => {
+  await saves.ready;
+  console.log(`Family Game Night running at http://localhost:${PORT} (saved games: ${saves.describe()})`);
   saves.prune().catch((e) => console.error('Saved games are not available:', e.message));
 });

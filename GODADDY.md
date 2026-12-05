@@ -51,7 +51,7 @@ Games save automatically to the **MySQL database that comes with your app** (app
 - The preview and the live app share the database, but each web address keeps its own saved games, so testing on the preview link never mixes with brockgame.com.
 - **Export SQL** on the Hosted Database page downloads a backup whenever you want one.
 - If the database ever isn't connected, the app falls back to a file on GoDaddy's disk, which GoDaddy also keeps between deploys.
-- To check which one it's using, open **Logs**. The start-up line ends with `(saved games: mysql)` or `(saved games: file)`.
+- To check which one it's using, open **Logs → Publish**. The start-up line ends with `(saved games: mysql, TLS)` (or a similar `mysql, …` note about the connection) when the database is in use, or `(saved games: file)` when it fell back to a file. If it fell back, the line just before explains why.
 
 ## Settings you might use later
 

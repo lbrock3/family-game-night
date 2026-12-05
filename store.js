@@ -10,9 +10,21 @@ const path = require('path');
 const KEEP_DAYS = Number(process.env.SAVE_DAYS || 30);
 const KEEP_MS = KEEP_DAYS * 24 * 60 * 60 * 1000;
 
-function mysqlStore() {
+// MySQL 8 signs in with "caching_sha2_password", which needs either an encrypted
+// (TLS) connection or the server's public key. Try the safest option first:
+//   1. TLS with a verified certificate
+//   2. TLS without checking the certificate (still encrypted)
+//   3. no TLS, fetching the server's key (works everywhere; only the first sign-in needs it)
+// Set DB_SSL=verify to allow only option 1.
+const CONNECT_MODES = [
+  { name: 'TLS', opts: { ssl: { rejectUnauthorized: true } } },
+  { name: 'TLS (certificate not checked)', opts: { ssl: { rejectUnauthorized: false } } },
+  { name: 'no TLS', opts: { allowPublicKeyRetrieval: true } },
+];
+
+async function openPool() {
   const mysql = require('mysql2/promise');
-  const pool = mysql.createPool({
+  const base = {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 3306),
     database: process.env.DB_NAME,
@@ -22,8 +34,27 @@ function mysqlStore() {
     maxIdle: 1,
     idleTimeout: 60000,
     enableKeepAlive: true,
+    connectTimeout: 10000,
     charset: 'utf8mb4',
-  });
+  };
+  const modes = process.env.DB_SSL === 'verify' ? CONNECT_MODES.slice(0, 1) : CONNECT_MODES;
+  let lastErr = null;
+  for (const mode of modes) {
+    const pool = mysql.createPool({ ...base, ...mode.opts });
+    try {
+      await pool.query('SELECT 1');
+      return { pool, mode: mode.name };
+    } catch (e) {
+      lastErr = e;
+      await pool.end().catch(() => {});
+      // Wrong password or database name won't be fixed by another mode.
+      if (['ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ENOTFOUND', 'ECONNREFUSED'].includes(e.code)) break;
+    }
+  }
+  throw lastErr;
+}
+
+function mysqlStore(pool) {
   let ready = null;
   const init = () => {
     if (!ready) {
@@ -41,6 +72,7 @@ function mysqlStore() {
   };
   return {
     kind: 'mysql',
+    init,
     async put(rec) {
       await init();
       await pool.query(
@@ -114,5 +146,37 @@ function fileStore() {
   };
 }
 
-module.exports = process.env.DB_HOST ? mysqlStore() : fileStore();
-module.exports.KEEP_DAYS = KEEP_DAYS;
+// Pick the store once, at start-up. If the database can't be reached, save to a
+// file instead so games are still kept (GoDaddy keeps files between deploys).
+let active = null;
+let description = 'starting';
+const ready = (async () => {
+  if (process.env.DB_HOST) {
+    try {
+      const { pool, mode } = await openPool();
+      const db = mysqlStore(pool);
+      await db.init();
+      active = db;
+      description = `mysql, ${mode}`;
+      return;
+    } catch (e) {
+      console.error(`Saved games: could not use the MySQL database (${e.code || 'error'}: ${String(e.message).slice(0, 160)}). Saving to a file instead.`);
+    }
+  }
+  active = fileStore();
+  description = 'file';
+})();
+
+const use = (fn) => async (...args) => { await ready; return active[fn](...args); };
+module.exports = {
+  ready,
+  describe: () => description,
+  get kind() { return active ? active.kind : 'starting'; },
+  put: use('put'),
+  get: use('get'),
+  list: use('list'),
+  remove: use('remove'),
+  prune: use('prune'),
+  close: use('close'),
+  KEEP_DAYS,
+};
