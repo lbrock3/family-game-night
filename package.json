@@ -1,13 +1,14 @@
 {
   "name": "family-game-night",
   "version": "1.0.0",
-  "description": "Online multiplayer family games (Yahtzee, Wahoo, Uno, Hearts, Spades, Oh Hell, Rummy) with voice and text chat",
+  "description": "Online multiplayer family games (Yahtzee, Wahoo, Uno, Hearts, Spades, Oh Hell, Rummy, Jacktionary) with voice and text chat",
   "main": "server.js",
   "scripts": {
     "build": "echo \"Nothing to build\"",
     "start": "node server.js",
     "test": "node test/simulate.js",
-    "test:saves": "node test/saves.js"
+    "test:saves": "node test/saves.js",
+    "test:jacktionary": "node test/jacktionary.js"
   },
   "engines": {
     "node": ">=18"

@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts** and **Rummy** for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy** and **Jacktionary** for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -46,6 +46,15 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - **Calling Rummy** (host option, off by default): if someone discards a card that could have gone on a set on the table, everyone else sees a red **Rummy!** button. Whoever taps it first plays that card onto the set, so the next player can't pick it up. The chance lasts until the next player draws.
   - Tap cards to select them. Use **Lay down set**, tap a set on the table to add your selected cards to it, or use **Discard selected**.
 - **Rummy game length** (host picks in the lobby): play to 100, 250 or 500, or hand by hand, where we just count wins.
+- **Jacktionary** (named for Jackie): a crossword tile game for 2–6 players on a 15×15 board with double/triple letter and word squares.
+  - 7 tiles each. 2–4 players use the standard 100-tile bag. With 5–6 players the bag is one and a half times as big, so everyone gets enough turns.
+  - Tap a tile, then a square, to lay it down. Tap a laid-down tile to take it back. Before you press **Play**, you see the words you're making and their score. **Shuffle**, **Recall**, **Exchange** (while 7+ tiles are left in the bag) and **Pass** are under the rack. Blank tiles ask which letter they should be.
+  - The first word covers the center ★. After that, words must connect, and every word formed scores. Using all 7 tiles in one turn is a **🎰 JACKPOT!** worth +50.
+  - The game ends when the bag is empty and someone uses their last tile (they get everyone else's leftover points, and everyone else loses theirs), or after a long stretch of turns where nobody scores.
+  - Host options in the lobby:
+    - **Word checking:** *Automatic* (words not in the dictionary can't be played, and the preview warns you first), or *Challenges* (any word can be played; anyone can tap **Challenge** before the next player moves. A bad word comes off the board; a wrong challenge costs the challenger their next turn).
+    - **Turn timer:** off, or 1, 2, 3 or 5 minutes per turn. When time runs out, the turn passes. The clock stops while nobody is in the room, so saved games don't time out.
+  - The dictionary is ENABLE, a public-domain word list of about 168,000 words, plus QI, ZA, OK and EW. Slurs are removed. They're listed in `games/words/blocked.sha256` only as fingerprints, so the words themselves aren't stored in the project.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
 
 ---
@@ -126,6 +135,7 @@ See **GODADDY.md** for step-by-step instructions. It's included with GoDaddy Web
 - In Uno, a player who leaves mid-game drops out and the game goes on, as long as at least 2 players are left.
 - In Spades and Hearts, the game stops if a player leaves, since they need exactly 4.
 - In Rummy, a player who leaves drops out and the game goes on, as long as at least 2 players are left.
+- In Jacktionary, a player the host removes has their tiles go back into the bag, and the game goes on as long as at least 2 players are left.
 - In Wahoo, a player who leaves mid-game is removed with their marbles, and the game goes on as long as at least 2 players are left.
 - Rooms hold up to 10 people.
 - Tap the 💬 button on phones to open players and chat.
@@ -155,10 +165,13 @@ games/spades.js    Spades rules and scoring (summary at the top of the file)
 games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
+games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/words/       the Jacktionary dictionary (ENABLE word list, compressed) and the blocked-word fingerprints
 games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
+test/jacktionary.js  bots play Jacktionary in every mode, with the timer and a restart: npm run test:jacktionary
 ```
 
 The server runs all game rules, so nobody can cheat by editing the page. Each player only receives their own Oh Hell hand.

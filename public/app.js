@@ -49,6 +49,7 @@
   let game = null;
   let chat = [];
   let currentCode = null;
+  let stateAt = Date.now();
   try { currentCode = sessionStorage.getItem('fgn_room'); } catch { /* ignore */ }
   let lastRollId = -1;
   let unread = 0;
@@ -100,6 +101,7 @@
     const prevGame = game;
     const before = needsMe(prevGame);
     me = s.me; room = s.room; game = s.game;
+    stateAt = Date.now();
     if (!game || !prevGame || prevGame.type !== game.type) showScores = false;
     render();
     if (!before && needsMe(game)) alertTurn(game);
@@ -118,6 +120,7 @@
   function needsMe(g) {
     if (!g || g.finished) return false;
     if (g.type === 'hearts' && g.phase === 'passing') return !!(g.myCards && !g.myPass);
+    if (g.type === 'jacktionary' && g.phase === 'lastPlay') return !!(g.canChallenge && !g.accepts[me]);
     return !!g.myTurn;
   }
   function chime() {
@@ -229,6 +232,7 @@
     else if (game.type === 'spades') main.appendChild(renderSpades());
     else if (game.type === 'hearts') main.appendChild(renderHearts());
     else if (game.type === 'rummy') main.appendChild(renderRummy());
+    else if (game.type === 'jacktionary') main.appendChild(renderJacktionary());
   }
 
   function renderHome() {
@@ -284,7 +288,8 @@
         h('span', { class: 'chip' }, '🔴 Wahoo · 2–6 players'),
         h('span', { class: 'chip' }, '♠️ Spades · 4 players'),
         h('span', { class: 'chip' }, '♥️ Hearts · 4 players'),
-        h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players')));
+        h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
+        h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
   }
 
   // ---------- Saved games (home screen) ----------
@@ -375,6 +380,7 @@
 
   const GAME_GROUPS = [
     ['Dice & board games', ['yahtzee', 'wahoo']],
+    ['Word games', ['jacktionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy']],
   ];
   const GAME_INFO = {
@@ -384,6 +390,7 @@
     hearts: { emoji: '♥️', title: 'Hearts', min: 4, max: 4, desc: 'Dodge the hearts and the Queen of Spades — lowest score wins. Exactly 4 players.' },
     spades: { emoji: '♠️', title: 'Spades', min: 4, max: 4, desc: 'Partners bid together and spades are always trump. Exactly 4 players.' },
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
+    jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
 
@@ -440,7 +447,25 @@
         h('div', { class: 'field' }, h('label', null, 'Marbles each'), sel('marbles', [['4', '4 marbles'], ['5', '5 marbles']])),
         h('div', { class: 'wait-note' }, `Roll a 1 or 6 to come out · 6 rolls again · exact roll to get home · ${online <= 4 ? '4' : '6'}-player board.`));
     }
-    if (room.gameType === 'rummy') {
+    if (room.gameType === 'jacktionary') {
+      const checkSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { check: e.target.value } }) },
+        h('option', { value: 'auto' }, 'Automatic — words are checked as you play'),
+        h('option', { value: 'challenge' }, 'Challenges — anyone can challenge a word'));
+      checkSel.value = room.options.check || 'auto';
+      const timerSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { timer: parseInt(e.target.value, 10) } }) },
+        h('option', { value: '0' }, 'Off'),
+        h('option', { value: '60' }, '1 minute per turn'),
+        h('option', { value: '120' }, '2 minutes per turn'),
+        h('option', { value: '180' }, '3 minutes per turn'),
+        h('option', { value: '300' }, '5 minutes per turn'));
+      timerSel.value = String(room.options.timer || 0);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Word checking'), checkSel),
+        h('div', { class: 'field' }, h('label', null, 'Turn timer'), timerSel),
+        h('div', { class: 'wait-note' }, room.options.check === 'challenge'
+          ? 'Any word can be played. Think one is made up? Tap Challenge before the next player moves. A wrong word comes off the board; a wrong challenge costs the challenger a turn.'
+          : 'Words not in the dictionary are refused right away, so nobody can play a made-up word.'));
+    } else if (room.gameType === 'rummy') {
       const lenSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { length: e.target.value === 'tally' ? 'tally' : parseInt(e.target.value, 10) } }) },
         h('option', { value: '100' }, 'Play to 100'),
         h('option', { value: '250' }, 'Play to 250'),
@@ -1000,6 +1025,254 @@
   }
 
   // ---------- How to play ----------
+  // ---------- Jacktionary ----------
+  // Tiles you've put on the board this turn live only on your screen until you press Play.
+  const jk = { placed: [], sel: null, order: [], exchange: null, preview: null, seq: 0, blankFor: null, moves: -1, timer: null };
+  const PREM_LABEL = { TW: '3W', DW: '2W', TL: '3L', DL: '2L' };
+
+  function jkSync(g) {
+    const rack = g.myRack || [];
+    const ids = new Set(rack.map((t) => t.id));
+    // A new move on the board (or a changed rack) clears what you had laid out.
+    if (g.moves !== jk.moves || jk.placed.some((p) => !ids.has(p.id)) || !g.myTurn) {
+      if (g.moves !== jk.moves) jk.exchange = null;
+      jk.moves = g.moves;
+      jk.placed = [];
+      jk.preview = null;
+      jk.blankFor = null;
+    }
+    if (jk.sel && !ids.has(jk.sel)) jk.sel = null;
+    if (jk.exchange) jk.exchange = new Set([...jk.exchange].filter((id) => ids.has(id)));
+    // Keep your own rack order (Shuffle) but add new tiles at the end.
+    jk.order = jk.order.filter((id) => ids.has(id));
+    for (const t of rack) if (!jk.order.includes(t.id)) jk.order.push(t.id);
+  }
+
+  function jkPreview() {
+    const seq = ++jk.seq;
+    if (!jk.placed.length) { jk.preview = null; render(); return; }
+    clearTimeout(jkPreview.t);
+    jkPreview.t = setTimeout(async () => {
+      const res = await new Promise((ok) => socket.emit('action', { type: 'preview', tiles: jk.placed }, (r) => ok(r || {})));
+      if (seq !== jk.seq) return;
+      jk.preview = res.preview || null;
+      render();
+    }, 120);
+  }
+
+  function jkTile(t, extra = {}) {
+    const blank = t.l === '?' || t.blank;
+    const letter = t.l === '?' ? (t.as || '') : t.l;
+    const val = blank ? '' : (game.values[letter] ?? '');
+    return h('div', { class: `jk-tile ${blank ? 'blank' : ''} ${extra.cls || ''}`, onclick: extra.onclick, role: extra.onclick ? 'button' : null, 'aria-label': extra.label || null },
+      h('span', { class: 'jk-letter' }, letter),
+      val !== '' ? h('span', { class: 'jk-val' }, String(val)) : null);
+  }
+
+  function renderJacktionary() {
+    const g = game;
+    jkSync(g);
+    const playing = g.order.includes(me);
+    const myTurn = g.myTurn;
+    const rackById = Object.fromEntries((g.myRack || []).map((t) => [t.id, t]));
+    const placedAt = (r, c) => jk.placed.find((p) => p.r === r && p.c === c);
+    const recent = new Set(((g.pending && g.pending.cells) || (g.lastMove && g.lastMove.kind === 'play' && g.lastMove.cells) || []).map(([r, c]) => `${r},${c}`));
+
+    const place = (r, c) => {
+      if (!myTurn || !jk.sel || jk.exchange) return;
+      const t = rackById[jk.sel];
+      if (!t) return;
+      if (t.l === '?') { jk.blankFor = { id: t.id, r, c }; render(); return; }
+      jk.placed.push({ id: t.id, r, c });
+      jk.sel = null;
+      jkPreview();
+    };
+    const unplace = (p) => {
+      jk.placed = jk.placed.filter((x) => x !== p);
+      jk.sel = p.id;
+      jkPreview();
+    };
+
+    // --- board ---
+    const cells = [];
+    for (let r = 0; r < 15; r++) {
+      for (let c = 0; c < 15; c++) {
+        const b = g.board[r][c];
+        const prem = g.premium[r][c];
+        const p = placedAt(r, c);
+        const center = r === 7 && c === 7;
+        let inner = null;
+        if (b) inner = jkTile(b, { cls: `${recent.has(`${r},${c}`) ? 'recent' : ''} ${b.blank ? 'blank' : ''}` });
+        else if (p) inner = jkTile({ ...rackById[p.id], as: p.as }, { cls: 'mine', onclick: (e) => { e.stopPropagation(); unplace(p); }, label: 'Take this tile back' });
+        else if (center) inner = h('span', { class: 'jk-prem star' }, '★');
+        else if (prem) inner = h('span', { class: 'jk-prem' }, PREM_LABEL[prem]);
+        const canDrop = !b && !p && myTurn && jk.sel && !jk.exchange;
+        cells.push(h('div', {
+          class: `jk-cell ${prem ? `p-${prem}` : ''} ${canDrop ? 'drop' : ''}`,
+          onclick: canDrop ? () => place(r, c) : undefined,
+        }, inner));
+      }
+    }
+    const board = h('div', { class: 'jk-board-wrap' }, h('div', { class: 'jk-board' }, cells));
+
+    // --- scores ---
+    const scores = h('div', { class: 'jk-scores' }, g.order.map((id) => {
+      const p = player(id);
+      return h('div', { class: `jk-score ${g.current === id ? 'turn' : ''}` },
+        h('span', { class: 'dot', style: { background: p.color } }),
+        h('span', { class: 'jk-name' }, nameOf(id)),
+        !p.connected ? h('span', { class: 'tag' }, 'away') : null,
+        g.skip.includes(id) ? h('span', { class: 'tag' }, 'skips next') : null,
+        h('b', null, String(g.scores[id])));
+    }));
+
+    // --- what's happening ---
+    let msg = '';
+    if (g.phase === 'playing') msg = myTurn ? (jk.exchange ? 'Tap the tiles to swap, then press Exchange.' : 'Your turn! Tap a tile, then tap a square.') : `${nameOf(g.current)}'s turn`;
+    else if (g.phase === 'lastPlay') msg = `${nameOf(g.pending.by)} used their last tile!`;
+
+    let timer = null;
+    if (g.timeLeftMs != null) {
+      const end = stateAt + g.timeLeftMs;
+      timer = h('div', { class: 'info-pill jk-timer', 'data-end': String(end) }, '⏱', h('b', null, jkClock(end)));
+    }
+
+    let banner = null;
+    if (g.pending && g.opts.check === 'challenge') {
+      const words = g.pending.words.map((w) => w.word).join(', ');
+      const byMe = g.pending.by === me;
+      if (g.phase === 'lastPlay') {
+        banner = h('div', { class: 'jk-banner' },
+          h('span', null, `${byMe ? 'You' : nameOf(g.pending.by)} played ${words} for ${g.pending.score} and went out.`),
+          g.canChallenge && !g.accepts[me] ? h('span', { class: 'jk-banner-btns' },
+            h('button', { class: 'btn danger', onclick: () => jkChallenge() }, '⚖️ Challenge'),
+            h('button', { class: 'btn good', onclick: () => act({ type: 'accept' }) }, '👍 Looks good')) :
+            h('span', { class: 'wait-note' }, 'Waiting for everyone to accept or challenge…'));
+      } else {
+        banner = h('div', { class: 'jk-banner' },
+          h('span', null, `${byMe ? 'You' : nameOf(g.pending.by)} played ${words} for ${g.pending.score}.`),
+          g.canChallenge ? h('button', { class: 'btn danger', onclick: () => jkChallenge() }, '⚖️ Challenge') : h('span', { class: 'wait-note' }, 'Others can challenge until the next move.'));
+      }
+    }
+
+    // --- rack + controls ---
+    let handZone;
+    if (playing && g.myRack) {
+      const inRack = jk.order.map((id) => rackById[id]).filter((t) => t && !jk.placed.some((p) => p.id === t.id));
+      const rack = h('div', { class: `jk-rack ${myTurn ? 'active' : ''}` }, inRack.map((t) => {
+        const picked = jk.exchange ? jk.exchange.has(t.id) : jk.sel === t.id;
+        return jkTile(t, {
+          cls: picked ? 'picked' : '',
+          label: t.l === '?' ? 'Blank tile' : `${t.l}, ${game.values[t.l]} points`,
+          onclick: () => {
+            if (jk.exchange) { jk.exchange.has(t.id) ? jk.exchange.delete(t.id) : jk.exchange.add(t.id); render(); return; }
+            jk.sel = jk.sel === t.id ? null : t.id;
+            render();
+          },
+        });
+      }));
+      let preview = null;
+      if (jk.placed.length) {
+        const pv = jk.preview;
+        if (!pv) preview = h('div', { class: 'jk-preview muted' }, '…');
+        else if (pv.error) preview = h('div', { class: 'jk-preview muted' }, pv.error);
+        else if (pv.invalid && pv.invalid.length) preview = h('div', { class: 'jk-preview bad' }, `✗ ${pv.invalid.join(', ')} ${pv.invalid.length === 1 ? "isn't a word" : "aren't words"}`);
+        else preview = h('div', { class: 'jk-preview good' }, `${pv.words.map((w) => w.word).join(' + ')} = ${pv.score} points${pv.bingo ? ' 🎰 JACKPOT!' : ''}`);
+      }
+      const canPlay = myTurn && jk.placed.length && jk.preview && !jk.preview.error && !(jk.preview.invalid && jk.preview.invalid.length);
+      const controls = jk.exchange
+        ? h('div', { class: 'jk-controls' },
+          h('button', { class: 'btn primary', disabled: !jk.exchange.size, onclick: () => { act({ type: 'exchange', ids: [...jk.exchange] }); jk.exchange = null; } }, `Exchange ${jk.exchange.size || ''} tile${jk.exchange.size === 1 ? '' : 's'}`),
+          h('button', { class: 'btn quiet', onclick: () => { jk.exchange = null; render(); } }, 'Cancel'))
+        : h('div', { class: 'jk-controls' },
+          h('button', { class: 'btn primary big', disabled: !canPlay, onclick: () => act({ type: 'play', tiles: jk.placed }) }, '✔ Play'),
+          h('button', { class: 'btn', disabled: !jk.placed.length, onclick: () => { jk.placed = []; jk.preview = null; render(); } }, '↩ Recall'),
+          h('button', { class: 'btn', onclick: () => { jk.order = shuffle([...jk.order]); render(); } }, '🔀 Shuffle'),
+          myTurn ? h('button', { class: 'btn', disabled: !g.canExchange, title: g.canExchange ? '' : 'Fewer than 7 tiles left in the bag', onclick: () => { jk.placed = []; jk.preview = null; jk.sel = null; jk.exchange = new Set(); render(); } }, '🔄 Exchange') : null,
+          myTurn ? h('button', { class: 'btn quiet', onclick: () => { if (confirm('Pass your turn?')) act({ type: 'pass' }); } }, 'Pass') : null);
+      handZone = h('div', { class: 'jk-hand' }, preview, rack, controls);
+    } else {
+      handZone = h('div', { class: 'spectator-note' }, "You're watching — you'll play in the next game.");
+    }
+
+    const log = h('div', { class: 'jk-log' }, g.log.slice(-6).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l)));
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, '👜 Bag', h('b', null, String(g.bagCount))),
+      h('div', { class: 'info-pill jk-mode' }, g.opts.check === 'challenge' ? '⚖️ Challenges' : '📖 Words checked'),
+      timer,
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    const side = h('div', { class: 'jk-side' }, scores, log);
+    const wrap = h('div', { class: 'oh jk' }, info, banner,
+      h('div', { class: 'jk-main' },
+        h('div', { class: 'jk-play' }, msg ? h('div', { class: 'jk-msg' }, msg) : null, board, handZone),
+        side));
+
+    if (jk.blankFor) wrap.appendChild(jkBlankPicker());
+    if (g.finished) wrap.appendChild(jkFinalModal());
+    return wrap;
+  }
+
+  function jkClock(end) {
+    const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+  // Tick the turn timer without redrawing the whole screen.
+  setInterval(() => {
+    document.querySelectorAll('.jk-timer').forEach((el) => {
+      const end = Number(el.dataset.end);
+      const b = el.querySelector('b');
+      if (b) b.textContent = jkClock(end);
+      el.classList.toggle('low', end - Date.now() < 15000);
+    });
+  }, 500);
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  async function jkChallenge() {
+    const words = game.pending.words.map((w) => w.word).join(', ');
+    if (!confirm(`Challenge ${words}?\n\nIf it's not a real word, it comes off the board. If it is, you lose your next turn.`)) return;
+    const res = await act({ type: 'challenge' });
+    if (res.challenge) toast(res.challenge.success ? `✅ Good challenge — ${res.challenge.bad.join(', ')} isn't a word!` : '❌ It was a real word — you lose your next turn.', res.challenge.success ? '' : 'error');
+  }
+
+  function jkBlankPicker() {
+    const { id, r, c } = jk.blankFor;
+    const close = () => { jk.blankFor = null; render(); };
+    return h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) close(); } }, h('div', { class: 'modal jk-blank-modal' },
+      h('h2', null, 'Blank tile — which letter?'),
+      h('div', { class: 'jk-letters' }, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((L) => h('button', {
+        class: 'btn jk-letter-btn',
+        onclick: () => { jk.placed.push({ id, r, c, as: L }); jk.blankFor = null; jk.sel = null; jkPreview(); },
+      }, L))),
+      h('div', { class: 'modal-actions' }, h('button', { class: 'btn quiet', onclick: close }, 'Cancel'))));
+  }
+
+  function jkFinalModal() {
+    const g = game;
+    const sorted = [...g.order].sort((a, b) => g.scores[b] - g.scores[a]);
+    const names = (g.winners || []).map(nameOf);
+    const title = names.length > 1 ? `It's a tie! ${names.join(' & ')}` : g.winners[0] === me ? 'You win!' : `${names[0]} wins!`;
+    return h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+      h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)),
+      g.aborted ? h('p', { style: { textAlign: 'center', color: 'var(--muted)' } }, 'The game ended early because players left.') :
+        h('p', { style: { textAlign: 'center', color: 'var(--muted)' } }, g.outBy ? `${nameOf(g.outBy)} used every tile and collects the leftovers.` : 'Nobody could score for a while, so the game ended.'),
+      h('table', { class: 'simple' },
+        h('thead', null, h('tr', null, h('th', null, 'Player'), h('th', null, 'Tiles left'), h('th', null, 'Leftovers'), h('th', null, 'Final'))),
+        h('tbody', null, sorted.map((id, i) => {
+          const f = (g.final && g.final[id]) || { left: [], adjust: 0 };
+          return h('tr', null, h('td', null, `${i + 1}. ${nameOf(id)}`), h('td', null, f.left.join(' ') || '—'),
+            h('td', null, f.adjust > 0 ? `+${f.adjust}` : String(f.adjust)), h('td', null, h('b', null, String(g.scores[id]))));
+        }))),
+      h('div', { class: 'modal-actions' },
+        room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') :
+          h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name} to pick the next game…`))));
+  }
+
   function rulesFor(type, o = {}) {
     switch (type) {
       case 'yahtzee': return [
@@ -1040,6 +1313,16 @@
         ['Playing', ['Follow the suit that was led if you can. Highest trump wins, otherwise the highest card of the suit led.']],
         ['Scoring', ['1 point for every trick you take, plus 10 if you take exactly what you bid.']],
       ];
+      case 'jacktionary': return [
+        ['Goal', ['Score the most points by building words on the board, crossword-style.']],
+        ['Your turn', ['Tap a tile on your rack, then tap a square to put it there. Tap a tile on the board to take it back.', 'Put all your tiles in one straight line, across or down. They must connect to the tiles already on the board, and every group of 2+ letters they touch must be a word.', 'The first word must cover the center ★.', 'The score shows before you press Play. Then you draw back up to 7 tiles.', 'Instead of playing you can Exchange tiles (while 7+ are left in the bag) or Pass.']],
+        ['Scoring', ['Each letter shows its points. Blank tiles can be any letter but score 0.', 'Colored squares: 2L / 3L = double / triple that letter. 2W / 3W (and the ★) = double / triple the whole word. They only count the turn a tile is placed on them.', 'Every word you make or add to scores — words that cross count too.', 'Use all 7 tiles in one turn: 🎰 JACKPOT! +50.']],
+        [o.check === 'challenge' ? 'Challenges' : 'Word checking', o.check === 'challenge'
+          ? ['Any word can be played. If you think one isn\'t real, tap Challenge before the next player moves.', 'If it\'s not in the dictionary, the tiles come off the board and score nothing.', 'If it is a real word, the challenger loses their next turn.']
+          : ['Words are checked against the dictionary as you play, so a made-up word can\'t be played. The preview tells you before you press Play.']],
+        o.timer ? ['Turn timer', [`Each turn has ${o.timer / 60} minute${o.timer === 60 ? '' : 's'}. When time runs out, the turn passes.`]] : null,
+        ['Ending', ['When the bag is empty and someone uses their last tile, the game ends. They get the points of everyone else\'s leftover tiles, and everyone else loses theirs.', 'The game also ends after a long stretch of turns where nobody scores.']],
+      ].filter(Boolean);
       case 'rummy': return [
         ['Goal', ['Be the first to get rid of all your cards.']],
         ['Your turn', ['1. Draw: tap the deck, or tap the top discard to take it.', '2. Lay down sets (optional): tap cards to select them, then press Lay down set. To add cards to a set already on the table, select them and tap that set.', '3. Discard: select one card and press Discard selected.']],

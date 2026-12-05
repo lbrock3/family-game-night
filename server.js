@@ -15,6 +15,7 @@ const GAMES = {
   spades: require('./games/spades'),
   hearts: require('./games/hearts'),
   rummy: require('./games/rummy'),
+  jacktionary: require('./games/jacktionary'),
 };
 const MAX_ROOM = 10;
 
@@ -103,6 +104,7 @@ function newRoom(hostId, code, site) {
     voice: new Set(),
     lastActive: Date.now(),
     pauseTimer: null,
+    turnTimer: null,
   };
   rooms.set(room.code, room);
   return room;
@@ -197,6 +199,7 @@ function restoreRoom(site, code) {
       room.chat = Array.isArray(d.chat) ? d.chat : [];
       const mod = GAMES[room.game.type];
       if (mod.resume) mod.resume(room.game); // finish a trick that was on display when it was saved
+      resetClock(room); // a fresh turn timer for whoever's turn it is
       syncNames(room);
       systemChat(room, `Saved game of ${mod.meta.name} reopened.`);
       return room;
@@ -205,9 +208,35 @@ function restoreRoom(site, code) {
   return restoring.get(key);
 }
 
+// ---------- Turn timers ----------
+// Games with a turn timer (Jacktionary) tell the server when the current turn ends.
+// The clock only runs while someone is in the room, so a saved game doesn't time out overnight.
+function scheduleDeadline(room) {
+  clearTimeout(room.turnTimer);
+  room.turnTimer = null;
+  const mod = room.game && GAMES[room.game.type];
+  if (!mod || !mod.deadline || !room.players.some((p) => p.connected)) return;
+  const at = mod.deadline(room.game);
+  if (!at) return;
+  const game = room.game;
+  room.turnTimer = setTimeout(() => {
+    room.turnTimer = null;
+    if (room.game !== game || mod.deadline(game) !== at) return;
+    syncNames(room);
+    mod.timeout(game);
+    broadcast(room);
+  }, Math.max(0, at - Date.now()) + 50);
+}
+
+function resetClock(room) {
+  const mod = room.game && GAMES[room.game.type];
+  if (mod && mod.resetClock) mod.resetClock(room.game);
+}
+
 function broadcast(room) {
   room.lastActive = Date.now();
   scheduleSave(room);
+  scheduleDeadline(room);
   const summary = roomSummary(room);
   const mod = room.game ? GAMES[room.game.type] : null;
   for (const p of room.players) {
@@ -310,6 +339,7 @@ io.on('connection', (socket) => {
     // Nobody can approve seats or start games without a host, so the first person
     // to arrive becomes host if the host isn't here.
     const hostHere = room.players.some((p) => p.id === room.hostId && p.connected);
+    if (!room.players.some((p) => p.connected)) resetClock(room); // the clock was paused while the room was empty
     let player = room.players.find((p) => p.id === id);
     if (!player) {
       if (room.players.length >= MAX_ROOM) return reply(ack, { error: `This room is full (${MAX_ROOM} players).` });
@@ -428,6 +458,7 @@ io.on('connection', (socket) => {
     if (room.pauseTimer) { clearTimeout(room.pauseTimer); room.pauseTimer = null; }
     room.game = null;
     room.claims = [];
+    clearTimeout(room.turnTimer);
     forgetSave(room);
     reply(ack, { ok: true });
     broadcast(room);
@@ -441,7 +472,7 @@ io.on('connection', (socket) => {
     syncNames(room);
     const res = mod.handle(room.game, player.id, action);
     reply(ack, res);
-    if (res.error) return;
+    if (res.error || res.quiet) return; // a quiet answer (like a score preview) changes nothing
     if (res.pause && mod.resume) {
       const game = room.game;
       room.pauseTimer = setTimeout(() => {
@@ -646,6 +677,7 @@ setInterval(() => {
     if (room.lastActive < cutoff && !room.players.some((p) => p.connected)) {
       if (room.saveTimer) saveNow(room);
       clearTimeout(room.pauseTimer);
+      clearTimeout(room.turnTimer);
       rooms.delete(code);
     }
   }
