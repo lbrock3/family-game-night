@@ -339,8 +339,13 @@
         h('option', { value: '500' }, 'Play to 500'),
         h('option', { value: 'tally' }, 'Hand by hand (just count wins)'));
       lenSel.value = String(room.options.length ?? 100);
+      const callSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { callRummy: e.target.value === 'on' } }) },
+        h('option', { value: 'off' }, 'Off'),
+        h('option', { value: 'on' }, 'On — others can call Rummy! on a discard'));
+      callSel.value = room.options.callRummy ? 'on' : 'off';
       options = h('div', { class: 'options-row' },
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
+        h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
     }
     if (room.gameType === 'hearts') {
@@ -930,8 +935,9 @@
         ['Goal', ['Be the first to get rid of all your cards.']],
         ['Your turn', ['1. Draw: tap the deck, or tap the top discard to take it.', '2. Lay down sets (optional): tap cards to select them, then press Lay down set. To add cards to a set already on the table, select them and tap that set.', '3. Discard: select one card and press Discard selected.']],
         ['Sets', ['A set is 3 or more cards that go together, either:', 'Same number: 3 or 4 cards of the same number (7♠ 7♥ 7♦), or', 'In a row: 3 or more in a row in the same suit (4♥ 5♥ 6♥).', 'Aces can be low (A-2-3) or high (Q-K-A).']],
+        o.callRummy ? ['Calling Rummy!', ['If someone discards a card that could have gone on a set on the table, a red Rummy! button appears for everyone else.', 'Tap it first and the card goes onto that set, so the next player can’t pick it up.', 'You have until the next player draws.']] : null,
         ['Scoring', [`Going out scores the cards left in everyone else’s hands: Ace 1, J/Q/K 10, others their number. ${o.length === 'tally' ? 'We just count who wins each hand.' : `First to ${o.length || 100} wins.`}`]],
-      ];
+      ].filter(Boolean);
       default: return [];
     }
   }
@@ -1056,7 +1062,16 @@
       handZone = h('div', { class: 'spectator-note' }, "You're watching — you'll play in the next game.");
     }
 
-    const table = h('div', { class: 'table' }, seats, piles(g, g.myTurn && g.phase === 'draw'), meldArea,
+    let callBar = null;
+    if (g.callable) {
+      const fromName = nameOf(g.callable.from);
+      callBar = g.canCallRummy
+        ? h('div', { class: 'call-rummy' },
+          h('span', null, `${fromName === 'You' ? 'Your' : `${fromName}'s`} discard fits a set!`),
+          h('button', { class: 'btn uno-btn urgent', onclick: () => act({ type: 'callRummy' }) }, 'Rummy!'))
+        : h('div', { class: 'call-rummy quiet' }, 'Your discard fits a set — someone could call Rummy!');
+    }
+    const table = h('div', { class: 'table' }, seats, piles(g, g.myTurn && g.phase === 'draw'), callBar, meldArea,
       msg ? h('div', { class: 'table-msg', style: { fontSize: '1rem' } }, msg) : null, log, handZone);
     const wrap = h('div', { class: 'oh' }, info, table);
     if (g.phase === 'roundEnd' || (g.finished && !g.aborted)) wrap.appendChild(rummyHandModal());

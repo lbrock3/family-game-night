@@ -43,6 +43,7 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - You can add cards to anyone's sets on the table. Then discard one card, but not the card you just took from the discard pile.
   - Get rid of all your cards to go out. You score the cards left in everyone else's hands: Ace 1, faces 10, others face value.
   - If the deck runs out, the discard pile is shuffled into a new deck. If it runs out a third time in one hand, that hand is a stalemate with no winner.
+  - **Calling Rummy** (host option, off by default): if someone discards a card that could have gone on a set on the table, everyone else sees a red **Rummy!** button. Whoever taps it first plays that card onto the set, so the next player can't pick it up. The chance lasts until the next player draws.
   - Tap cards to select them. Use **Lay down set**, tap a set on the table to add your selected cards to it, or use **Discard selected**.
 - **Rummy game length** (host picks in the lobby): play to 100, 250 or 500, or hand by hand, where we just count wins.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.

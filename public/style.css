@@ -563,3 +563,6 @@ main {
 @media (max-width: 860px) {
   .sidebar { top: var(--topbar-h, 64px); padding-top: 0; }
 }
+
+.call-rummy { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; font-weight: 800; font-size: 1.1rem; }
+.call-rummy.quiet { font-weight: 600; font-size: 0.95rem; color: #ffd5a8; }

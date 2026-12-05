@@ -11,6 +11,9 @@
 // - If the deck runs out, the discard pile (except its top card) is shuffled into a new deck.
 //   If the deck runs out a third time in the same hand, nobody can finish: the hand ends with no winner.
 // - Host option `length`: 'tally' (keep dealing, count hand wins) or 100 / 250 / 500 (first to reach it wins).
+// - Host option `callRummy` (on/off): when someone discards a card that fits a set on the table,
+//   any other player can call "Rummy!" and play that card onto the set. The chance lasts until the
+//   next player draws.
 
 const { shuffle, randInt } = require('./rng');
 const M = require('./melds');
@@ -20,7 +23,7 @@ const meta = {
   name: 'Rummy',
   minPlayers: 2,
   maxPlayers: 6,
-  defaultOptions: { length: 100 },
+  defaultOptions: { length: 100, callRummy: false },
 };
 
 function normLength(v) {
@@ -37,7 +40,7 @@ function create(playerIds, options = {}) {
   const state = {
     type: 'rummy',
     order,
-    opts: { length: normLength(options.length) },
+    opts: { length: normLength(options.length), callRummy: options.callRummy === true || options.callRummy === 'on' },
     scores,
     wins,
     hand: 0,
@@ -73,6 +76,7 @@ function deal(state) {
   state.turn = (state.dealer + 1) % n;
   state.phase = 'draw';
   state.pickedUp = null;
+  state.callable = null;
   state.reshuffles = 0;
   state.log = [];
   state.result = null;
@@ -134,6 +138,23 @@ function handle(state, pid, action) {
   if (state.finished) return { error: 'The game is over.' };
   const me = state.order.indexOf(pid);
   if (me < 0) return { error: "You're not in this game." };
+  if (action.type === 'callRummy') {
+    const cl = state.callable;
+    if (!state.opts.callRummy) return { error: 'Calling Rummy is turned off.' };
+    if (!cl || !['draw', 'play'].includes(state.phase)) return { error: 'Too late — there is nothing to call.' };
+    if (cl.from === pid) return { error: "You can't call Rummy on your own discard." };
+    const top = state.discard[state.discard.length - 1];
+    if (!top || M.cardId(top) !== cl.card) { state.callable = null; return { error: 'Too late — that card is gone.' }; }
+    const meld = state.melds.find((m) => M.isMeld([...m.cards, top]));
+    if (!meld) { state.callable = null; return { error: 'That card no longer fits a set.' }; }
+    state.discard.pop();
+    meld.cards = M.orderMeld([...meld.cards, top]);
+    state.callable = null;
+    state.rummyCalls = state.rummyCalls || {};
+    state.rummyCalls[pid] = (state.rummyCalls[pid] || 0) + 1;
+    say(state, `${nameOf(state, pid)} called RUMMY! and played ${cardName(top)} from ${nameOf(state, cl.from)}'s discard onto a set.`);
+    return { ok: true, called: true };
+  }
   if (action.type === 'next') {
     if (state.phase !== 'roundEnd') return { error: 'Not yet.' };
     state.dealer = (state.dealer + 1) % state.order.length;
@@ -146,6 +167,7 @@ function handle(state, pid, action) {
   switch (action.type) {
     case 'draw': {
       if (state.phase !== 'draw') return { error: "You've already drawn — lay down a set, add to a set, or discard." };
+      state.callable = null; // drawing ends the chance to call Rummy on the last discard
       if (action.from === 'discard') {
         if (!state.discard.length) return { error: 'The discard pile is empty.' };
         const c = state.discard.pop();
@@ -212,6 +234,9 @@ function handle(state, pid, action) {
       state.discard.push(c);
       say(state, `${who} discarded the ${cardName(c)}.`);
       if (state.hands[pid].length === 0) { goOut(state, pid); return { ok: true }; }
+      if (state.opts.callRummy && state.melds.some((m) => M.isMeld([...m.cards, c]))) {
+        state.callable = { card: M.cardId(c), from: pid };
+      }
       state.turn = (state.turn + 1) % state.order.length;
       state.phase = 'draw';
       state.pickedUp = null;
@@ -247,6 +272,8 @@ function view(state, pid) {
     stockCount: state.stock.length,
     pickedUp: current === pid ? state.pickedUp : null,
     melds: state.melds,
+    callable: state.callable,
+    canCallRummy: !!(state.callable && me >= 0 && state.callable.from !== pid),
     log: state.log,
     result: state.result,
     history: state.history,

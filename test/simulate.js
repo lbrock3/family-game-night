@@ -548,11 +548,11 @@ async function playHearts(clients) {
 const M = require('../games/melds');
 async function playRummy(clients) {
   const host = clients[0];
-  await host.emit('setGame', { gameType: 'rummy', options: { length: 'tally' } });
+  await host.emit('setGame', { gameType: 'rummy', options: { length: 'tally', callRummy: true } });
   const r = await host.emit('start');
   assert.ok(r.ok, r.error);
   await waitFor(() => clients.every((c) => c.state.game && c.state.game.type === 'rummy'));
-  let hands = 0; let actions = 0; let melds = 0; let layoffs = 0;
+  let hands = 0; let actions = 0; let melds = 0; let layoffs = 0; let calls = 0;
   while (hands < 3 && actions < 30000) {
     await sleep(1);
     const g = host.state.game;
@@ -563,17 +563,29 @@ async function playRummy(clients) {
       await waitFor(() => host.state.game.hand > h0);
       continue;
     }
+    // someone who isn't up calls Rummy whenever a discard fits a set
+    if (g.callable) {
+      const caller = clients.find((c) => c.state.me !== g.callable.from && c.state.game.canCallRummy);
+      if (caller) {
+        const r2 = await caller.emit('action', { type: 'callRummy' });
+        if (r2.ok) calls++;
+        await waitFor(() => !host.state.game.callable, 3000).catch(() => {});
+        continue;
+      }
+    }
     const cur = clients.find((c) => c.state.me === g.current);
     const v = await waitFor(() => cur.state.game.current === cur.state.me && cur.state.game.phase === g.phase && cur.state.game);
     let res;
     if (v.phase === 'draw') res = await cur.emit('action', { type: 'draw', from: Math.random() < 0.3 ? 'discard' : 'stock' });
     else {
       const a = M.bestArrangement(v.myCards);
-      const lay = v.myCards.find((c) => v.melds.some((m) => M.isMeld([...m.cards, c])));
+      const lay = Math.random() < 0.5 ? v.myCards.find((c) => v.melds.some((m) => M.isMeld([...m.cards, c]))) : null;
       if (a.melds.length) { res = await cur.emit('action', { type: 'meld', cards: a.melds[0].map(M.cardId) }); melds++; }
       else if (lay) { res = await cur.emit('action', { type: 'layoff', cards: [M.cardId(lay)], meld: v.melds.find((m) => M.isMeld([...m.cards, lay])).id }); layoffs++; }
       else {
-        const pool = v.myCards.filter((c) => M.cardId(c) !== v.pickedUp);
+        // sometimes throw away a card that fits a set, so others can call Rummy
+        const fits = v.myCards.filter((c) => M.cardId(c) !== v.pickedUp && v.melds.some((m) => M.isMeld([...m.cards, c])));
+        const pool = fits.length && Math.random() < 0.7 ? fits : v.myCards.filter((c) => M.cardId(c) !== v.pickedUp);
         const d = (pool.length ? pool : v.myCards)[Math.floor(Math.random() * (pool.length || v.myCards.length))];
         res = await cur.emit('action', { type: 'discard', card: M.cardId(d) });
       }
@@ -585,7 +597,7 @@ async function playRummy(clients) {
   }
   const g = host.state.game;
   assert.ok(g.history.length >= 3);
-  console.log(`✓ Rummy over the network (4p): ${g.history.length} hands, ${melds} sets laid down, ${layoffs} cards added to sets, wins:`, g.order.map((id) => g.wins[id]).join(', '));
+  console.log(`✓ Rummy over the network (4p): ${g.history.length} hands, ${melds} sets laid down, ${layoffs} cards added to sets, ${calls} Rummy! calls, wins:`, g.order.map((id) => g.wins[id]).join(', '));
   await host.emit('endGame');
 }
 
