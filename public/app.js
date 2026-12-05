@@ -314,7 +314,7 @@
     const row = (g) => {
       const info = GAME_INFO[g.gameType] || { emoji: '🎲', title: g.title };
       const del = async () => {
-        if (!confirm(`Delete this saved game of ${info.title}? It can't be brought back.`)) return;
+        if (!confirm(`Delete this saved game of ${info.title} with ${g.players.map((p) => p.name).join(', ')}?\n\nIt will be gone for everyone and can't be brought back.`)) return;
         const r = await send('saves:delete', { code: g.code, token });
         if (r.ok) { toast('Saved game deleted.'); loadSaves(box, resume); }
       };
@@ -327,7 +327,9 @@
           h('div', { class: 'saved-when' }, g.playingNow ? '🟢 Being played right now' : `Last played ${timeAgo(g.updatedAt)}`)),
         h('div', { class: 'saved-actions' },
           h('button', { class: 'btn primary', onclick: () => resume(g.code) }, g.playingNow ? 'Join' : 'Continue'),
-          g.mine && !g.playingNow ? h('button', { class: 'btn quiet small', onclick: del, title: 'Delete this saved game' }, 'Delete') : null));
+          g.playingNow
+            ? h('span', { class: 'saved-busy' }, 'Can be deleted when nobody is playing it')
+            : h('button', { class: 'btn danger', onclick: del, title: 'Delete this saved game' }, '🗑️ Delete')));
     };
     box.replaceChildren(
       h('h2', null, '💾 Continue a saved game'),

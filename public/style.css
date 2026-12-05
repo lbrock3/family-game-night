@@ -132,6 +132,7 @@ main { flex: 1; padding: 22px; overflow: auto; min-width: 0; }
 .saved-players .dot { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
 .saved-when { margin-top: 3px; color: var(--muted); font-size: 0.88rem; }
 .saved-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+.saved-busy { font-size: 0.8rem; color: var(--muted); max-width: 140px; text-align: center; }
 @media (max-width: 520px) {
   .saved-row { flex-wrap: wrap; }
   .saved-actions { flex-direction: row; width: 100%; }
