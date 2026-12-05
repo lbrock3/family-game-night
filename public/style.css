@@ -627,3 +627,7 @@ main { container-type: inline-size; container-name: gamearea; }
   .scorecard.many thead th:not(:first-child) { max-width: 2.7em; font-size: 0.7rem; }
   .scorecard.many tr.total td { font-size: 0.9rem; }
 }
+
+/* Game name in the top bar while playing */
+.brand.in-game { color: var(--accent); }
+@media (max-width: 860px) { .brand.in-game { font-size: 1.15rem; } }

@@ -203,8 +203,19 @@
     $('leaveBtn').hidden = !inRoom;
     const main = $('main');
     main.replaceChildren();
-    if (!inRoom) { main.appendChild(renderHome()); return; }
+    if (!inRoom) {
+      $('brandIcon').textContent = '🎲';
+      $('brandText').textContent = 'Family Game Night';
+      document.querySelector('.brand').classList.remove('in-game');
+      main.appendChild(renderHome());
+      return;
+    }
     $('roomCodeBtn').textContent = room.code;
+    // While a game is being played, the top bar shows its name instead of the site name.
+    const info = game && GAME_INFO[game.type];
+    $('brandIcon').textContent = info ? info.emoji : '🎲';
+    $('brandText').textContent = info ? `Playing ${info.title}` : 'Family Game Night';
+    document.querySelector('.brand').classList.toggle('in-game', !!info);
     renderPlayers();
     renderVoiceButtons();
     if (!game) main.appendChild(renderLobby());
@@ -725,6 +736,7 @@
       h('div', { class: 'modal-actions' },
         h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, `Next: ${nextSize} card${nextSize === 1 ? '' : 's'} each. Anyone can deal.`),
         h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+        endGameBtn(),
         h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next hand ▶'))));
   }
 
@@ -886,7 +898,7 @@
         h('tbody', null, sorted.map((id) => h('tr', null, h('td', null, nameOf(id)), h('td', null, String(last.cardsLeft[id] ?? '')), h('td', null, String(g.wins[id])))))),
       h('div', { class: 'modal-actions' },
         h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, 'Anyone can deal the next round.'),
-        room.hostId === me ? h('button', { class: 'btn danger', onclick: () => send('endGame') }, 'Back to lobby') : null,
+        endGameBtn(),
         h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next round ▶'))));
   }
 
@@ -1086,6 +1098,15 @@
       h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : null)));
   }
 
+  // Host-only button on end-of-hand screens: stop here instead of dealing again.
+  function endGameBtn() {
+    if (!room || room.hostId !== me) return null;
+    return h('button', {
+      class: 'btn danger',
+      onclick: () => { if (confirm('End this game for everyone and go back to the lobby?')) send('endGame'); },
+    }, 'End game');
+  }
+
   function nextOrLobby(g, label) {
     if (g.finished) {
       return room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby')
@@ -1094,6 +1115,7 @@
     return [
       h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, 'Anyone can deal.'),
       h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+      endGameBtn(),
       h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, label)];
   }
 
@@ -1261,6 +1283,7 @@
           : [
             h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, `Next hand: ${(() => { const nd = ['left', 'right', 'across', 'hold'][g.hand % 4]; return nd === 'hold' ? 'no passing' : `pass ${nd}`; })()}. Anyone can deal.`),
             h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+            endGameBtn(),
             h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next hand ▶')])));
   }
 
@@ -1421,6 +1444,7 @@
           : [
             h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, `Playing to ${g.opts.target}. Anyone can deal.`),
             h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+            endGameBtn(),
             h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next hand ▶')])));
   }
 
