@@ -568,23 +568,62 @@ main {
 .call-rummy.quiet { font-weight: 600; font-size: 0.95rem; color: #ffd5a8; }
 
 /* ---------- Yahtzee: keep player names in view ----------
-   The scorecard scrolls inside its own box (never taller than the screen), and the
-   names row is pinned to the top of that box, so names stay visible down to TOTAL. */
-.scorecard-wrap {
-  overflow: auto;
-  max-height: calc(100dvh - var(--topbar-h, 64px) - 32px);
-  overscroll-behavior: contain;
-}
+   One scroll only: the page. The scorecard box is not a scroll area (overflow: clip),
+   so its names row can stay pinned just under the top bar while the page scrolls.
+   To fit without sideways scrolling, columns tighten up on small screens. */
+.scorecard-wrap { overflow: clip; }
 .scorecard thead th {
-  position: sticky; top: 0; z-index: 2;
+  position: sticky; z-index: 2;
+  top: -22px; /* the page's top padding, so the names sit right under the top bar */
   background: var(--card);
   box-shadow: inset 0 -2px 0 #e0d8c4, 0 4px 6px -4px rgba(0, 0, 0, 0.25);
 }
+@media (max-width: 860px) { .scorecard thead th { top: -14px; } }
 .scorecard thead th.cur { background: #fff1d6; }
-.scorecard thead th:first-child { z-index: 3; } /* the top-left corner stays above both pinned edges */
-.scorecard td:first-child { z-index: 1; }
-/* Larger text magnifies the box too, so shrink its limit to match */
-body.big-text .scorecard-wrap { max-height: calc((100dvh - var(--topbar-h, 64px) - 32px) / 1.22); }
-@media (max-width: 860px) {
-  body.big-text .scorecard-wrap { max-height: calc((100dvh - var(--topbar-h, 64px) - 24px) / 1.12); }
+.scorecard td:first-child { position: static; }
+.scorecard thead th:first-child { left: auto; z-index: 3; }
+.scorecard thead th:not(:first-child) { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  .scorecard th, .scorecard td { padding: 6px 4px; }
+  .scorecard thead th:not(:first-child) { max-width: 4.2em; font-size: 0.85rem; }
+  .scorecard .cat-name { font-size: 0.88rem; }
+  .scorecard .cat-hint { font-size: 0.66rem; }
+  .pick { min-width: 0; padding: 2px 5px; }
+}
+@media (max-width: 600px) {
+  /* 6+ players on a phone: drop the little hints under the totals to save width */
+  .scorecard.many .cat-hint { display: none; }
+  .scorecard.many th, .scorecard.many td { padding: 5px 2px; font-size: 0.82rem; }
+  .scorecard.many thead th:not(:first-child) { max-width: 3.2em; font-size: 0.75rem; }
+}
+
+/* Dice and scorecard side by side only when there's room; otherwise stack them.
+   (Measured on the game area itself, so it also works with Larger text.) */
+main { container-type: inline-size; container-name: gamearea; }
+.yz { grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.15fr); }
+@container gamearea (max-width: 700px) {
+  .yz { grid-template-columns: 1fr; }
+  .yz .tray { position: static; }
+}
+.yz > * { min-width: 0; }
+@media (max-width: 900px) {
+  .scorecard td:first-child, .scorecard th:first-child { white-space: normal; min-width: 5.5em; }
+}
+@media (max-width: 600px) {
+  .scorecard.many td:first-child { min-width: 4.6em; font-size: 0.78rem; }
+  .scorecard.many .cat-name { font-size: 0.78rem; }
+  .scorecard.many td { font-size: 0.8rem; }
+}
+@media (max-width: 900px) and (max-height: 500px) {
+  /* phone held sideways with many players */
+  .scorecard.many th, .scorecard.many td { padding: 4px 3px; }
+  .scorecard.many .cat-hint { display: none; }
+  .scorecard.many thead th:not(:first-child) { max-width: 4em; font-size: 0.8rem; }
+}
+@media (max-width: 600px) {
+  .scorecard.many th, .scorecard.many td { padding: 4px 1px; }
+  .scorecard.many td:first-child { min-width: 4.2em; padding-left: 5px; font-size: 0.74rem; }
+  .scorecard.many .cat-name { font-size: 0.74rem; }
+  .scorecard.many thead th:not(:first-child) { max-width: 2.7em; font-size: 0.7rem; }
+  .scorecard.many tr.total td { font-size: 0.9rem; }
 }

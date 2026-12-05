@@ -558,7 +558,7 @@
           return h('td', { class: isCur ? 'cur' : '' }, '');
         })));
     }
-    const card = h('div', { class: 'scorecard-wrap' }, h('table', { class: 'scorecard' }, thead, tbody));
+    const card = h('div', { class: 'scorecard-wrap' }, h('table', { class: `scorecard ${g.order.length >= 6 ? 'many' : ''}` }, thead, tbody));
 
     const wrap = h('div', null);
     if (!g.order.includes(me)) wrap.appendChild(h('div', { class: 'spectator-note', style: { maxWidth: '1150px', margin: '0 auto 14px' } }, "You joined mid-game — you're watching this one and will play in the next."));
