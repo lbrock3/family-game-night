@@ -75,6 +75,7 @@ function deal(state) {
   state.trick = [];
   state.trickWinner = null;
   state.lastTrick = null;
+  state.played = []; // every card played this hand, in order (public — anyone at the table can see it)
   state.heartsBroken = false;
   state.firstTrick = true;
   if (state.passDir === 'hold') startPlay(state);
@@ -152,6 +153,7 @@ function handle(state, pid, action) {
       const [card] = hand.splice(hand.findIndex((c) => cardId(c) === action.card), 1);
       if (card.s === 'H') state.heartsBroken = true;
       state.received[pid] = [];
+      (state.played = state.played || []).push({ pid, c: cardId(card), lead: state.trick.length ? state.trick[0].card.s : card.s });
       state.trick.push({ pid, card });
       if (state.trick.length < 4) {
         state.turn = (state.turn + 1) % 4;
@@ -245,6 +247,7 @@ function view(state, pid) {
     lastTrick: state.lastTrick,
     heartsBroken: state.heartsBroken,
     firstTrick: state.firstTrick,
+    played: state.played || [],
     myCards: me >= 0 ? state.hands[pid] : null,
     handCounts,
     handPoints,

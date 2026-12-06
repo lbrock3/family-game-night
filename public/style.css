@@ -739,3 +739,20 @@ main { container-type: inline-size; container-name: gamearea; }
   .jk-board { gap: 1px; padding: 3px; border-width: 3px; }
   .jk-controls .btn { padding: 9px 12px; }
 }
+
+/* ---------- Bots ---------- */
+.bot-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.bot-head { font-weight: 800; font-size: 1.05rem; }
+.bot-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bot-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; text-align: center; }
+.bot-btn small { font-weight: 500; font-size: 0.78rem; color: var(--muted); line-height: 1.2; }
+.bot-btn.easy { border-bottom: 3px solid #76b041; }
+.bot-btn.normal { border-bottom: 3px solid #f2a541; }
+.bot-btn.hard { border-bottom: 3px solid #e4572e; }
+.bot-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.bot-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); font-weight: 700; }
+.bot-chip .kick { position: static; opacity: 1; }
+.tag.lvl-easy { background: rgba(118, 176, 65, 0.25); }
+.tag.lvl-normal { background: rgba(242, 165, 65, 0.25); }
+.tag.lvl-hard { background: rgba(228, 87, 46, 0.3); }
+@media (max-width: 520px) { .bot-buttons { grid-template-columns: 1fr; } }

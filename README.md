@@ -55,6 +55,11 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
     - **Word checking:** *Automatic* (words not in the dictionary can't be played, and the preview warns you first), or *Challenges* (any word can be played; anyone can tap **Challenge** before the next player moves. A bad word comes off the board; a wrong challenge costs the challenger their next turn).
     - **Turn timer:** off, or 1, 2, 3 or 5 minutes per turn. When time runs out, the turn passes. The clock stops while nobody is in the room, so saved games don't time out.
   - The dictionary is ENABLE, a public-domain word list of about 168,000 words, plus QI, ZA, OK and EW. Slurs are removed. They're listed in `games/words/blocked.sha256` only as fingerprints, so the words themselves aren't stored in the project.
+- **🤖 Bots (Spades and Hearts):** short of players? In the lobby the host can tap **+ Easy bot**, **+ Normal bot** or **+ Hard bot** to fill empty seats. To change a bot's level, remove it (✕) and add another.
+  - *Easy* plays almost at random, which is good for learning. *Normal* plays sensibly, like a casual player. *Hard* counts cards, passes to make voids, protects a partner who bid nil and plays to win.
+  - In Spades, people sit together as partners and bots fill the other seats.
+  - Bots move after a short pause so everyone can follow. They only play while at least one person is in the room, so a saved game never plays itself.
+  - Bots come back with a saved game. A room with only bots left closes.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
 
 ---
@@ -166,6 +171,7 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/bots/        computer players for Spades and Hearts (Easy, Normal, Hard)
 games/words/       the Jacktionary dictionary (ENABLE word list, compressed) and the blocked-word fingerprints
 games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
@@ -173,6 +179,8 @@ test/simulate.js   bots play full games against a running server: npm start, the
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
 test/jacktionary.js  bots play Jacktionary in every mode, with the timer and a restart: npm run test:jacktionary
 test/robustness.js   throws malformed messages at every event and game; the server must stay up: npm run test:robustness
+test/bots.js         people and bots play Hearts and Spades over the network; bots pause, survive a restart: npm run test:bots
+test/bots-offline.js thousands of bot-only hands: every move legal, and Hard > Normal > Easy: node test/bots-offline.js
 ```
 
 The server runs all game rules, so nobody can cheat by editing the page. Each player only receives their own Oh Hell hand.

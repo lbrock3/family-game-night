@@ -6,6 +6,11 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { shuffle, randInt } = require('./games/rng');
 const saves = require('./store');
+const bots = require('./games/bots');
+// How long a bot "thinks" before moving (tests make it quicker).
+const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS || 1100);
+// The pause that shows a finished trick (tests shorten it).
+const PAUSE_SCALE = Number(process.env.PAUSE_SCALE || 1);
 
 const GAMES = {
   yahtzee: require('./games/yahtzee'),
@@ -83,6 +88,8 @@ function siteOf(socket) {
 }
 
 const isFinished = (game) => !!game && (game.phase === 'finished' || game.finished === true);
+// Bots are always "connected", so anything that asks "is anybody here?" must ask about people.
+const humanHere = (room) => room.players.some((p) => p.connected && !p.bot);
 
 function cleanName(name) {
   const n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 20);
@@ -105,6 +112,7 @@ function newRoom(hostId, code, site) {
     lastActive: Date.now(),
     pauseTimer: null,
     turnTimer: null,
+    botTimer: null,
   };
   rooms.set(room.code, room);
   return room;
@@ -114,7 +122,8 @@ function roomSummary(room) {
   return {
     code: room.code,
     hostId: room.hostId,
-    players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, connected: p.connected })),
+    players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, bot: p.bot ? p.bot.level : null })),
+    botGames: bots.games,
     gameType: room.gameType,
     options: room.options,
     inGame: !!room.game,
@@ -148,7 +157,7 @@ function saveRecord(room) {
       hostId: room.hostId,
       gameType: room.gameType,
       options: room.options,
-      players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color })),
+      players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, ...(p.bot ? { bot: p.bot } : {}) })),
       game: room.game,
       chat: room.chat.slice(-50),
     },
@@ -204,7 +213,7 @@ function restoreRoom(site, code) {
       const room = newRoom(d.hostId, code, site);
       room.gameType = d.gameType;
       room.options = d.options;
-      room.players = d.players.map((p) => ({ ...p, connected: false, socketId: null }));
+      room.players = d.players.map((p) => ({ ...p, connected: !!p.bot, socketId: null }));
       room.game = d.game;
       room.chat = Array.isArray(d.chat) ? d.chat : [];
       const mod = GAMES[room.game.type];
@@ -225,7 +234,7 @@ function scheduleDeadline(room) {
   clearTimeout(room.turnTimer);
   room.turnTimer = null;
   const mod = room.game && GAMES[room.game.type];
-  if (!mod || !mod.deadline || !room.players.some((p) => p.connected)) return;
+  if (!mod || !mod.deadline || !humanHere(room)) return;
   const at = mod.deadline(room.game);
   if (!at) return;
   const game = room.game;
@@ -243,8 +252,64 @@ function resetClock(room) {
   if (mod && mod.resetClock) mod.resetClock(room.game);
 }
 
+// Apply a game action for a seated player (a person or a bot), then update everyone.
+function runAction(room, pid, action, answer) {
+  const mod = GAMES[room.game.type];
+  syncNames(room);
+  const res = mod.handle(room.game, pid, action);
+  if (answer) answer(res);
+  if (res.error || res.quiet) return res; // a quiet answer (like a score preview) changes nothing
+  if (res.pause && mod.resume) {
+    const game = room.game;
+    clearTimeout(room.pauseTimer);
+    room.pauseTimer = setTimeout(() => guard('trick pause', () => {
+      room.pauseTimer = null;
+      if (room.game !== game) return;
+      mod.resume(game);
+      broadcast(room);
+    }), res.pause * PAUSE_SCALE);
+  }
+  broadcast(room);
+  return res;
+}
+
+// ---------- Bots ----------
+// After every change, see whether a bot has something to do; if so it moves after a short
+// "thinking" pause. Bots only play while at least one person is in the room, so a saved
+// game never plays itself.
+function findBotMove(room) {
+  const g = room.game;
+  if (!g || isFinished(g) || !bots.supports(g.type) || !humanHere(room)) return null;
+  const mod = GAMES[g.type];
+  const seated = g.order.map((id) => room.players.find((p) => p.id === id));
+  for (const p of seated) {
+    if (!p || !p.bot) continue;
+    const action = bots.decide(g.type, mod.view(g, p.id), p.bot.level, p.id);
+    if (action) return { pid: p.id, action, delay: BOT_DELAY_MS + Math.floor(Math.random() * BOT_DELAY_MS * 0.5) };
+  }
+  // Between hands, people press "Next hand". If only bots are playing (people watching), a bot does it.
+  if (g.phase === 'roundEnd' && seated.every((p) => p && p.bot)) {
+    return { pid: seated[0].id, action: { type: 'next' }, delay: BOT_DELAY_MS * 5 };
+  }
+  return null;
+}
+
+function scheduleBots(room) {
+  if (room.botTimer) return; // a bot is already about to move (it re-checks then)
+  const first = guard('bot planning', () => findBotMove(room));
+  if (!first) return;
+  room.botTimer = setTimeout(() => guard('bot move', () => {
+    room.botTimer = null;
+    const mv = findBotMove(room); // the table may have changed while the bot was "thinking"
+    if (!mv) return;
+    const res = runAction(room, mv.pid, mv.action);
+    if (res.error) console.error(`Bot move refused in ${room.code}:`, res.error, JSON.stringify(mv.action));
+  }), first.delay);
+}
+
 function broadcast(room) {
   room.lastActive = Date.now();
+  scheduleBots(room);
   scheduleSave(room);
   scheduleDeadline(room);
   const summary = roomSummary(room);
@@ -311,9 +376,22 @@ function detach(socket, exceptCode) {
 function startGame(room) {
   const mod = GAMES[room.gameType];
   const ids = room.players.filter((p) => p.connected).map((p) => p.id);
+  const isBot = (id) => !!(room.players.find((p) => p.id === id) || {}).bot;
+  if (ids.some(isBot) && !bots.supports(room.gameType)) {
+    return `Bots can play ${bots.games.map((g) => GAMES[g].meta.name).join(' and ')} for now. Remove the bots (✕) to play ${mod.meta.name}.`;
+  }
   if (ids.length < mod.meta.minPlayers) return `${mod.meta.name} needs at least ${mod.meta.minPlayers} players.`;
   if (ids.length > mod.meta.maxPlayers) return `${mod.meta.name} allows at most ${mod.meta.maxPlayers} players.`;
-  room.game = mod.create(shuffleCopy(ids), room.options);
+  let order = shuffleCopy(ids);
+  if (room.gameType === 'spades' && ids.some(isBot)) {
+    // People sit as partners (seats 1 & 3), bots fill the other seats.
+    const people = shuffleCopy(ids.filter((id) => !isBot(id)));
+    const botIds = shuffleCopy(ids.filter(isBot));
+    const seats = [0, 2, 1, 3];
+    order = [];
+    [...people, ...botIds].forEach((id, k) => { order[seats[k]] = id; });
+  }
+  room.game = mod.create(order, room.options);
   syncNames(room);
   return null;
 }
@@ -382,7 +460,7 @@ io.on('connection', (socket) => {
     // Nobody can approve seats or start games without a host, so the first person
     // to arrive becomes host if the host isn't here.
     const hostHere = room.players.some((p) => p.id === room.hostId && p.connected);
-    if (!room.players.some((p) => p.connected)) resetClock(room); // the clock was paused while the room was empty
+    if (!humanHere(room)) resetClock(room); // the clock was paused while the room was empty
     let player = room.players.find((p) => p.id === id);
     if (!player) {
       if (room.players.length >= MAX_ROOM) return reply(ack, { error: `This room is full (${MAX_ROOM} players).` });
@@ -502,6 +580,7 @@ io.on('connection', (socket) => {
     room.game = null;
     room.claims = [];
     clearTimeout(room.turnTimer);
+    clearTimeout(room.botTimer); room.botTimer = null;
     forgetSave(room);
     reply(ack, { ok: true });
     broadcast(room);
@@ -510,21 +589,34 @@ io.on('connection', (socket) => {
   on('action', (action, ack) => {
     const { room, player } = getCtx(socket);
     if (!room || !room.game) return reply(ack, { error: 'No game running.' });
-    const mod = GAMES[room.game.type];
     if (!room.game.order.includes(player.id)) return reply(ack, { error: "You're watching this game — you'll join the next one." });
-    syncNames(room);
-    const res = mod.handle(room.game, player.id, action);
-    reply(ack, res);
-    if (res.error || res.quiet) return; // a quiet answer (like a score preview) changes nothing
-    if (res.pause && mod.resume) {
-      const game = room.game;
-      room.pauseTimer = setTimeout(() => guard('trick pause', () => {
-        room.pauseTimer = null;
-        if (room.game !== game) return;
-        mod.resume(game);
-        broadcast(room);
-      }), res.pause);
-    }
+    runAction(room, player.id, action, (res) => reply(ack, res));
+  });
+
+  // ---- Bots (host only, in the lobby) ----
+  on('addBot', ({ level } = {}, ack) => {
+    const { room, player } = getCtx(socket);
+    if (!room) return;
+    if (player.id !== room.hostId) return reply(ack, { error: 'Only the host can add bots.' });
+    if (room.game) return reply(ack, { error: 'Add bots between games.' });
+    if (!bots.supports(room.gameType)) return reply(ack, { error: `Bots can play ${bots.games.map((g) => GAMES[g].meta.name).join(' and ')} for now.` });
+    if (!bots.LEVELS.includes(level)) return reply(ack, { error: 'Pick Easy, Normal or Hard.' });
+    const seated = room.players.filter((p) => p.connected).length;
+    if (seated >= GAMES[room.gameType].meta.maxPlayers || room.players.length >= MAX_ROOM) return reply(ack, { error: 'The table is full.' });
+    const usedNames = new Set(room.players.map((p) => p.name));
+    const base = bots.NAMES.find((n) => !usedNames.has(`🤖 ${n}`)) || `Bot ${room.players.length + 1}`;
+    const usedColors = new Set(room.players.map((p) => p.color));
+    const bot = {
+      id: `bot-${crypto.randomBytes(5).toString('hex')}`,
+      name: `🤖 ${base}`,
+      color: COLORS.find((c) => !usedColors.has(c)) || COLORS[0],
+      connected: true,
+      socketId: null,
+      bot: { level },
+    };
+    room.players.push(bot);
+    systemChat(room, `${bot.name} (${bots.LEVEL_NAMES[level]}) joined the table.`);
+    reply(ack, { ok: true });
     broadcast(room);
   });
 
@@ -561,7 +653,7 @@ io.on('connection', (socket) => {
             players: r.summary.players.map((p) => ({ name: p.name, color: p.color })),
             mine: !!me && r.summary.players.some((p) => p.id === me),
             updatedAt: live && live.game && live.site === site ? live.lastActive : r.updatedAt,
-            playingNow: !!(live && live.site === site && live.players.some((p) => p.connected)),
+            playingNow: !!(live && live.site === site && humanHere(live)),
           };
         }),
       });
@@ -580,7 +672,7 @@ io.on('connection', (socket) => {
       const me = token ? publicId(token) : null;
       if (!rec.summary.players.some((p) => p.id === me)) return reply(ack, { error: 'Only someone who played in that game can delete it.' });
       const live = rooms.get(c);
-      if (live && live.players.some((p) => p.connected)) return reply(ack, { error: 'Someone is playing that game right now.' });
+      if (live && humanHere(live)) return reply(ack, { error: 'Someone is playing that game right now.' });
       if (live) {
         clearTimeout(live.saveTimer); clearTimeout(live.pauseTimer); clearTimeout(live.turnTimer);
         live.saveTimer = null;
@@ -664,7 +756,7 @@ function goOffline(room, player, message) {
   systemChat(room, message);
   // hand host to someone online
   if (room.hostId === player.id) {
-    const next = room.players.find((p) => p.connected);
+    const next = room.players.find((p) => p.connected && !p.bot);
     if (next) room.hostId = next.id;
   }
   broadcast(room);
@@ -710,10 +802,13 @@ function removeFromRoom(room, player, message) {
     GAMES[room.game.type].removePlayer(room.game, player.id);
   }
   if (room.hostId === player.id) {
-    const next = room.players.find((p) => p.connected) || room.players[0];
+    const next = room.players.find((p) => p.connected && !p.bot) || room.players.find((p) => !p.bot);
     room.hostId = next ? next.id : null;
   }
-  if (room.players.length === 0) {
+  if (!room.players.some((p) => !p.bot)) {
+    // Only bots (or nobody) left: close the room. A game in progress stays saved.
+    clearTimeout(room.botTimer); clearTimeout(room.turnTimer); clearTimeout(room.pauseTimer);
+    if (room.saveTimer) saveNow(room);
     rooms.delete(room.code);
     return;
   }
@@ -726,10 +821,11 @@ setInterval(() => guard('room clean-up', () => {
   const cutoff = Date.now() - 12 * 60 * 60 * 1000;
   for (const [code, room] of rooms) {
     // (A game in a removed room stays saved and can be reopened from the home screen.)
-    if (room.lastActive < cutoff && !room.players.some((p) => p.connected)) {
+    if (room.lastActive < cutoff && !humanHere(room)) {
       if (room.saveTimer) saveNow(room);
       clearTimeout(room.pauseTimer);
       clearTimeout(room.turnTimer);
+      clearTimeout(room.botTimer);
       rooms.delete(code);
     }
   }

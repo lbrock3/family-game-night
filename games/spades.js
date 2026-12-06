@@ -86,6 +86,7 @@ function deal(state) {
   state.trick = [];
   state.trickWinner = null;
   state.lastTrick = null;
+  state.played = []; // every card played this hand, in order (public — anyone at the table can see it)
   state.spadesBroken = false;
 }
 
@@ -156,6 +157,7 @@ function handle(state, pid, action) {
       }
       const hand = state.hands[pid];
       const [card] = hand.splice(hand.findIndex((c) => cardId(c) === action.card), 1);
+      (state.played = state.played || []).push({ pid, c: cardId(card), lead: state.trick.length ? state.trick[0].card.s : card.s });
       if (card.s === 'S' && state.trick.length > 0 && state.trick[0].card.s !== 'S') state.spadesBroken = true;
       if (card.s === 'S' && state.trick.length === 0) state.spadesBroken = true;
       state.trick.push({ pid, card });
@@ -289,6 +291,7 @@ function view(state, pid) {
     trickWinner: state.trickWinner,
     lastTrick: state.lastTrick,
     spadesBroken: state.spadesBroken,
+    played: state.played || [],
     revealed: me >= 0 ? !!state.revealed[pid] : true,
     myCards: showHand ? state.hands[pid] : null,
     handCounts,

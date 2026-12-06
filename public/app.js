@@ -511,7 +511,9 @@
       options = h('div', { class: 'options-row' },
         h('div', { class: 'field' }, h('label', null, 'Nil bids'), nilSel),
         h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
-        h('div', { class: 'wait-note' }, 'Partners sit across from each other (teams are picked at random when the game starts). 10 bags = −100. A team at −200 loses.'));
+        h('div', { class: 'wait-note' }, room.players.some((p) => p.bot)
+          ? 'People sit together as partners; bots fill the other seats. 10 bags = −100. A team at −200 loses.'
+          : 'Partners sit across from each other (teams are picked at random when the game starts). 10 bags = −100. A team at −200 loses.'));
     }
     if (room.gameType === 'uno') {
       options = h('div', { class: 'options-row' },
@@ -519,10 +521,32 @@
     }
     const need = GAME_INFO[room.gameType].min;
     const max = GAME_INFO[room.gameType].max;
-    const canStart = online >= need && online <= max;
     const sel = GAME_INFO[room.gameType];
+    // ---- Bots ----
+    const botGames = room.botGames || [];
+    const botsHere = room.players.filter((p) => p.bot);
+    const botsOk = botGames.includes(room.gameType);
+    const botNames = botGames.map((g) => GAME_INFO[g].title).join(' and ');
+    const canStart = online >= need && online <= max && (botsOk || !botsHere.length);
+    let botBox = null;
+    if (botsOk) {
+      const full = online >= max;
+      botBox = h('div', { class: 'bot-box' },
+        h('div', { class: 'bot-head' }, '🤖 Computer players'),
+        h('div', { class: 'wait-note' }, isHost
+          ? (full ? 'The table is full. Remove a bot (✕) to change its level.' : `Short of players? Add bots to fill the empty seat${max - online === 1 ? '' : 's'}.`)
+          : 'The host can add bots to fill empty seats.'),
+        isHost && !full ? h('div', { class: 'bot-buttons' },
+          [['easy', 'Easy', 'Plays almost at random — good for learning'], ['normal', 'Normal', 'Plays sensibly, like a casual player'], ['hard', 'Hard', 'Counts cards and plays to win']]
+            .map(([lv, label, tip]) => h('button', { class: `btn bot-btn ${lv}`, title: tip, onclick: () => send('addBot', { level: lv }) },
+              h('b', null, `+ ${label} bot`), h('small', null, tip)))) : null,
+        botsHere.length ? h('div', { class: 'bot-list' }, botsHere.map((b) => h('span', { class: 'bot-chip' },
+          h('span', { class: 'dot', style: { background: b.color } }), b.name, h('span', { class: `tag lvl-${b.bot}` }, { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[b.bot]),
+          isHost ? h('button', { class: 'kick', title: `Remove ${b.name}`, onclick: () => send('kick', { id: b.id }) }, '✕') : null))) : null);
+    }
     let startNote;
-    if (canStart) startNote = `${online} player${online === 1 ? '' : 's'} ready.`;
+    if (botsHere.length && !botsOk) startNote = `Bots can play ${botNames} for now — remove them (✕ in the player list) to play ${sel.title}.`;
+    else if (canStart) startNote = `${online} player${online === 1 ? '' : 's'} ready${botsHere.length ? ` (${botsHere.length} bot${botsHere.length === 1 ? '' : 's'})` : ''}.`;
     else if (online < need) startNote = `${sel.title} needs ${need === max ? 'exactly' : 'at least'} ${need} players — ${online} ${online === 1 ? 'is' : 'are'} here. Invite more, or pick another game.`;
     else startNote = `${sel.title} allows at most ${max} players — ${online} are here. Pick another game.`;
     return h('div', { class: 'lobby' },
@@ -538,7 +562,8 @@
           h('div', null, h('div', { class: 'title' }, sel.title), h('div', { class: 'desc' }, sel.desc)),
           h('div', { class: 'details-buttons' },
             h('button', { class: 'btn', onclick: () => openRules(room.gameType, room.options) }, '📖 How to play'))),
-        options),
+        options,
+        botBox),
       h('div', { class: 'start-bar' },
         h('div', { class: `start-note ${canStart ? '' : 'warn'}` }, isHost ? startNote : `${startNote} Waiting for ${player(room.hostId).name} to start…`),
         isHost ? h('button', { class: 'btn good big', disabled: !canStart, onclick: () => send('start') },
@@ -579,10 +604,14 @@
         h('span', { class: 'name' }, p.name + (id === me ? ' (you)' : '')),
         inVoice ? h('span', { class: `mic ${speaking && !muted ? 'speaking' : ''}`, title: muted ? 'Muted' : 'In voice' }, muted ? '🔇' : '🎙️') : null,
         id === room.hostId ? h('span', { class: 'tag host' }, 'host') : null,
+        p.bot ? h('span', { class: `tag lvl-${p.bot}` }, { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[p.bot]) : null,
         !p.connected ? h('span', { class: 'tag' }, 'away') : null,
         game && !game.order.includes(id) ? h('span', { class: 'tag' }, 'watching') : null,
         score !== null ? h('span', { class: 'tag' }, String(score)) : null,
-        isHost && id !== me ? h('button', { class: 'kick', title: `Remove ${p.name}`, onclick: () => { if (confirm(`Remove ${p.name} from the room?`)) send('kick', { id }); } }, '✕') : null));
+        isHost && id !== me ? h('button', { class: 'kick', title: `Remove ${p.name}`, onclick: () => {
+          const inGame = game && game.order.includes(id) && !game.finished;
+          if (confirm(`Remove ${p.name} from the room?${inGame && ['spades', 'hearts'].includes(game.type) ? `\n\nThis ends the ${game.type === 'spades' ? 'Spades' : 'Hearts'} game, which needs 4 players.` : ''}`)) send('kick', { id });
+        } }, '✕') : null));
     }
   }
 
