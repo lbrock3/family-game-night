@@ -508,12 +508,27 @@
       const tSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { target: parseInt(e.target.value, 10) } }) },
         [500, 300, 250].map((t) => h('option', { value: t }, `${t} points`)));
       tSel.value = String(room.options.target || 500);
+      // The host's partner: anyone at the table (people or bots), or automatic.
+      const hostName = player(room.hostId).name;
+      const others = room.players.filter((p) => p.connected && p.id !== room.hostId);
+      const chosen = others.find((p) => p.id === room.options.partner);
+      const autoText = room.players.some((p) => p.bot) ? 'Automatic (people partner together)' : 'Automatic (random teams)';
+      const partnerSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { partner: e.target.value } }) },
+        h('option', { value: 'auto' }, autoText),
+        others.map((p) => h('option', { value: p.id }, p.name)));
+      partnerSel.value = chosen ? chosen.id : 'auto';
+      let teamNote;
+      if (chosen) {
+        const rest = others.filter((p) => p.id !== chosen.id).map((p) => p.name);
+        teamNote = `Teams: ${isHost ? 'you' : hostName} & ${chosen.name}${rest.length === 2 ? ` vs ${rest[0]} & ${rest[1]}` : ''}.`;
+      } else {
+        teamNote = room.players.some((p) => p.bot) ? 'People sit together as partners; bots fill the other seats.' : 'Teams are picked at random when the game starts.';
+      }
       options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, isHost ? 'Your partner' : `${hostName}'s partner`), partnerSel),
         h('div', { class: 'field' }, h('label', null, 'Nil bids'), nilSel),
         h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
-        h('div', { class: 'wait-note' }, room.players.some((p) => p.bot)
-          ? 'People sit together as partners; bots fill the other seats. 10 bags = −100. A team at −200 loses.'
-          : 'Partners sit across from each other (teams are picked at random when the game starts). 10 bags = −100. A team at −200 loses.'));
+        h('div', { class: 'wait-note' }, `${teamNote} Partners sit across from each other. 10 bags = −100. A team at −200 loses.`));
     }
     if (room.gameType === 'uno') {
       options = h('div', { class: 'options-row' },

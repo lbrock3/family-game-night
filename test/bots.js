@@ -98,6 +98,32 @@ async function playToEnd(people, type, { maxHands = 3, onHand } = {}) {
   assert.ok(team.includes(jackie.state.me), 'Leon and Jackie are partners');
   console.log('✓ Spades: the two people are partners against the bots');
 
+  // --- the host picks their partner ---
+  await leon.emit('endGame');
+  const botA = leon.state.room.players.find((p) => p.bot);
+  for (let i = 0; i < 6; i++) {
+    assert.ok((await leon.emit('setGame', { gameType: 'spades', options: { partner: botA.id } })).ok);
+    assert.ok((await leon.emit('start')).ok);
+    const g = await waitFor(() => leon.state.game && leon.state.game.type === 'spades' && leon.state.game);
+    const t = g.teams.find((x) => x.includes(leon.state.me));
+    assert.ok(t.includes(botA.id), 'host is partnered with the chosen bot');
+    assert.ok(!t.includes(jackie.state.me));
+    await leon.emit('endGame');
+    await waitFor(() => !leon.state.game);
+  }
+  assert.ok((await leon.emit('setGame', { options: { partner: jackie.state.me } })).ok);
+  assert.ok((await leon.emit('start')).ok);
+  const gj = await waitFor(() => leon.state.game);
+  assert.ok(gj.teams.find((x) => x.includes(leon.state.me)).includes(jackie.state.me), 'host picked Jackie');
+  await leon.emit('endGame');
+  await waitFor(() => !leon.state.game);
+  assert.ok((await leon.emit('setGame', { options: { partner: 'someone-who-left' } })).ok);
+  assert.ok((await leon.emit('start')).ok, 'an unknown partner falls back to automatic');
+  const ga = await waitFor(() => leon.state.game);
+  assert.ok(ga.teams.find((x) => x.includes(leon.state.me)).includes(jackie.state.me), 'automatic: people together');
+  assert.ok(!('partner' in ga.opts), 'the partner choice is not part of the game rules');
+  console.log('✓ Spades: the host chooses their partner (a bot or a person); unknown partner → automatic');
+
   // --- bots pause when every person leaves, continue when one comes back ---
   await waitFor(() => leon.state.game.phase === 'playing' || leon.state.game.phase === 'bidding');
   leon.s.close(); jackie.s.close();

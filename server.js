@@ -394,7 +394,12 @@ function startGame(room) {
   if (ids.length < mod.meta.minPlayers) return `${mod.meta.name} needs at least ${mod.meta.minPlayers} players.`;
   if (ids.length > mod.meta.maxPlayers) return `${mod.meta.name} allows at most ${mod.meta.maxPlayers} players.`;
   let order = shuffleCopy(ids);
-  if (room.gameType === 'spades' && ids.some(isBot)) {
+  const partner = room.gameType === 'spades' ? room.options.partner : null;
+  if (partner && partner !== 'auto' && ids.includes(partner) && ids.includes(room.hostId) && partner !== room.hostId) {
+    // The host picked a partner: they sit across from each other (seats 1 & 3).
+    const others = shuffleCopy(ids.filter((id) => id !== room.hostId && id !== partner));
+    order = shuffleCopy([[room.hostId, others[0], partner, others[1]], [others[0], room.hostId, others[1], partner]])[0];
+  } else if (room.gameType === 'spades' && ids.some(isBot)) {
     // People sit as partners (seats 1 & 3), bots fill the other seats.
     const people = shuffleCopy(ids.filter((id) => !isBot(id)));
     const botIds = shuffleCopy(ids.filter(isBot));
@@ -566,6 +571,7 @@ io.on('connection', (socket) => {
     if (options && typeof options === 'object') {
       const allowed = Object.keys(GAMES[room.gameType].meta.defaultOptions);
       for (const k of allowed) if (k in options) room.options[k] = options[k];
+      if (room.gameType === 'spades' && typeof room.options.partner !== 'string') room.options.partner = 'auto';
     }
     reply(ack, { ok: true });
     broadcast(room);

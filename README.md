@@ -62,7 +62,7 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
     - Hard keeps useful cards in Rummy and holds back blanks and S tiles in Jacktionary.
   - Uno and Wahoo are mostly luck, so the levels are closer there.
   - Bots say UNO (Easy sometimes forgets) and catch people who don't. They call Rummy, and in challenge games they challenge made-up words. They never play made-up words themselves.
-  - In Spades, people sit together as partners and bots fill the other seats.
+  - In Spades, the host can pick their partner (a person or a bot) under **Your partner** in the lobby. On **Automatic**, people sit together as partners and bots fill the other seats (with no bots, teams are random).
   - Bots move after a short pause so everyone can follow. They only play while at least one person is in the room, so a saved game never plays itself.
   - Bots come back with a saved game. A room with only bots left closes.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.

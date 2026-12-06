@@ -28,7 +28,7 @@ const meta = {
   name: 'Spades',
   minPlayers: 4,
   maxPlayers: 4,
-  defaultOptions: { nil: 'nil', target: 500 },
+  defaultOptions: { nil: 'nil', target: 500, partner: 'auto' }, // partner: the host's partner (a player id), or 'auto'
 };
 
 const cardId = (c) => `${c.r}${c.s}`;
@@ -39,7 +39,9 @@ function sortHand(hand) {
 }
 
 function create(playerIds, options = {}) {
-  const opts = { ...meta.defaultOptions, ...options };
+  const { partner, ...rest } = options; // seating is decided by the server before create()
+  const opts = { ...meta.defaultOptions, ...rest };
+  delete opts.partner;
   if (!['none', 'nil', 'blind'].includes(opts.nil)) opts.nil = 'nil';
   opts.target = [250, 300, 500].includes(Number(opts.target)) ? Number(opts.target) : 500;
   const order = [...playerIds];
