@@ -1,71 +1,87 @@
-// Bots play the real game rules directly (no server), many games, to check that every
-// move is legal and that Hard > Normal > Easy. Run: node test/bots-offline.js [games]
+// Bots play the real game rules directly (no server): every move must be legal, and in head-
+// to-head games Hard should beat Normal and Normal should beat Easy.
+// Run: node test/bots-offline.js [scale]   (scale 1 = quick, 3 = thorough)
 const assert = require('assert');
 const bots = require('../games/bots');
-const GAMES = { hearts: require('../games/hearts'), spades: require('../games/spades') };
-const N = Number(process.argv[2] || 200);
+const GAMES = Object.fromEntries(bots.games.map((g) => [g, require(`../games/${g}`)]));
+const SCALE = Number(process.argv[2] || 1);
 
-function playGame(type, levels, options = {}) {
+// Play one game; returns { game, winnersByLevel } — levels[k] is the level of seat k.
+function play(type, levels, options = {}, { rounds = 0 } = {}) {
   const mod = GAMES[type];
-  const ids = ['p0', 'p1', 'p2', 'p3'];
+  const ids = levels.map((_, k) => `p${k}`);
   const g = mod.create(ids, options);
   g.names = Object.fromEntries(ids.map((id) => [id, id]));
+  const levelOf = (id) => levels[Number(id.slice(1))];
+  const roundWins = [];
   let steps = 0;
   while (!g.finished) {
-    if (++steps > 20000) throw new Error('game did not finish');
-    if (g.phase === 'trickEnd') { mod.resume(g); continue; }
-    if (g.phase === 'roundEnd') { assert.ok(mod.handle(g, 'p0', { type: 'next' }).ok); continue; }
-    let acted = false;
-    for (const [k, id] of ids.entries()) {
-      const a = bots.decide(type, mod.view(g, id), levels[k], id);
-      if (!a) continue;
-      const r = mod.handle(g, id, a);
-      assert.ok(r.ok, `${type} ${levels[k]} made an illegal move ${JSON.stringify(a)}: ${r.error}`);
-      acted = true;
-      break;
+    if (++steps > 60000) throw new Error(`${type}: game did not finish`);
+    if (g.phase === 'trickEnd' && mod.resume) { mod.resume(g); continue; }
+    if (g.phase === 'roundEnd') {
+      if (type === 'uno') { roundWins.push(levelOf(g.roundWinner)); if (roundWins.length >= rounds) break; }
+      assert.ok(mod.handle(g, ids[0], { type: 'next' }).ok);
+      continue;
     }
-    if (!acted) throw new Error(`${type}: nobody could move in phase ${g.phase}`);
+    let pick = null;
+    for (const id of ids) {
+      const a = bots.decide(type, mod.view(g, id), levelOf(id), id);
+      if (!a) continue;
+      if (a._priority) { pick = { id, a }; break; }
+      if (!pick) pick = { id, a };
+    }
+    if (!pick) {
+      if (mod.deadline && mod.deadline(g)) { mod.timeout(g); continue; }
+      throw new Error(`${type}: nobody could move in phase ${g.phase}`);
+    }
+    const { _priority, _fast, ...action } = pick.a;
+    const r = mod.handle(g, pick.id, action);
+    // Catching / calling Rummy can lose a race to another bot; anything else must be legal.
+    if (!r.ok && !['catch', 'callRummy'].includes(action.type)) {
+      throw new Error(`${type} ${levelOf(pick.id)} bot made an illegal move ${JSON.stringify(action)}: ${r.error}`);
+    }
+    if (r.pause && mod.resume) mod.resume(g);
   }
-  return g;
+  if (type === 'uno') return { roundWins };
+  const winners = g.winners || mod.view(g, ids[0]).winners || (g.winningTeam !== undefined ? g.teams[g.winningTeam] : []);
+  return { game: g, winners: (winners || []).map(levelOf) };
 }
 
-function heartsMatch(a, b) {
-  // seats alternate levels a,b,a,b; lower score is better
-  let aPts = 0; let bPts = 0; let aWins = 0; let games = 0;
-  for (let i = 0; i < N; i++) {
-    const swap = i % 2;
-    const lv = swap ? [b, a, b, a] : [a, b, a, b];
-    const g = playGame('hearts', lv);
-    const isA = (k) => lv[k] === a;
-    g.order.forEach((id) => { const k = Number(id.slice(1)); if (isA(k)) aPts += g.scores[id]; else bPts += g.scores[id]; });
-    if (g.winners.some((id) => isA(Number(id.slice(1))))) aWins++;
-    games++;
+// Head to head: share of wins for level a (ties split).
+function match(type, a, b, players, n, options) {
+  let aWins = 0; let total = 0;
+  for (let i = 0; i < n; i++) {
+    const levels = Array.from({ length: players }, (_, k) => ((k + i) % 2 === 0 ? a : b));
+    if (type === 'spades') { levels[0] = levels[2] = a; levels[1] = levels[3] = b; }
+    const res = play(type, levels, options, { rounds: 20 });
+    if (type === 'uno') { res.roundWins.forEach((w) => { aWins += w === a ? 1 : 0; total++; }); continue; }
+    const ws = res.winners;
+    if (ws.length) { aWins += ws.filter((w) => w === a).length / ws.length; total++; }
   }
-  return { aAvg: (aPts / (games * 2)).toFixed(1), bAvg: (bPts / (games * 2)).toFixed(1), aWinPct: Math.round((100 * aWins) / games) };
+  return Math.round((100 * aWins) / Math.max(1, total));
 }
 
-function spadesMatch(a, b, options) {
-  // team 0 (seats 0 & 2 in order) is level a, team 1 is level b
-  let aWins = 0;
-  for (let i = 0; i < N; i++) {
-    const lv = [a, b, a, b];
-    const g = playGame('spades', lv, options);
-    // order is not shuffled here: p0,p2 = team 0
-    if (g.winningTeam === 0) aWins++;
-  }
-  return Math.round((100 * aWins) / N);
-}
-
+const only = process.argv[3] ? process.argv[3].split(',') : null;
+const plan = [
+  ['yahtzee', 2, 60, {}],
+  ['ohhell', 4, 40, { mode: 'down', maxCards: 7 }],
+  ['uno', 4, 10, {}],
+  ['wahoo', 4, 60, { passing: 'noPassOwn', marbles: 4 }],
+  ['spades', 4, 60, { nil: 'nil', target: 300 }],
+  ['hearts', 4, 60, {}],
+  ['rummy', 4, 40, { length: 100, callRummy: true }],
+  ['jacktionary', 2, 16, { check: 'auto' }],
+  ['jacktionary', 2, 8, { check: 'challenge' }],
+];
 const t0 = Date.now();
-console.log(`Hearts, ${N} games each (average final score per player; lower is better)`);
-for (const [a, b] of [['normal', 'easy'], ['hard', 'easy'], ['hard', 'normal']]) {
-  const r = heartsMatch(a, b);
-  console.log(`  ${a.padEnd(6)} vs ${b.padEnd(6)}: ${a} ${r.aAvg} pts, ${b} ${r.bAvg} pts — ${a} has a winner in ${r.aWinPct}% of games`);
+for (const [type, players, n0, options] of plan) {
+  if (only && !only.includes(type)) continue;
+  const n = Math.max(2, Math.round(n0 * SCALE));
+  const t = Date.now();
+  const r1 = match(type, 'normal', 'easy', players, n, options);
+  const r2 = match(type, 'hard', 'normal', players, n, options);
+  const r3 = match(type, 'hard', 'easy', players, n, options);
+  const label = `${type}${options.check ? ` (${options.check})` : ''}`.padEnd(24);
+  console.log(`${label} Normal beats Easy ${String(r1).padStart(3)}% · Hard beats Normal ${String(r2).padStart(3)}% · Hard beats Easy ${String(r3).padStart(3)}%   (${n} games each, ${((Date.now() - t) / 1000).toFixed(1)} s)`);
 }
-console.log(`Spades, ${N} games each (team win rate)`);
-for (const opts of [{ nil: 'nil', target: 300 }, { nil: 'blind', target: 300 }, { nil: 'none', target: 300 }]) {
-  for (const [a, b] of [['normal', 'easy'], ['hard', 'easy'], ['hard', 'normal']]) {
-    console.log(`  [nil: ${opts.nil.padEnd(5)}] ${a.padEnd(6)} team vs ${b.padEnd(6)} team: ${a} wins ${spadesMatch(a, b, opts)}%`);
-  }
-}
-console.log(`All moves legal. (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+console.log(`\nEvery move was legal. (${((Date.now() - t0) / 1000).toFixed(0)} s)`);

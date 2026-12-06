@@ -1,13 +1,19 @@
 // Computer players. A bot sees exactly what a person in its seat would see (the game's
 // view for that seat) and answers with an ordinary game action.
 const STRATEGIES = {
+  yahtzee: require('./yahtzee'),
+  ohhell: require('./ohhell'),
+  uno: require('./uno'),
+  wahoo: require('./wahoo'),
   spades: require('./spades'),
   hearts: require('./hearts'),
+  rummy: require('./rummy'),
+  jacktionary: require('./jacktionary'),
 };
 
 const LEVELS = ['easy', 'normal', 'hard'];
 const LEVEL_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
-const NAMES = ['Robo-Rita', 'Chip', 'Bolt', 'Dot', 'Sprocket', 'Pixel', 'Gizmo', 'Byte', 'Widget'];
+const NAMES = ['Robo-Rita', 'Chip', 'Bolt', 'Dot', 'Sprocket', 'Pixel', 'Gizmo', 'Byte', 'Widget', 'Cog'];
 
 const supports = (gameType) => !!STRATEGIES[gameType];
 

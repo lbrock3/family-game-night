@@ -537,7 +537,7 @@
           ? (full ? 'The table is full. Remove a bot (✕) to change its level.' : `Short of players? Add bots to fill the empty seat${max - online === 1 ? '' : 's'}.`)
           : 'The host can add bots to fill empty seats.'),
         isHost && !full ? h('div', { class: 'bot-buttons' },
-          [['easy', 'Easy', 'Plays almost at random — good for learning'], ['normal', 'Normal', 'Plays sensibly, like a casual player'], ['hard', 'Hard', 'Counts cards and plays to win']]
+          [['easy', 'Easy', 'Plays loosely — good for learning'], ['normal', 'Normal', 'Plays sensibly, like a casual player'], ['hard', 'Hard', 'Plays its best to win']]
             .map(([lv, label, tip]) => h('button', { class: `btn bot-btn ${lv}`, title: tip, onclick: () => send('addBot', { level: lv }) },
               h('b', null, `+ ${label} bot`), h('small', null, tip)))) : null,
         botsHere.length ? h('div', { class: 'bot-list' }, botsHere.map((b) => h('span', { class: 'bot-chip' },

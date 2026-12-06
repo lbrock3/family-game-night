@@ -8,6 +8,7 @@ const os = require('os');
 const assert = require('assert');
 const { io } = require('socket.io-client');
 const bots = require('../games/bots');
+const GAME_NAMES = { yahtzee: 'Yahtzee', ohhell: 'Oh Hell', uno: 'Uno', wahoo: 'Wahoo', rummy: 'Rummy', jacktionary: 'Jacktionary', spades: 'Spades', hearts: 'Hearts' };
 
 const PORT = 8113;
 const URL = `http://localhost:${PORT}`;
@@ -66,8 +67,6 @@ async function playToEnd(people, type, { maxHands = 3, onHand } = {}) {
   await waitFor(() => leon.state && leon.state.room.players.length === 2);
 
   // --- lobby rules ---
-  assert.ok((await leon.emit('setGame', { gameType: 'yahtzee' })).ok);
-  assert.ok((await leon.emit('addBot', { level: 'easy' })).error, 'no bots for Yahtzee yet');
   assert.ok((await leon.emit('setGame', { gameType: 'hearts' })).ok);
   assert.ok((await jackie.emit('addBot', { level: 'easy' })).error, 'only the host adds bots');
   assert.ok((await leon.emit('addBot', { level: 'genius' })).error, 'level must be easy/normal/hard');
@@ -78,11 +77,9 @@ async function playToEnd(people, type, { maxHands = 3, onHand } = {}) {
   const botIds = leon.state.room.players.filter((p) => p.bot).map((p) => p.id);
   assert.deepStrictEqual(leon.state.room.players.filter((p) => p.bot).map((p) => p.bot).sort(), ['hard', 'normal']);
   assert.ok(leon.state.room.players.filter((p) => p.bot).every((p) => p.name.startsWith('🤖')));
-  // bots can't play Yahtzee: starting it is refused
-  await leon.emit('setGame', { gameType: 'yahtzee' });
-  const st = await leon.emit('start');
-  assert.ok(st.error && st.error.includes('Bots can play'), st.error);
-  console.log('✓ Lobby: host-only, levels, full table, bot-only games');
+  // too many for the game: 4 at the table but Spades needs exactly 4, Yahtzee allows 8 — fine;
+  // adding a bot beyond a game's maximum is refused (checked above with Hearts).
+  console.log('✓ Lobby: host-only, levels, full table');
 
   // --- Hearts: 2 people + Hard + Normal bot, to the end of the game ---
   await leon.emit('setGame', { gameType: 'hearts' });
@@ -143,6 +140,41 @@ async function playToEnd(people, type, { maxHands = 3, onHand } = {}) {
   assert.ok(solo.hand >= 2);
   console.log('✓ One person can play Hearts against Easy, Normal and Hard bots');
   await leon2.emit('endGame');
+
+  // --- every other game: one person and bots of all three levels ---
+  const others = [
+    ['yahtzee', {}, 3], ['ohhell', { mode: 'down', maxCards: 4 }, 4], ['uno', {}, 4], ['wahoo', { passing: 'noPassOwn', marbles: 4 }, 4],
+    ['rummy', { length: 100, callRummy: true }, 4], ['jacktionary', { check: 'challenge', timer: 0 }, 3], ['jacktionary', { check: 'auto', timer: 0 }, 2],
+  ];
+  for (const [type, options, seats] of others) {
+    for (const b of leon2.state.room.players.filter((p) => p.bot)) await leon2.emit('kick', { id: b.id });
+    await leon2.emit('setGame', { gameType: type, options });
+    for (let k = 1; k < seats; k++) assert.ok((await leon2.emit('addBot', { level: ['easy', 'normal', 'hard'][(k - 1) % 3] })).ok);
+    await waitFor(() => leon2.state.room.players.length === seats);
+    assert.ok((await leon2.emit('start')).ok);
+    await waitFor(() => leon2.state.game && leon2.state.game.type === type);
+    let steps = 0; let idle = 0; let rounds = 0; let lastRound = null;
+    while (!leon2.state.game.finished && steps < 4000) {
+      const g = leon2.state.game;
+      if (type === 'uno') { if (g.round !== lastRound) { lastRound = g.round; rounds++; } if (rounds > 2) break; }
+      if (g.phase === 'roundEnd') { await leon2.emit('action', { type: 'next' }); steps++; continue; }
+      const a = g.order.includes(leon2.state.me) ? bots.decide(type, g, 'normal', leon2.state.me) : null;
+      if (a) {
+        const { _fast, _priority, ...action } = a;
+        const before = leon2.state;
+        const r = await leon2.emit('action', action);
+        if (r.ok) await waitFor(() => leon2.state !== before, 3000).catch(() => {});
+        if (r.error && !['catch', 'callRummy', 'challenge', 'accept'].includes(action.type)) throw new Error(`${type}: ${r.error} ${JSON.stringify(action)}`);
+        steps++; idle = 0;
+      } else { idle++; await sleep(10); if (idle > 3000) throw new Error(`${type} stuck in phase ${g.phase}`); }
+    }
+    const g = leon2.state.game;
+    console.log(`✓ ${GAME_NAMES[type]}${options.check ? ` (${options.check})` : ''} with ${seats - 1} bot${seats > 2 ? 's' : ''}: ${g.finished ? 'played to the end' : `${type === 'uno' ? `${rounds - 1} rounds` : `${steps} moves`} played`}`);
+    await leon2.emit('endGame');
+  }
+  for (const b of leon2.state.room.players.filter((p) => p.bot)) await leon2.emit('kick', { id: b.id });
+  await leon2.emit('setGame', { gameType: 'hearts' });
+  assert.ok((await leon2.emit('addBot', { level: 'easy' })).ok);
 
   // --- when the last person leaves, a room with only bots closes ---
   leon2.s.emit('leave');

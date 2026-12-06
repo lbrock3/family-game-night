@@ -282,10 +282,21 @@ function findBotMove(room) {
   if (!g || isFinished(g) || !bots.supports(g.type) || !humanHere(room)) return null;
   const mod = GAMES[g.type];
   const seated = g.order.map((id) => room.players.find((p) => p.id === id));
+  // Interruptions (catching a missing UNO, calling Rummy, challenging a word) come first;
+  // otherwise whichever bot has a move. Quick follow-ups (holding dice, laying down a set
+  // before discarding) happen faster than a full "thinking" pause.
+  let found = null;
   for (const p of seated) {
     if (!p || !p.bot) continue;
     const action = bots.decide(g.type, mod.view(g, p.id), p.bot.level, p.id);
-    if (action) return { pid: p.id, action, delay: BOT_DELAY_MS + Math.floor(Math.random() * BOT_DELAY_MS * 0.5) };
+    if (!action) continue;
+    if (action._priority) { found = { pid: p.id, action }; break; }
+    if (!found) found = { pid: p.id, action };
+  }
+  if (found) {
+    const { _priority: priority, _fast: fast, ...action } = found.action;
+    const delay = fast ? Math.round(BOT_DELAY_MS * 0.35) : BOT_DELAY_MS + Math.floor(Math.random() * BOT_DELAY_MS * 0.5);
+    return { pid: found.pid, action, delay: priority ? Math.round(BOT_DELAY_MS * 0.8) : delay };
   }
   // Between hands, people press "Next hand". If only bots are playing (people watching), a bot does it.
   if (g.phase === 'roundEnd' && seated.every((p) => p && p.bot)) {
@@ -851,5 +862,5 @@ server.listen(PORT, async () => {
   await saves.ready;
   console.log(`Family Game Night running at http://localhost:${PORT} (saved games: ${saves.describe()})`);
   saves.prune().catch((e) => console.error('Saved games are not available:', e.message));
-  setImmediate(() => guard('loading the word list', () => require('./games/words').load()));
+  setImmediate(() => guard('loading the word list', () => { require('./games/words').load(); require('./games/bots/jacktionary').warm(); }));
 });
