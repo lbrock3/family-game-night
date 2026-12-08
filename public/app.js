@@ -239,6 +239,7 @@
     else if (game.type === 'president') main.appendChild(renderPresident());
     else if (game.type === 'mexicantrain') main.appendChild(renderMexicanTrain());
     else if (game.type === 'holdem') main.appendChild(renderHoldem());
+    else if (game.type === 'spite') main.appendChild(renderSpite());
   }
 
   function renderHome() {
@@ -298,6 +299,7 @@
         h('span', { class: 'chip' }, '👑 President · 3–7 players'),
         h('span', { class: 'chip' }, '🚂 Mexican Train · 2–8 players'),
         h('span', { class: 'chip' }, '♣️ Texas Hold ’Em · 2–9 players'),
+        h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
         h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
   }
 
@@ -403,7 +405,7 @@
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
     ['Word games', ['jacktionary']],
-    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'holdem']],
+    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
@@ -414,6 +416,7 @@
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
+    spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
     holdem: { emoji: '♣️', title: 'Texas Hold ’Em', min: 2, max: 9, desc: 'Poker with pretend chips: two cards each, five shared cards, bet, bluff and take the pot. 2–9 players.' },
     mexicantrain: { emoji: '🚂', title: 'Mexican Train', min: 2, max: 8, desc: 'Dominoes! Build your own train from the engine double — and use the shared Mexican Train. Lowest score wins. 2–8 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
@@ -505,6 +508,16 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
         h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
+    }
+    if (room.gameType === 'spite') {
+      const pSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { payoff: parseInt(e.target.value, 10) } }) },
+        h('option', { value: 13 }, '13 cards (quick)'),
+        h('option', { value: 20 }, '20 cards'),
+        h('option', { value: 26 }, '26 cards (classic)'));
+      pSel.value = String(room.options.payoff || 20);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Pay-off pile'), pSel),
+        h('div', { class: 'wait-note' }, 'Kings are wild · build the middle piles Ace up to Queen · play from your hand, your pay-off pile or your discard piles · end your turn by discarding · first to empty their pay-off pile wins. 2 players use two decks; 3–4 players use three.'));
     }
     if (room.gameType === 'holdem') {
       const o = room.options;
@@ -663,6 +676,7 @@
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'spite' && id in game.payoffCount) score = `${game.payoffCount[id]} left`;
       if (game && game.type === 'holdem' && id in game.stacks) score = game.stacks[id] > 0 || game.opts.mode === 'rebuy' ? `${game.stacks[id].toLocaleString()} 🪙` : 'out';
       if (game && game.type === 'rummy' && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
       if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
@@ -1404,6 +1418,12 @@
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];
+      case 'spite': return [
+        ['Goal', [`Be the first to get rid of your pay-off pile (${o.payoff || 20} cards). Only its top card is face up.`]],
+        ['The middle', ['Up to 4 building piles everyone shares. A pile starts with an Ace and goes up one at a time — 2, 3, 4 … to the Queen. Suits don’t matter.', 'A pile that reaches the Queen is cleared away. Kings are wild: they count as whatever the pile needs.']],
+        ['Your turn', ['You start with 5 cards in your hand (you draw back up to 5 each turn).', 'Tap a card — from your hand, the top of your pay-off pile, or the top of one of your 4 discard piles — then tap a glowing building pile. Play as many as you like.', 'Use up all 5 hand cards and you draw 5 more.', 'End your turn by tapping a card in your hand and then one of your discard piles.']],
+        ['Tips', ['Your pay-off card is what matters — use your hand and discard piles to build up to it.', 'Watch the other players’ pay-off cards and try not to set them up.', 'Save Kings for when they get your pay-off card out.', 'Stack discard piles high to low so they play out in order.']],
+      ];
       case 'holdem': return [
         ['Goal', [o.mode === 'rebuy' ? 'Win chips! Run out and you buy back in at the next hand. When the host ends the game, whoever is furthest ahead wins.' : 'Win all the chips. Run out and you’re out; the last player with chips wins.', 'Pretend chips only.']],
         ['A hand', ['Everyone gets 2 cards only they can see. The dealer button (D) moves one seat each hand, and the next two players put in the small and big blinds (SB, BB).', 'Betting goes around the table. Then 3 shared cards (the flop), more betting, 1 more card (the turn), betting, 1 last card (the river), and a final round of betting.', 'Your hand is the best 5 cards out of your 2 and the 5 shared cards.']],
@@ -1814,6 +1834,117 @@
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- Spite and Malice ----------
+  let spSel = null; // { type: 'hand'|'payoff'|'discard', id?, pile? }
+  let spKey = '';
+  const SP_NAME = (n) => ({ 1: 'Ace', 11: 'Jack', 12: 'Queen' }[n] || String(n));
+  function renderSpite() {
+    const g = game;
+    const iPlay = g.order.includes(me);
+    const key = `${g.current}:${(g.myHand || []).map((c) => c.id).join(',')}:${g.payoffCount[me]}:${JSON.stringify(g.center.map((p) => p && p.count))}`;
+    if (key !== spKey) { spSel = null; spKey = key; }
+    const valueOf = (c) => (c.r === 14 ? 1 : c.r);
+    const wild = (c) => c.r === 13;
+    let selCard = null;
+    if (spSel && g.myTurn) {
+      if (spSel.type === 'hand') selCard = g.myHand.find((c) => c.id === spSel.id) || null;
+      else if (spSel.type === 'payoff') selCard = g.payoffTop[me];
+      else { const p = g.discards[me][spSel.pile]; selCard = p[p.length - 1] || null; }
+    }
+    const fits = (slot) => {
+      if (!selCard) return false;
+      const need = g.center[slot] ? g.center[slot].next : 1;
+      return wild(selCard) || valueOf(selCard) === need;
+    };
+    const select = (src) => {
+      if (!g.myTurn) return;
+      spSel = spSel && spSel.type === src.type && spSel.id === src.id && spSel.pile === src.pile ? null : src;
+      render();
+    };
+    const isSel = (src) => spSel && spSel.type === src.type && spSel.id === src.id && spSel.pile === src.pile;
+
+    const pileStack = (pid, i, { mine } = {}) => {
+      const pile = g.discards[pid][i];
+      const shown = pile.slice(-4);
+      const src = { type: 'discard', pile: i };
+      const canDiscard = mine && g.myTurn && spSel && spSel.type === 'hand';
+      const onTop = mine && g.myTurn && pile.length && !canDiscard ? () => select(src) : undefined;
+      return h('div', {
+          class: `sp-discard ${canDiscard ? 'target' : ''} ${mine && isSel(src) ? 'sel' : ''}`,
+          onclick: canDiscard ? () => act({ type: 'discard', id: spSel.id, pile: i }) : onTop,
+        },
+        pile.length ? shown.map((c, k) => cardEl(c, { small: true, cls: k === shown.length - 1 ? 'sp-top' : 'sp-under' })) : h('div', { class: 'sp-empty' }, mine ? (canDiscard ? 'Discard here' : 'empty') : ''),
+        pile.length > 4 ? h('div', { class: 'sp-count' }, `${pile.length}`) : null);
+    };
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Draw pile', h('b', null, String(g.stock))),
+      h('div', { class: 'info-pill' }, 'Kings are wild'),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    const start = Math.max(0, g.order.indexOf(me));
+    const around = g.order.map((_, k) => g.order[(start + k) % g.order.length]).filter((id) => id !== me);
+    const opps = h('div', { class: 'sp-opps' }, around.map((id) => {
+      const p = player(id);
+      const top = g.payoffTop[id];
+      return h('div', { class: `sp-opp ${g.current === id ? 'turn' : ''}` },
+        h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: p.color } }), p.name, h('span', { class: 'tag' }, `${g.handCounts[id]} in hand`), !p.connected ? h('span', { class: 'tag' }, 'away') : null),
+        h('div', { class: 'sp-row' },
+          h('div', { class: 'sp-payoff' }, top ? cardEl(top, { small: true }) : h('div', { class: 'sp-empty' }, '—'), h('div', { class: 'sp-label' }, `Pay-off: ${g.payoffCount[id]}`)),
+          h('div', { class: 'sp-discards' }, [0, 1, 2, 3].map((i) => pileStack(id, i)))));
+    }));
+
+    const middle = h('div', { class: 'sp-middle' },
+      h('div', { class: 'sp-stock' }, h('div', { class: 'sp-back' }), h('div', { class: 'sp-label' }, `${g.stock} to draw`)),
+      g.center.map((p, slot) => {
+        const can = fits(slot);
+        const next = p ? p.next : 1;
+        return h('div', { class: `sp-build ${can ? 'target' : ''}`, onclick: can ? () => act({ type: 'play', from: spSel, to: slot }) : undefined },
+          p ? cardEl(p.top, { cls: wild(p.top) ? 'sp-wild' : '' }) : h('div', { class: 'sp-slot' }, 'A'),
+          p && wild(p.top) ? h('div', { class: 'sp-as' }, `as ${SP_NAME(p.top.as)}`) : null,
+          h('div', { class: 'sp-label' }, p ? `needs ${SP_NAME(next)}` : 'start with an Ace'));
+      }));
+
+    let msg;
+    if (g.finished) msg = null;
+    else if (!g.myTurn) msg = `${nameOf(g.current)}'s turn`;
+    else if (!g.myHand.length) msg = 'No cards left to draw — press Pass.';
+    else if (!spSel) msg = 'Tap a card to play. End your turn by putting a hand card on one of your discard piles.';
+    else if (spSel.type === 'hand') msg = 'Tap a glowing building pile to play it — or one of your discard piles to discard it and end your turn.';
+    else msg = g.center.some((_, i) => fits(i)) ? 'Tap a glowing building pile.' : 'That card doesn’t fit anywhere right now.';
+    const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-2).map((l) => h('div', null, l))) : null;
+
+    let mine;
+    if (iPlay) {
+      const top = g.payoffTop[me];
+      const paySrc = { type: 'payoff' };
+      mine = h('div', { class: 'hand-zone sp-mine' },
+        h('div', { class: 'sp-row' },
+          h('div', { class: `sp-payoff big ${isSel(paySrc) ? 'sel' : ''}`, onclick: top && g.myTurn ? () => select(paySrc) : undefined },
+            top ? cardEl(top, { cls: g.myTurn ? 'ok' : '' }) : h('div', { class: 'sp-empty' }, '—'),
+            h('div', { class: 'sp-label' }, `Your pay-off: ${g.payoffCount[me]} left`)),
+          h('div', { class: 'sp-discards mine' }, [0, 1, 2, 3].map((i) => pileStack(me, i, { mine: true })))),
+        h('div', { class: `hand ${g.myTurn ? 'active' : ''}` }, g.myHand.map((c) => {
+          const src = { type: 'hand', id: c.id };
+          return cardEl(c, { cls: `${g.myTurn ? 'ok' : ''} ${isSel(src) ? 'picked' : ''} ${wild(c) ? 'sp-wild' : ''}`, onclick: g.myTurn ? () => select(src) : undefined });
+        })),
+        g.myTurn && !g.myHand.length ? h('div', { class: 'bid-buttons' }, h('button', { class: 'btn primary', onclick: () => act({ type: 'pass' }) }, 'Pass')) : null);
+    } else mine = h('div', { class: 'spectator-note' }, "You're watching this game.");
+
+    const table = h('div', { class: 'table sp-table' }, opps, middle, msg ? h('div', { class: 'table-msg', style: { fontSize: '1rem' } }, msg) : null, logBox, mine);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.finished) {
+      const names = (g.winners || []).map(nameOf);
+      const title = g.aborted ? 'Game ended' : names.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+      const sorted = [...g.order].sort((a, b) => g.payoffCount[a] - g.payoffCount[b]);
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)),
+        h('table', { class: 'simple' }, h('tbody', null, sorted.map((id) => h('tr', null, h('td', null, nameOf(id)), h('td', null, `${g.payoffCount[id]} pay-off cards left`))))),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    return wrap;
   }
 
   // ---------- Texas Hold 'Em ----------

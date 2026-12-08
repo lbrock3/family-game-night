@@ -12,6 +12,7 @@ const STRATEGIES = {
   president: require('./president'),
   mexicantrain: require('./mexicantrain'),
   holdem: require('./holdem'),
+  spite: require('./spite'),
 };
 
 const LEVELS = ['easy', 'normal', 'hard'];

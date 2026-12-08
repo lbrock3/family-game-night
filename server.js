@@ -24,6 +24,7 @@ const GAMES = {
   president: require('./games/president'),
   mexicantrain: require('./games/mexicantrain'),
   holdem: require('./games/holdem'),
+  spite: require('./games/spite'),
 };
 const MAX_ROOM = 10;
 

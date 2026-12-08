@@ -860,3 +860,46 @@ button.dom { cursor: pointer; }
   .hz-hand-name { font-size: 0.68rem; }
   .hz-tag { min-width: 16px; height: 16px; line-height: 16px; font-size: 0.58rem; }
 }
+
+/* ---------- Spite and Malice ---------- */
+.sp-table { display: flex; flex-direction: column; gap: 12px; }
+.sp-opps { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.sp-opp { background: rgba(0,0,0,0.18); border: 2px solid transparent; border-radius: 12px; padding: 6px 10px; }
+.sp-opp.turn { border-color: var(--accent); box-shadow: 0 0 14px rgba(255,179,71,0.45); }
+.sp-row { display: flex; gap: 14px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+.sp-payoff { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sp-payoff.big .card { box-shadow: 0 0 0 3px #ffb347, 0 6px 12px rgba(0,0,0,0.4); }
+.sp-payoff.big.sel .card { transform: translateY(-10px); box-shadow: 0 0 0 4px #ff5c8a, 0 10px 16px rgba(0,0,0,0.45); }
+.sp-payoff.big { cursor: pointer; }
+.sp-label { font-size: 0.8rem; font-weight: 700; color: #d7f0e0; text-align: center; }
+.sp-discards { display: flex; gap: 8px; }
+.sp-discard { min-width: 54px; min-height: 77px; display: flex; flex-direction: column; align-items: center; position: relative; border-radius: 8px; padding: 2px; }
+.sp-discard .card.small.sp-under { margin-bottom: -58px; filter: brightness(0.92); }
+.sp-discard .card.small:first-child { margin-top: 0; }
+.sp-discard.target { box-shadow: 0 0 0 3px #7CFC9A, 0 0 12px rgba(124,252,154,0.55); cursor: pointer; }
+.sp-discard.sel .sp-top { transform: translateY(-8px); box-shadow: 0 0 0 4px #ff5c8a; }
+.sp-discards.mine .sp-discard { cursor: pointer; }
+.sp-count { position: absolute; top: -8px; right: -6px; background: #333; color: #fff; font-size: 0.68rem; font-weight: 800; border-radius: 8px; padding: 0 5px; }
+.sp-empty { width: 54px; height: 77px; border: 2px dashed rgba(255,255,255,0.25); border-radius: 8px; display: grid; place-items: center; font-size: 0.72rem; color: var(--muted); text-align: center; }
+.sp-middle { display: flex; gap: 14px; justify-content: center; align-items: flex-start; flex-wrap: wrap; padding: 10px; background: rgba(0,0,0,0.12); border-radius: 14px; }
+.sp-build { display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 12px; padding: 4px; position: relative; }
+.sp-build.target { box-shadow: 0 0 0 3px #7CFC9A, 0 0 16px rgba(124,252,154,0.6); cursor: pointer; }
+.sp-slot { width: 70px; height: 100px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 10px; display: grid; place-items: center; font-size: 1.6rem; font-weight: 900; color: rgba(255,255,255,0.35); }
+.sp-as { position: absolute; top: 34px; background: #ffb347; color: #3a2400; font-weight: 900; font-size: 0.75rem; border-radius: 8px; padding: 1px 6px; }
+.card.sp-wild { box-shadow: 0 0 0 2px #ffb347 inset; }
+.sp-stock { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-right: 6px; }
+.sp-back { width: 70px; height: 100px; border-radius: 10px; background: repeating-linear-gradient(45deg, #7a2732, #7a2732 5px, #9a3542 5px, #9a3542 10px); border: 3px solid #fff; }
+@media (max-width: 600px) {
+  .sp-middle { gap: 6px; padding: 6px; }
+  .sp-middle .card, .sp-slot, .sp-back { width: 54px; height: 77px; }
+  .sp-middle .card .center { font-size: 1.6rem; }
+  .sp-as { top: 26px; }
+  .sp-discards { gap: 4px; }
+  .sp-opp .sp-discard .card.small, .sp-opp .sp-empty, .sp-opp .sp-payoff .card.small { width: 38px; height: 54px; }
+  .sp-opp .sp-discard .card.small .center { font-size: 1rem; }
+  .sp-opp .sp-discard .card.small.sp-under { margin-bottom: -42px; }
+  .sp-opp .sp-discard { min-width: 38px; min-height: 54px; }
+}
+.sp-mine .hand { margin-top: 18px; }
+.sp-opp .sp-payoff .card { box-shadow: 0 0 0 2px #ffb347; }
+@media (max-width: 600px) { .sp-stock { display: none; } .sp-middle { flex-wrap: nowrap; } }

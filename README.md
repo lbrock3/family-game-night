@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Texas Hold 'Em** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Spite and Malice**, **Texas Hold 'Em** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -62,6 +62,13 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - First out is President, then Vice-President. Last out is the Scum, and second-to-last is the Vice-Scum. The Vice titles need 4+ players. Everyone else is a Citizen.
   - Next hand, the Scum automatically hands the President their 2 best cards, and the President chooses 2 to give back. With 4+ players, the Vice-Scum gives the Vice-President 1 best card and gets 1 back. The 2♣ leads the first hand; after that the Scum leads.
   - Points each hand: 1st gets (players − 1), down to 0 for the Scum. **Play to** 10, 20 or 30 (host picks in the lobby).
+- **Spite and Malice**: 2–4 players. Two decks are used for 2 players and three for 3–4.
+  - Race to empty your pay-off pile (the host picks 13, 20 or 26 cards). Only the top card is face up.
+  - Up to 4 shared building piles go Ace, 2, 3 … up to Queen, whatever the suit. A finished pile is cleared away, and cleared piles are shuffled back in when the draw pile runs out. **Kings are wild.**
+  - Each turn you draw back up to 5 cards. Play from your hand, the top of your pay-off pile or the tops of your 4 discard piles: tap a card, then a glowing building pile. Use all 5 hand cards and you draw 5 more.
+  - End your turn by putting a hand card on one of your discard piles (tap the card, then the pile).
+  - If nobody can build for 40 turns, the game ends and the fewest pay-off cards left wins.
+  - Hard bots search for a run of plays that reaches their pay-off card, avoid setting up other players' pay-off cards, and keep their discard piles in high-to-low order.
 - **Texas Hold 'Em** (pretend chips only): 2–9 players.
   - Everyone gets 2 private cards. Five shared cards come out in the middle: the flop (3), the turn (1) and the river (1), with a round of betting before and after each. Your hand is the best 5 of your 2 cards and the 5 shared ones.
   - The dealer button (D) moves each hand, and the next two players post the small and big blinds. With two players, the dealer is the small blind and acts first before the flop.
@@ -199,6 +206,7 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/spite.js     Spite and Malice rules (summary at the top of the file)
 games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the top of the file)
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
 games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
