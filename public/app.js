@@ -2635,8 +2635,9 @@
   let fkSel = new Set();
   let fkRoll = -1;
   let fkAnimRoll = -1;
-  function fkDie(value, { picked, onclick, small, rolling }) {
-    const el = h('button', { class: `die ${small ? 'fk-small' : ''} ${picked ? 'fk-pick' : ''} ${rolling ? 'rolling' : ''}`, disabled: !onclick, onclick,
+  function fkDie(value, { picked, onclick, small, rolling, dead }) {
+    const el = h('button', { class: `die ${small ? 'fk-small' : ''} ${picked ? 'fk-pick' : ''} ${rolling ? 'rolling' : ''} ${dead ? 'fk-dead' : ''}`, disabled: !onclick, onclick,
+      title: dead ? 'This die can’t score in this roll' : undefined,
       'aria-label': `Die showing ${value}${picked ? ', kept' : ''}` });
     for (let k = 0; k < 9; k++) el.appendChild(h('span', { class: `pip ${PIPS[value].includes(k) ? 'on' : ''}` }));
     return el;
@@ -2670,6 +2671,32 @@
     const turnTotal = g.turnPoints + (selPts || 0);
     const leftAfter = g.dice.length - fkSel.size === 0 ? 6 : g.dice.length - fkSel.size;
     const needOpen = g.opts.opening && g.scores[cur] === 0 && turnTotal < g.opts.opening;
+    // Which dice can score at all this roll, and the best set to keep
+    const canScoreDie = g.dice.map(() => false);
+    let best = null;
+    if (g.phase === 'choose') {
+      for (let mask = 1; mask < (1 << g.dice.length); mask++) {
+        const idx = g.dice.map((_, i) => i).filter((i) => mask & (1 << i));
+        const pts = farkleScore(idx.map((i) => g.dice[i]));
+        if (pts === null) continue;
+        idx.forEach((i) => { canScoreDie[i] = true; });
+        if (!best || pts > best.pts || (pts === best.pts && idx.length > best.idx.length)) best = { pts, idx };
+      }
+    }
+    // Explain exactly why a pick doesn't score
+    const whyNot = () => {
+      const counts = {};
+      for (const v of selVals) counts[v] = (counts[v] || 0) + 1;
+      const inRoll = (v) => g.dice.filter((x) => x === v).length;
+      const lone = Object.keys(counts).map(Number).find((v) => v !== 1 && v !== 5 && counts[v] < 3);
+      if (lone) {
+        const have = inRoll(lone);
+        if (have >= 3) return `A ${lone} only scores as three of a kind (or more) — pick all ${have} of your ${lone}s, or un-pick it.`;
+        if (g.dice.length === 6) return `A ${lone} only scores in a set — with all six dice that could be a straight or three pairs (pick all six), otherwise un-pick it.`;
+        return `A single ${lone} doesn’t score — only 1s, 5s and three (or more) of a kind do. Un-pick it.`;
+      }
+      return 'That group doesn’t score together — keep 1s, 5s or sets of three or more.';
+    };
 
     let banner;
     if (g.phase === 'farkle') banner = h('div', { class: 'fk-farkle' }, '💥 FARKLE!', h('div', { class: 'sub' }, `${g.farkled.pid === me ? 'You lose' : `${nameOf(g.farkled.pid)} loses`} ${g.farkled.lost ? fmt(g.farkled.lost) : 'nothing'} this turn.`));
@@ -2685,7 +2712,8 @@
         : g.dice.map((v, i) => fkDie(v, {
           picked: fkSel.has(i),
           rolling,
-          onclick: mine && g.phase === 'choose' ? () => { if (fkSel.has(i)) fkSel.delete(i); else fkSel.add(i); render(); } : undefined,
+          dead: mine && g.phase === 'choose' && !canScoreDie[i],
+          onclick: mine && g.phase === 'choose' && canScoreDie[i] ? () => { if (fkSel.has(i)) fkSel.delete(i); else fkSel.add(i); render(); } : undefined,
         })));
 
     let controls = null;
@@ -2693,13 +2721,15 @@
       controls = h('div', { class: 'bid-buttons' }, h('button', { class: 'btn primary big', onclick: () => act({ type: 'roll' }) }, '🎲 Roll 6 dice'));
     } else if (mine && g.phase === 'choose') {
       let note;
-      if (!fkSel.size) note = 'Tap the scoring dice you want to keep.';
-      else if (selPts === null) note = 'Every die you keep has to score — 1s, 5s, or a set.';
+      if (!fkSel.size) note = 'Tap the scoring dice you want to keep (grey dice can’t score this roll).';
+      else if (selPts === null) note = h('span', { class: 'fk-why' }, `⚠️ ${whyNot()}`);
       else note = `Keeping these is worth ${fmt(selPts)}.${leftAfter === 6 && g.dice.length === fkSel.size ? ' 🔥 Hot dice — you can roll all six again!' : ''}`;
       const ok = fkSel.size && selPts !== null;
+      const isBest = best && best.idx.length === fkSel.size && best.idx.every((i) => fkSel.has(i));
       controls = h('div', { class: 'fk-controls' },
         h('div', { class: 'bid-note' }, note),
         h('div', { class: 'bid-buttons' },
+          best && !isBest ? h('button', { class: 'btn quiet', onclick: () => { fkSel = new Set(best.idx); render(); } }, `✨ Keep all scoring dice (${fmt(best.pts)})`) : null,
           h('button', { class: 'btn primary', disabled: !ok, onclick: () => act({ type: 'roll', keep: [...fkSel] }) }, fkSel.size ? `🎲 Roll ${leftAfter} ${leftAfter === 1 ? 'die' : 'dice'}` : '🎲 Pick dice to keep'),
           h('button', { class: 'btn good', disabled: !ok || needOpen, onclick: () => act({ type: 'bank', keep: [...fkSel] }) },
             needOpen ? `Need ${g.opts.opening} to bank` : `🏦 Bank ${ok ? fmt(turnTotal) : ''}`)));
