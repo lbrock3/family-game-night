@@ -108,13 +108,12 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - A round ends when the timer runs out (1–4 minutes) or everyone presses "I'm done". Then everyone sees all the words, with shared words crossed out (classic rule; the host can let everyone score instead), plus words nobody found. 1, 3 or 5 rounds; most points wins.
   - Bots spot part of the words and type them in over the round: Easy about 1 in 8 (mostly short), Normal about 1 in 4, Hard about half, including long ones.
 - **Risk** (2–6 players, people and bots):
-  - Six maps:
+  - Four maps:
     - **Classic World**: 42 territories, 6 continents, the original borders, drawn as a real world map. Sea crossings are white lines.
     - **United States**: 42 states and state groups in 6 regions (Pacific, Mountain West, Great Plains, Midwest, South, Northeast) with straight-line state borders; Alaska and Hawaii are in boxes and connect by sea.
     - **Europe**: 32 countries and regions in 6 regions (British Isles, Nordic, Western, Central, Southern, Eastern Europe), with sea crossings like England–France and Iceland–Norway.
     - **Duel Island**: 16 territories on one made-up island around a lake, for quick 2-player games.
-    - **Island Kingdoms** (25 territories on 5 islands) and **Galaxy** (28 planets in 6 star systems), drawn as circles and lines.
-  - The drawn maps come from simplified coastlines in public/risk-geo.js. For the United States, Europe and Duel Island, the borders in the rules are generated from the drawings, and a test checks that the drawings and the rules agree.
+  - The maps are drawn from simplified coastlines in public/risk-geo.js. For the United States, Europe and Duel Island, the borders in the rules are generated from the drawings, and a test checks that the drawings and the rules agree.
   - Setup (host): deal territories at random, or take turns picking them. Then everyone places the rest of their starting armies. With 2 players, a Neutral army also holds territories and defends.
   - Each turn: reinforce (territories ÷ 3, at least 3, plus continent bonuses and card sets), attack with dice (up to 3 vs 2, defender wins ties; Roll or Blitz), move armies in, then fortify once through your own territories.
   - Cards: one per turn when you conquer something; sets of 3 alike, 1 of each or with a wild are worth 4, 6, 8, 10, 12, 15, then +5. A card for a territory you own gives +2 there. 5+ cards must be traded. Knock someone out and take their cards.

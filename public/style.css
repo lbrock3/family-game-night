@@ -1236,9 +1236,6 @@ button.dom { cursor: pointer; }
 .rk-map { display: block; width: 100%; height: auto; }
 .rk-mapwrap.zoom .rk-map { width: 1300px; max-width: none; }
 .rk-sea { fill: #1d4d73; }
-.theme-sea .rk-sea { fill: #17607a; }
-.theme-space .rk-sea { fill: #0d0f24; }
-.rk-star { fill: #fff; opacity: 0.6; }
 .rk-conts { opacity: 0.34; }
 .rk-cont { stroke-width: 80; stroke-linejoin: round; }
 .rk-cont-name { fill: #fff; opacity: 0.75; font-size: 15px; font-weight: 800; text-anchor: middle; letter-spacing: 0.04em; pointer-events: none; paint-order: stroke; stroke: rgba(0,0,0,0.45); stroke-width: 3px; }

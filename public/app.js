@@ -459,7 +459,7 @@
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
-    risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 6 maps. 2–6 players, bots welcome.' },
+    risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 4 maps. 2–6 players, bots welcome.' },
     wumpus: { emoji: '👹', title: 'Hunt the Wumpus', min: 1, max: 6, desc: 'Explore a dark cave together. Dodge pits and bats, follow the smell, and shoot the Wumpus before it gets you. Co-op: the whole team wins or loses. 1–6 players, bots welcome.' },
     boggle: { emoji: '🔠', title: 'Boggle', min: 1, max: 8, desc: 'Shake the letter dice and find as many words as you can before time runs out. Everyone plays at once. 1–8 players, bots welcome.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
@@ -597,7 +597,7 @@
     if (room.gameType === 'risk') {
       const o = room.options;
       const set = (k, num) => (e) => send('setGame', { options: { [k]: num ? parseInt(e.target.value, 10) : e.target.value } });
-      const mSel = h('select', { disabled: !isHost, onchange: set('map') }, h('option', { value: 'classic' }, 'Classic World — 42 territories'), h('option', { value: 'usa' }, 'United States — 42 territories'), h('option', { value: 'europe' }, 'Europe — 32 territories'), h('option', { value: 'islands' }, 'Island Kingdoms — 25 territories'), h('option', { value: 'galaxy' }, 'Galaxy — 28 planets'), h('option', { value: 'duel' }, 'Duel Island — 16 territories (quick, 2 players)'));
+      const mSel = h('select', { disabled: !isHost, onchange: set('map') }, h('option', { value: 'classic' }, 'Classic World — 42 territories'), h('option', { value: 'usa' }, 'United States — 42 territories'), h('option', { value: 'europe' }, 'Europe — 32 territories'), h('option', { value: 'duel' }, 'Duel Island — 16 territories (quick, 2 players)'));
       mSel.value = o.map || 'classic';
       const sSel = h('select', { disabled: !isHost, onchange: set('setup') }, h('option', { value: 'random' }, 'Deal territories at random'), h('option', { value: 'pick' }, 'Take turns picking territories'));
       sSel.value = o.setup === 'pick' ? 'pick' : 'random';
@@ -3320,7 +3320,6 @@
     else {
       svg = S('svg', { viewBox: '0 0 1000 620', class: `rk-map theme-${M.theme}` });
       svg.appendChild(S('rect', { x: 0, y: 0, width: 1000, height: 620, class: 'rk-sea' }));
-      if (M.theme === 'space') for (let i = 0; i < 90; i++) svg.appendChild(S('circle', { cx: (i * 337) % 1000, cy: (i * 151) % 620, r: (i % 5) / 4 + 0.6, class: 'rk-star' }));
       const contLayer = S('g', { class: 'rk-conts' });
       M.continents.forEach((c) => {
         const pts = rkHull(c.members.map((t) => [T[t].x, T[t].y]));

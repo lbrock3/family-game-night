@@ -92,71 +92,6 @@ const classic = build({
   ],
 });
 
-const islands = build({
-  id: 'islands',
-  name: 'Island Kingdoms',
-  desc: '25 territories on 5 islands linked by sea lanes. A shorter game, good for 2–4 players.',
-  theme: 'sea',
-  continents: [
-    { name: 'North Isle', bonus: 3, color: '#8fb7d9', territories: [
-      ['Snowcap', 110, 165], ['Frostmere', 160, 85], ['Pinecrest', 265, 70], ['Wolfden', 205, 155], ['Icehaven', 305, 140]] },
-    { name: 'Sun Coast', bonus: 3, color: '#e3b55a', territories: [
-      ['Sunspire', 650, 160], ['Goldsand', 705, 85], ['Coralbay', 810, 65], ['Palmreach', 760, 150], ['Driftwood', 875, 140]] },
-    { name: 'Heartland', bonus: 5, color: '#6fae62', territories: [
-      ['Highcastle', 480, 190], ['Oakfield', 390, 250], ['Millbrook', 570, 250], ['Kingsgate', 480, 290],
-      ['Stonebridge', 400, 345], ['Riverend', 560, 345], ['Mossvale', 480, 405]] },
-    { name: 'Ember Isles', bonus: 2, color: '#d9704f', territories: [
-      ['Ashport', 150, 430], ['Cinderfall', 245, 465], ['Lavaridge', 125, 530], ['Smokehollow', 230, 555]] },
-    { name: 'Mist Atoll', bonus: 2, color: '#a687c9', territories: [
-      ['Fogwatch', 760, 440], ['Pearlshore', 865, 460], ['Tidepool', 780, 545], ['Shellreef', 885, 550]] },
-  ],
-  edges: [
-    ['Frostmere', 'Pinecrest'], ['Frostmere', 'Wolfden'], ['Frostmere', 'Snowcap'], ['Pinecrest', 'Wolfden'], ['Pinecrest', 'Icehaven'],
-    ['Wolfden', 'Icehaven'], ['Wolfden', 'Snowcap'],
-    ['Goldsand', 'Coralbay'], ['Goldsand', 'Palmreach'], ['Goldsand', 'Sunspire'], ['Coralbay', 'Palmreach'], ['Coralbay', 'Driftwood'],
-    ['Palmreach', 'Driftwood'], ['Palmreach', 'Sunspire'],
-    ['Highcastle', 'Oakfield'], ['Highcastle', 'Millbrook'], ['Highcastle', 'Kingsgate'], ['Oakfield', 'Kingsgate'], ['Millbrook', 'Kingsgate'],
-    ['Oakfield', 'Stonebridge'], ['Millbrook', 'Riverend'], ['Kingsgate', 'Stonebridge'], ['Kingsgate', 'Riverend'], ['Kingsgate', 'Mossvale'],
-    ['Stonebridge', 'Mossvale'], ['Riverend', 'Mossvale'],
-    ['Ashport', 'Cinderfall'], ['Ashport', 'Lavaridge'], ['Cinderfall', 'Smokehollow'], ['Lavaridge', 'Smokehollow'], ['Cinderfall', 'Lavaridge'],
-    ['Fogwatch', 'Pearlshore'], ['Fogwatch', 'Tidepool'], ['Pearlshore', 'Shellreef'], ['Tidepool', 'Shellreef'], ['Pearlshore', 'Tidepool'],
-    ['Icehaven', 'Highcastle', 'sea'], ['Wolfden', 'Oakfield', 'sea'], ['Icehaven', 'Sunspire', 'sea'], ['Sunspire', 'Highcastle', 'sea'],
-    ['Sunspire', 'Millbrook', 'sea'], ['Snowcap', 'Ashport', 'sea'], ['Stonebridge', 'Cinderfall', 'sea'], ['Riverend', 'Fogwatch', 'sea'],
-    ['Driftwood', 'Pearlshore', 'sea'], ['Smokehollow', 'Tidepool', 'sea'],
-  ],
-});
-
-const galaxy = build({
-  id: 'galaxy',
-  name: 'Galaxy',
-  desc: '28 planets in 6 star systems joined by hyperspace lanes. Hold the Sol system for a big bonus.',
-  theme: 'space',
-  continents: [
-    { name: 'Sol', bonus: 5, color: '#f0c419', territories: [
-      ['Saturn', 500, 195], ['Venus', 415, 275], ['Earth', 500, 285], ['Mars', 585, 275], ['Jupiter', 500, 380]] },
-    { name: 'Andromeda', bonus: 2, color: '#e86fa7', territories: [
-      ['Andra', 140, 75], ['Bellis', 245, 85], ['Corvo', 130, 170], ['Dyne', 235, 175]] },
-    { name: 'Orion', bonus: 2, color: '#5ec6e8', territories: [
-      ['Rigel', 760, 80], ['Vega', 860, 75], ['Lyra', 770, 175], ['Nova', 870, 170]] },
-    { name: 'Nebula', bonus: 3, color: '#9b7be0', territories: [
-      ['Haze', 85, 290], ['Wisp', 185, 270], ['Gloom', 135, 365], ['Shade', 230, 350], ['Murk', 75, 445]] },
-    { name: 'Comet Belt', bonus: 3, color: '#f08a4b', territories: [
-      ['Blaze', 815, 290], ['Spark', 910, 265], ['Ember', 855, 365], ['Flare', 935, 350], ['Cinder', 920, 445]] },
-    { name: 'Black Hole Reach', bonus: 3, color: '#8a93a6', territories: [
-      ['Void', 395, 495], ['Abyss', 500, 465], ['Rift', 605, 495], ['Echo', 445, 570], ['Pulse', 560, 570]] },
-  ],
-  edges: [
-    ['Saturn', 'Venus'], ['Saturn', 'Mars'], ['Saturn', 'Earth'], ['Venus', 'Earth'], ['Mars', 'Earth'], ['Venus', 'Jupiter'], ['Mars', 'Jupiter'], ['Earth', 'Jupiter'],
-    ['Andra', 'Bellis'], ['Andra', 'Corvo'], ['Bellis', 'Dyne'], ['Corvo', 'Dyne'], ['Bellis', 'Corvo'],
-    ['Rigel', 'Vega'], ['Rigel', 'Lyra'], ['Vega', 'Nova'], ['Lyra', 'Nova'], ['Vega', 'Lyra'],
-    ['Haze', 'Wisp'], ['Haze', 'Gloom'], ['Wisp', 'Shade'], ['Gloom', 'Shade'], ['Gloom', 'Murk'], ['Haze', 'Murk'],
-    ['Blaze', 'Spark'], ['Blaze', 'Ember'], ['Spark', 'Flare'], ['Ember', 'Flare'], ['Flare', 'Cinder'], ['Ember', 'Cinder'],
-    ['Void', 'Abyss'], ['Abyss', 'Rift'], ['Void', 'Echo'], ['Rift', 'Pulse'], ['Echo', 'Pulse'], ['Abyss', 'Echo'], ['Abyss', 'Pulse'],
-    ['Dyne', 'Saturn', 'sea'], ['Bellis', 'Rigel', 'sea'], ['Lyra', 'Saturn', 'sea'], ['Corvo', 'Wisp', 'sea'], ['Nova', 'Spark', 'sea'],
-    ['Shade', 'Venus', 'sea'], ['Blaze', 'Mars', 'sea'], ['Murk', 'Void', 'sea'], ['Cinder', 'Rift', 'sea'], ['Jupiter', 'Abyss', 'sea'],
-  ],
-});
-
 // United States, Europe and Duel Island: generated from the drawings in public/risk-geo.js
 // (territories that touch there are neighbors here), plus sea crossings.
 
@@ -212,5 +147,5 @@ const duel = build({
   ],
 });
 
-const MAPS = { classic, usa, europe, islands, galaxy, duel };
+const MAPS = { classic, usa, europe, duel };
 module.exports = { MAPS };
