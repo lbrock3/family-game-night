@@ -2078,10 +2078,116 @@
   const DOM_COLORS = ['#616161', '#0288d1', '#2e7d32', '#d32f2f', '#8e24aa', '#ef6c00', '#00897b', '#d81b60', '#6d4c41', '#3949ab', '#9e9d24', '#0097a7', '#e64a19'];
   let mtSel = null;
   let mtKey = '';
-  function domEl(a, b, { cls = '', onclick, title } = {}) {
-    const half = (v) => h('span', { class: 'dom-half', style: { color: DOM_COLORS[v] } }, String(v));
+  // Where the dots go on each half of a double-12 domino (fractions of the square).
+  const COL3 = [0.2, 0.5, 0.8];
+  const COL4 = [0.16, 0.39, 0.61, 0.84];
+  const PIP_POS = {
+    0: [], 1: [[0.5, 0.5]], 2: [[0.25, 0.25], [0.75, 0.75]], 3: [[0.25, 0.25], [0.5, 0.5], [0.75, 0.75]],
+    4: [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]],
+    5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
+    6: COL3.flatMap((y) => [[0.27, y], [0.73, y]]),
+    7: [...COL3.flatMap((y) => [[0.27, y], [0.73, y]]), [0.5, 0.5]],
+    8: [...COL3.flatMap((y) => [[0.2, y], [0.8, y]]), [0.5, 0.35], [0.5, 0.65]],
+    9: COL3.flatMap((y) => COL3.map((x) => [x, y])),
+    10: [...COL4.flatMap((y) => [[0.2, y], [0.8, y]]), [0.5, 0.35], [0.5, 0.65]],
+    11: [...COL4.flatMap((y) => [[0.2, y], [0.8, y]]), [0.5, 0.25], [0.5, 0.5], [0.5, 0.75]],
+    12: COL4.flatMap((y) => COL3.map((x) => [x, y])),
+  };
+  function domEl(a, b, { cls = '', onclick, title, pips = false } = {}) {
+    const half = (v) => (pips
+      ? h('span', { class: 'dom-half pips', title: String(v) }, PIP_POS[v].map(([x, y]) => h('span', { class: 'pip-dot', style: { left: `${x * 100}%`, top: `${y * 100}%`, background: DOM_COLORS[v] } })))
+      : h('span', { class: 'dom-half', style: { color: DOM_COLORS[v] } }, String(v)));
     return h(onclick ? 'button' : 'span', { class: `dom ${a === b ? 'double' : ''} ${cls}`, onclick, title, type: onclick ? 'button' : undefined },
       half(a), h('span', { class: 'dom-bar' }), half(b));
+  }
+
+  // Board view: a station in the middle with every train running out from it like spokes.
+  let mtViewMem = null;
+  function mtView() {
+    if (mtViewMem) return mtViewMem;
+    try { mtViewMem = localStorage.getItem('fgn_mt_view'); } catch (e) { /* ignore */ }
+    if (!mtViewMem) mtViewMem = window.innerWidth < 640 ? 'list' : 'board';
+    return mtViewMem;
+  }
+  function svgDomino(a, b, S, extra = '') {
+    const pip = (v, ox) => PIP_POS[v].map(([x, y]) => `<circle cx="${ox + x * S}" cy="${-S / 2 + y * S}" r="${S * (v >= 10 ? 0.075 : 0.09)}" fill="${DOM_COLORS[v]}"/>`).join('');
+    return `<g ${extra}><rect x="${-S}" y="${-S / 2}" width="${2 * S}" height="${S}" rx="${S * 0.18}" class="mtb-tile ${a === b ? 'double' : ''}"/>`
+      + `<line x1="0" y1="${-S / 2 + 3}" x2="0" y2="${S / 2 - 3}" class="mtb-bar"/>${pip(a, -S)}${pip(b, 0)}</g>`;
+  }
+  function mtBoard(g, trains, targets, trainLabel) {
+    const W = 500; // half-width of the drawing
+    const R = 100; // station radius
+    const S = 29; // half a tile
+    const GAP = 3;
+    const MAX = Math.floor((W - R - 10 - 26 - 40) / (2 * S + GAP)); // tiles shown per spoke (the newest ones)
+    const n = trains.length;
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let lanes = '';
+    let tiles = '';
+    let marks = '';
+    trains.forEach((t, i) => {
+      const ang = -90 + (i * 360) / n;
+      const rad = (ang * Math.PI) / 180;
+      const ux = Math.cos(rad);
+      const uy = Math.sin(rad);
+      const at = (d) => [ux * d, uy * d];
+      const can = targets.has(t.key);
+      const p = t.owner ? player(t.owner) : null;
+      const color = t.key === 'mexican' ? '#e64a19' : p ? p.color : '#888';
+      // tap area / highlight lane along the spoke
+      lanes += `<g data-train="${esc(t.key)}" class="mtb-lane ${can ? 'target' : ''}" transform="rotate(${ang})"><rect x="${R - 4}" y="${-S - 6}" width="${W - R - 6}" height="${2 * S + 12}" rx="${S}"/></g>`;
+      const shown = t.tiles.slice(-MAX);
+      const hidden = t.tiles.length - shown.length;
+      let d = R + 10 + (hidden ? 26 : 0);
+      if (hidden) { const [hx, hy] = at(R + 20); marks += `<g class="mtb-more"><circle cx="${hx}" cy="${hy}" r="13"/><text x="${hx}" y="${hy + 4}">+${hidden}</text></g>`; }
+      shown.forEach((tile, k) => {
+        const [cx, cy] = at(d + S);
+        const isLast = g.lastPlay && g.lastPlay.train === t.key && k === shown.length - 1;
+        tiles += svgDomino(tile[0], tile[1], S, `transform="translate(${cx} ${cy}) rotate(${ang})" class="${isLast ? 'mtb-last' : ''}"`);
+        d += 2 * S + GAP;
+      });
+      // the open end: the number to match
+      const pend = g.pending && g.pending.train === t.key;
+      const [ex, ey] = at(d + 18);
+      marks += `<g class="mtb-end ${pend ? 'pending' : ''} ${can ? 'target' : ''}" data-train="${esc(t.key)}"><circle cx="${ex}" cy="${ey}" r="17" style="stroke:${DOM_COLORS[t.end]}"/><text x="${ex}" y="${ey + 6}">${t.end}</text></g>`;
+      // seat marker at the station's edge: number, and the train marker when open
+      const [sx, sy] = at(R - 16);
+      const label = t.key === 'mexican' ? 'M' : String(i + 1);
+      marks += `<g class="mtb-seat"><circle cx="${sx}" cy="${sy}" r="12" style="fill:${color}"/><text x="${sx}" y="${sy + 4}">${label}</text></g>`;
+      if (t.open && t.key !== 'mexican') { const [ox, oy] = at(R + 2); marks += `<text class="mtb-open" x="${ox}" y="${oy + 6}">🚂</text>`; }
+    });
+    // the station
+    const oct = Array.from({ length: 8 }, (_, k) => { const a = ((k * 45 + 22.5) * Math.PI) / 180; return `${Math.cos(a) * R},${Math.sin(a) * R}`; }).join(' ');
+    const svg = `<svg viewBox="${-W} ${-W} ${2 * W} ${2 * W}" class="mtb-svg" role="img" aria-label="Mexican Train board">
+      <circle r="${W - 4}" class="mtb-felt"/>
+      ${lanes}
+      <polygon points="${oct}" class="mtb-hub"/>
+      <circle r="${R - 28}" class="mtb-hub-inner"/>
+      ${svgDomino(g.engine, g.engine, 34, 'class="mtb-engine"')}
+      ${tiles}${marks}
+    </svg>`;
+    const box = h('div', { class: 'mtb-wrap' });
+    box.innerHTML = svg;
+    box.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-train]');
+      if (!el) return;
+      const key = el.getAttribute('data-train');
+      if (targets.has(key)) act({ type: 'play', tile: mtSel, train: key });
+    });
+    // Legend: who owns each spoke
+    const legend = h('div', { class: 'mtb-legend' }, trains.map((t, i) => {
+      const p = t.owner ? player(t.owner) : null;
+      const pend = g.pending && g.pending.train === t.key;
+      return h('div', { class: `mtb-key ${targets.has(t.key) ? 'target' : ''} ${t.owner && g.current === t.owner ? 'turn' : ''}`,
+          onclick: targets.has(t.key) ? () => act({ type: 'play', tile: mtSel, train: t.key }) : undefined },
+        h('span', { class: 'mtb-num', style: { background: t.key === 'mexican' ? '#e64a19' : p ? p.color : '#888' } }, t.key === 'mexican' ? 'M' : String(i + 1)),
+        h('span', { class: 'mt-name' }, trainLabel(t)),
+        t.open && t.key !== 'mexican' ? h('span', { class: 'mt-marker' }, '🚂 open') : null,
+        t.owner && t.owner !== me ? h('span', { class: 'mt-count' }, `${g.handCounts[t.owner]} tiles`) : null,
+        h('span', { class: `mt-end small ${pend ? 'pending' : ''}`, style: { borderColor: DOM_COLORS[t.end] } }, pend ? `cover ${t.end}!` : String(t.end)),
+        targets.has(t.key) ? h('span', { class: 'mt-tap' }, '👆 play here') : null);
+    }));
+    return h('div', { class: 'mtb' }, box, legend);
   }
 
   function renderMexicanTrain() {
@@ -2099,6 +2205,7 @@
       h('div', { class: 'info-pill mt-engine-pill' }, 'Engine', domEl(g.engine, g.engine, { cls: 'small' })),
       h('div', { class: 'info-pill' }, 'Boneyard', h('b', null, String(g.boneyard))),
       h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } },
+        h('button', { class: 'btn', onclick: () => { try { localStorage.setItem('fgn_mt_view', mtView() === 'board' ? 'list' : 'board'); } catch (e) { /* ignore */ } mtViewMem = mtView() === 'board' ? 'list' : 'board'; render(); } }, mtView() === 'board' ? '📋 List view' : '🗺️ Board view'),
         h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, '📋 Scores'),
         hostBar()));
 
@@ -2106,7 +2213,9 @@
     const start = Math.max(0, g.order.indexOf(me));
     const rank = (t) => (t.key === 'mexican' ? 1000 : t.owner ? (g.order.indexOf(t.owner) - start + g.order.length) % g.order.length : 500);
     const trains = [...g.trains].sort((a, b) => rank(a) - rank(b));
-    const trainRows = h('div', { class: 'mt-trains' }, trains.map((t) => {
+    const trainLabel = (t) => (t.key === 'mexican' ? '🌶️ Mexican Train' : t.gone ? `${t.gone}'s train (left)` : t.owner === me ? 'Your train' : `${player(t.owner).name}'s train`);
+    const boardView = mtView() === 'board';
+    const trainRows = boardView ? mtBoard(g, trains, targets, trainLabel) : h('div', { class: 'mt-trains' }, trains.map((t) => {
       const isMex = t.key === 'mexican';
       const p = t.owner ? player(t.owner) : null;
       const label = isMex ? '🌶️ Mexican Train' : t.gone ? `${t.gone}'s train (left)` : t.owner === me ? 'Your train' : `${p.name}'s train`;
@@ -2167,7 +2276,7 @@
             render();
           } : undefined;
           const cls = `${g.myTurn ? (fits ? 'ok' : 'no') : ''} ${mtSel === id ? 'picked' : ''} ${g.drawn === id ? 'received' : ''}`;
-          return domEl(t[0], t[1], { cls, onclick });
+          return domEl(t[0], t[1], { cls, onclick, pips: true });
         })));
     } else handZone = h('div', { class: 'spectator-note' }, "You're watching this game.");
 

@@ -83,6 +83,7 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Can't play? Draw one tile. If it still doesn't fit, pass. Your train then gets a 🚂 marker (open to everyone) until you play on it again.
   - Play a double and you go again. A double must be covered before anyone plays anywhere else.
   - The round ends when someone plays their last tile, or nobody can play and the boneyard is empty. The dots left in your hand are added to your score. Lowest total wins.
+  - **Board view** (the default on computers and tablets): a station in the middle with the engine double, and every train running out from it like spokes, with coloured-dot dominoes. Each spoke shows the newest tiles, with "+N" for older ones, plus the number to match at its end, a numbered seat marker and a 🚂 when it's open. Next to the board is a key of whose train is whose; you can tap a train there or on the board. **List view** (the default on phones) shows each train as a row. The button at the top switches between them, and each device remembers its choice.
   - Hard bots plan the longest chain they can build on their own train and spend their other tiles elsewhere.
 - **🤖 Bots (every game):** short of players? In the lobby the host can tap **+ Easy bot**, **+ Normal bot** or **+ Hard bot** to fill empty seats. To change a bot's level, remove it (✕) and add another.
   - *Easy* plays loosely, which is good for learning. *Normal* plays sensibly, like a casual player. *Hard* plays its best to win. For example:
