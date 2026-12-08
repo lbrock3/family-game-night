@@ -1,0 +1,257 @@
+# Taboo cards for Family Game Night (an original deck).
+# One card per line: WORD | five words the clue-giver may not say
+# Lines starting with # are ignored.
+
+# Food & drink
+Pizza | cheese | slice | pepperoni | Italian | delivery
+Hamburger | beef | bun | patty | McDonald's | grill
+Pancake | breakfast | syrup | flat | flip | batter
+Spaghetti | pasta | noodles | meatballs | sauce | Italian
+Popcorn | movie | butter | kernel | pop | microwave
+Sandwich | bread | lunch | ham | peanut butter | sub
+Ice cream | cold | cone | scoop | vanilla | dessert
+Taco | Mexican | shell | Tuesday | tortilla | beef
+Chocolate | candy | brown | sweet | cocoa | bar
+Banana | yellow | peel | monkey | fruit | split
+Watermelon | seeds | green | red | summer | fruit
+Cookie | bake | chip | jar | Oreo | dough
+Cereal | breakfast | bowl | milk | box | spoon
+Birthday cake | candles | frosting | party | wish | slice
+Hot dog | bun | ketchup | mustard | sausage | ballgame
+French fries | potato | salt | ketchup | crispy | McDonald's
+Orange juice | breakfast | drink | fruit | pulp | glass
+Coffee | morning | caffeine | cup | Starbucks | bean
+Peanut butter | jelly | sandwich | nut | spread | jar
+Pickle | cucumber | sour | green | jar | dill
+Lemonade | lemon | sour | stand | drink | summer
+Marshmallow | s'more | campfire | white | fluffy | roast
+Popsicle | stick | frozen | summer | ice | lick
+Bacon | pig | breakfast | crispy | strips | eggs
+Soup | bowl | spoon | hot | chicken | broth
+Salad | lettuce | green | dressing | healthy | bowl
+Corn | cob | yellow | butter | farm | kernel
+Strawberry | red | fruit | seeds | shortcake | berry
+Grilled cheese | sandwich | melt | bread | toast | tomato soup
+Thanksgiving dinner | turkey | November | stuffing | family | holiday
+Gum | chew | bubble | stick | mint | blow
+Donut | hole | glazed | sprinkles | Dunkin | round
+
+# Animals
+Elephant | trunk | big | gray | tusks | Africa
+Giraffe | neck | tall | spots | Africa | zoo
+Penguin | bird | ice | black | white | waddle
+Kangaroo | Australia | hop | pouch | jump | joey
+Shark | fish | ocean | teeth | Jaws | fin
+Octopus | arms | eight | ocean | ink | tentacles
+Butterfly | wings | caterpillar | colorful | fly | insect
+Spider | web | eight | legs | bug | Spider-Man
+Snake | slither | hiss | reptile | long | venom
+Owl | bird | night | hoot | wise | eyes
+Turtle | shell | slow | reptile | pond | tortoise
+Monkey | banana | climb | ape | tree | tail
+Zebra | stripes | horse | black | white | Africa
+Lion | king | roar | mane | jungle | cat
+Dolphin | ocean | smart | swim | fin | Flipper
+Frog | green | jump | pond | ribbit | toad
+Bee | honey | sting | buzz | hive | yellow
+Squirrel | nuts | tree | tail | acorn | park
+Horse | ride | saddle | gallop | pony | barn
+Cow | milk | moo | farm | barn | beef
+Chicken | egg | farm | cluck | bird | hen
+Dog | bark | pet | puppy | wag | leash
+Cat | meow | pet | kitten | purr | whiskers
+Bat | night | cave | wings | vampire | baseball
+Pig | oink | farm | mud | bacon | pink
+Bear | grizzly | hibernate | honey | teddy | woods
+Rabbit | bunny | hop | carrot | ears | Easter
+Deer | antlers | woods | Bambi | buck | hunt
+Mouse | cheese | squeak | small | trap | computer
+Peacock | feathers | bird | colorful | tail | proud
+Camel | desert | hump | ride | sand | water
+Ladybug | red | spots | black | insect | bug
+
+# Around the house
+Toothbrush | teeth | brush | paste | bathroom | clean
+Refrigerator | cold | food | kitchen | fridge | freezer
+Umbrella | rain | wet | open | handle | Mary Poppins
+Pillow | bed | sleep | head | soft | fight
+Blanket | warm | bed | cover | cozy | quilt
+Mirror | reflection | look | glass | bathroom | face
+Television | TV | watch | show | screen | remote
+Couch | sofa | sit | living room | cushion | potato
+Washing machine | laundry | clothes | clean | dryer | soap
+Vacuum | clean | carpet | dirt | suck | floor
+Doorbell | ring | door | ding dong | visitor | button
+Alarm clock | wake | morning | snooze | ring | time
+Lamp | light | bulb | shade | table | switch
+Stairs | steps | up | down | climb | floor
+Window | glass | look | open | pane | curtain
+Bathtub | bath | water | bubbles | soak | tub
+Oven | bake | hot | kitchen | cook | stove
+Microwave | heat | popcorn | kitchen | minutes | beep
+Trash can | garbage | throw | bin | lid | waste
+Mailbox | letters | mail | post | stamp | flag
+Fireplace | fire | chimney | logs | warm | Santa
+Closet | clothes | hang | door | hide | skeleton
+Garage | car | park | door | tools | house
+Doghouse | dog | kennel | backyard | trouble | Snoopy
+Rocking chair | rock | porch | grandma | sit | back and forth
+
+# School & work
+Teacher | school | class | student | homework | lesson
+Homework | school | assignment | teacher | due | study
+Backpack | school | carry | books | zipper | straps
+Pencil | write | eraser | lead | sharpen | number 2
+Calculator | math | numbers | add | solve | buttons
+Library | books | quiet | borrow | librarian | read
+Recess | school | play | outside | break | playground
+School bus | yellow | ride | driver | stop | students
+Principal | school | office | boss | trouble | head
+Report card | grades | school | parents | A | semester
+Lunchbox | lunch | school | carry | food | sandwich
+Graduation | cap | gown | diploma | school | ceremony
+Spelling bee | spell | letters | contest | word | school
+Field trip | school | bus | permission | class | museum
+Doctor | hospital | sick | nurse | medicine | check-up
+Firefighter | fire | truck | hose | hero | ladder
+Police officer | cop | badge | law | arrest | car
+Astronaut | space | moon | rocket | NASA | float
+Chef | cook | kitchen | restaurant | food | hat
+Farmer | farm | crops | tractor | animals | barn
+Dentist | teeth | cavity | drill | floss | check-up
+Mail carrier | letters | mail | deliver | truck | stamp
+Pilot | airplane | fly | cockpit | captain | airport
+Lifeguard | pool | beach | swim | save | whistle
+
+# Places
+Beach | sand | ocean | waves | sun | swim
+Airport | plane | fly | gate | luggage | travel
+Hospital | doctor | nurse | sick | emergency | patient
+Zoo | animals | cages | visit | lion | elephant
+Grocery store | food | shop | cart | buy | aisle
+Movie theater | film | popcorn | screen | seats | tickets
+Playground | swing | slide | kids | park | play
+Camping | tent | fire | outdoors | woods | sleeping bag
+Disney World | Mickey | Florida | park | rides | castle
+Hawaii | island | beach | state | aloha | volcano
+New York City | Big Apple | Times Square | state | Statue of Liberty | Manhattan
+Alaska | cold | snow | state | north | bears
+Mount Everest | mountain | tallest | climb | Nepal | peak
+Bowling alley | pins | ball | strike | lane | shoes
+Swimming pool | swim | water | dive | lifeguard | deep end
+Church | Sunday | pray | pastor | pew | worship
+Restaurant | eat | menu | waiter | food | order
+Farm | animals | barn | crops | tractor | cow
+Desert | sand | hot | dry | cactus | camel
+Volcano | lava | erupt | mountain | hot | ash
+North Pole | Santa | cold | ice | elves | Arctic
+Circus | clown | tent | ringmaster | acrobat | elephant
+Amusement park | rides | roller coaster | tickets | Six Flags | fun
+Gas station | fuel | car | pump | fill | price
+
+# Things & objects
+Bicycle | ride | pedal | wheels | bike | helmet
+Guitar | strings | music | play | rock | strum
+Piano | keys | music | play | black | white
+Camera | picture | photo | snap | lens | flash
+Cell phone | call | text | apps | iPhone | screen
+Balloon | air | party | pop | float | string
+Kite | fly | wind | string | sky | tail
+Skateboard | wheels | ride | tricks | ramp | deck
+Scissors | cut | paper | sharp | blades | snip
+Key | lock | door | open | car | chain
+Wallet | money | cash | cards | purse | pocket
+Clock | time | hands | tick | hours | wall
+Sunglasses | sun | eyes | shades | dark | bright
+Candle | wax | flame | light | wick | birthday
+Rainbow | colors | rain | sky | arc | pot of gold
+Snowman | snow | carrot | winter | Frosty | build
+Treasure | gold | pirate | chest | map | buried
+Flashlight | light | dark | batteries | beam | camping
+Ladder | climb | steps | rungs | tall | up
+Hammer | nail | tool | pound | hit | carpenter
+Crown | king | queen | head | gold | royal
+Magnifying glass | big | look | detective | lens | small
+Trampoline | jump | bounce | backyard | springs | high
+Roller skates | wheels | rink | feet | skate | roll
+Wheelchair | wheels | sit | push | can't walk | ramp
+Puzzle | pieces | fit | jigsaw | solve | picture
+Video game | play | controller | Nintendo | screen | Xbox
+Teddy bear | stuffed | soft | toy | hug | bed
+Robot | machine | metal | beep | computer | android
+
+# Activities & sports
+Baseball | bat | ball | pitcher | home run | diamond
+Basketball | hoop | dribble | court | NBA | shoot
+Football | NFL | touchdown | quarterback | Super Bowl | tackle
+Soccer | goal | kick | ball | World Cup | net
+Swimming | water | pool | stroke | laps | dive
+Fishing | pole | lake | hook | worm | catch
+Hide and seek | hide | count | find | game | seek
+Birthday party | cake | presents | candles | balloons | celebrate
+Sleepover | pajamas | friends | night | stay | sleeping bag
+Road trip | car | drive | travel | highway | vacation
+Picnic | basket | blanket | park | food | ants
+Snowball fight | snow | throw | winter | cold | hit
+Karaoke | sing | microphone | song | bar | lyrics
+Yoga | stretch | mat | pose | breathe | exercise
+Gardening | plants | dirt | flowers | grow | water
+Thumb war | thumbs | one two three four | hands | wrestle | declare
+Tug of war | rope | pull | teams | win | side
+Magic trick | magician | rabbit | hat | wand | card
+Sneeze | nose | achoo | cold | bless you | tissue
+Hiccup | breath | scare | water | stop | sound
+Yawn | tired | mouth | sleepy | bored | open
+Tickle | laugh | fingers | giggle | feet | armpit
+Dance | music | move | feet | party | moves
+Cartwheel | gymnastics | hands | flip | spin | sideways
+
+# Holidays, seasons & weather
+Christmas | December | Santa | presents | tree | holiday
+Halloween | October | costume | candy | trick | pumpkin
+Easter | eggs | bunny | spring | basket | hunt
+Fourth of July | fireworks | July | America | independence | holiday
+Valentine's Day | love | February | hearts | card | roses
+New Year's Eve | midnight | ball drop | countdown | December | party
+Snow | cold | white | winter | flakes | shovel
+Thunderstorm | lightning | rain | loud | clouds | storm
+Summer | hot | season | sun | vacation | June
+Winter | cold | season | snow | December | coat
+Fireworks | July | boom | explode | colors | sky
+Tooth fairy | tooth | pillow | money | night | wings
+Santa Claus | Christmas | sleigh | reindeer | North Pole | presents
+Jack-o'-lantern | pumpkin | Halloween | carve | candle | face
+
+# The body & feelings
+Eyebrow | eye | hair | face | above | raise
+Elbow | arm | bend | joint | funny bone | middle
+Belly button | stomach | innie | outie | navel | lint
+Freckles | spots | face | skin | sun | dots
+Goosebumps | cold | skin | scared | chills | bumps
+Brain | think | head | smart | mind | organ
+Heartbeat | heart | pulse | thump | beat | doctor
+Bored | nothing | do | yawn | dull | fun
+Nervous | scared | worried | sweaty | butterflies | test
+Hungry | eat | food | stomach | growl | starving
+Jealous | envy | want | green | friend | feeling
+Excited | happy | can't wait | thrilled | jump | eager
+
+# Stories, characters & fun
+Superhero | cape | power | save | villain | comic
+Pirate | ship | treasure | eye patch | arr | parrot
+Dragon | fire | fly | wings | breathe | knight
+Princess | castle | prince | royal | crown | Disney
+Ghost | Boo | scary | white | haunted | sheet
+Unicorn | horn | horse | magic | rainbow | myth
+Mermaid | tail | ocean | fish | Ariel | swim
+Wizard | magic | wand | hat | spell | Harry Potter
+Zombie | dead | walk | brains | undead | scary
+Alien | space | UFO | Mars | green | planet
+Cinderella | glass slipper | ball | prince | midnight | stepsisters
+Superman | cape | fly | Clark Kent | hero | Krypton
+Santa's elf | North Pole | toys | workshop | helper | ears
+Cowboy | horse | hat | ranch | boots | Western
+Knight | armor | sword | horse | castle | king
+Ninja | martial arts | black | sneaky | Japan | sword
+Detective | mystery | clues | solve | Sherlock | case
+Vampire | blood | fangs | Dracula | bat | night

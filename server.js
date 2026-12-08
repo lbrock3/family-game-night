@@ -25,6 +25,7 @@ const GAMES = {
   mexicantrain: require('./games/mexicantrain'),
   holdem: require('./games/holdem'),
   spite: require('./games/spite'),
+  taboo: require('./games/taboo'),
 };
 const MAX_ROOM = 10;
 
@@ -393,7 +394,7 @@ function startGame(room) {
   const ids = room.players.filter((p) => p.connected).map((p) => p.id);
   const isBot = (id) => !!(room.players.find((p) => p.id === id) || {}).bot;
   if (ids.some(isBot) && !bots.supports(room.gameType)) {
-    return `Bots can play ${bots.games.map((g) => GAMES[g].meta.name).join(' and ')} for now. Remove the bots (✕) to play ${mod.meta.name}.`;
+    return `${mod.meta.name} is for people only. Remove the bots (✕) to play it.`;
   }
   if (ids.length < mod.meta.minPlayers) return `${mod.meta.name} needs at least ${mod.meta.minPlayers} players.`;
   if (ids.length > mod.meta.maxPlayers) return `${mod.meta.name} allows at most ${mod.meta.maxPlayers} players.`;
@@ -620,7 +621,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     if (player.id !== room.hostId) return reply(ack, { error: 'Only the host can add bots.' });
     if (room.game) return reply(ack, { error: 'Add bots between games.' });
-    if (!bots.supports(room.gameType)) return reply(ack, { error: `Bots can play ${bots.games.map((g) => GAMES[g].meta.name).join(' and ')} for now.` });
+    if (!bots.supports(room.gameType)) return reply(ack, { error: `${GAMES[room.gameType].meta.name} is for people only — no bots.` });
     if (!bots.LEVELS.includes(level)) return reply(ack, { error: 'Pick Easy, Normal or Hard.' });
     const seated = room.players.filter((p) => p.connected).length;
     if (seated >= GAMES[room.gameType].meta.maxPlayers || room.players.length >= MAX_ROOM) return reply(ack, { error: 'The table is full.' });

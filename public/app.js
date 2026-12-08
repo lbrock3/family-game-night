@@ -240,6 +240,7 @@
     else if (game.type === 'mexicantrain') main.appendChild(renderMexicanTrain());
     else if (game.type === 'holdem') main.appendChild(renderHoldem());
     else if (game.type === 'spite') main.appendChild(renderSpite());
+    else if (game.type === 'taboo') main.appendChild(renderTaboo());
   }
 
   function renderHome() {
@@ -300,6 +301,7 @@
         h('span', { class: 'chip' }, '🚂 Mexican Train · 2–8 players'),
         h('span', { class: 'chip' }, '♣️ Texas Hold ’Em · 2–9 players'),
         h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
+        h('span', { class: 'chip' }, '🤐 Taboo · 4–12 players'),
         h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
   }
 
@@ -404,7 +406,7 @@
 
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
-    ['Word games', ['jacktionary']],
+    ['Word games', ['jacktionary', 'taboo']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
   const GAME_INFO = {
@@ -416,6 +418,7 @@
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
+    taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
     spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
     holdem: { emoji: '♣️', title: 'Texas Hold ’Em', min: 2, max: 9, desc: 'Poker with pretend chips: two cards each, five shared cards, bet, bluff and take the pot. 2–9 players.' },
     mexicantrain: { emoji: '🚂', title: 'Mexican Train', min: 2, max: 8, desc: 'Dominoes! Build your own train from the engine double — and use the shared Mexican Train. Lowest score wins. 2–8 players.' },
@@ -508,6 +511,24 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
         h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
+    }
+    if (room.gameType === 'taboo') {
+      const o = room.options;
+      const secSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { seconds: parseInt(e.target.value, 10) } }) },
+        [45, 60, 90].map((x) => h('option', { value: x }, `${x} seconds`)));
+      secSel.value = String(o.seconds || 60);
+      const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: parseInt(e.target.value, 10) } }) },
+        [1, 2, 3].map((x) => h('option', { value: x }, `${x} round${x > 1 ? 's' : ''} (everyone gives clues ${x === 1 ? 'once' : x === 2 ? 'twice' : '3 times'})`)));
+      rSel.value = String(o.rounds || 2);
+      const skSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { skips: e.target.value } }) },
+        h('option', { value: 'free' }, 'Skips are free'),
+        h('option', { value: 'cost' }, 'A skip gives the other team a point'));
+      skSel.value = o.skips || 'free';
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Each turn'), secSel),
+        h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
+        h('div', { class: 'field' }, h('label', null, 'Skipping'), skSel),
+        h('div', { class: 'wait-note' }, 'Two teams (you’ll set them up after pressing Start). People only — no bots. Best with everyone in voice chat; teammates can also type guesses.'));
     }
     if (room.gameType === 'spite') {
       const pSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { payoff: parseInt(e.target.value, 10) } }) },
@@ -604,7 +625,6 @@
     const botGames = room.botGames || [];
     const botsHere = room.players.filter((p) => p.bot);
     const botsOk = botGames.includes(room.gameType);
-    const botNames = botGames.map((g) => GAME_INFO[g].title).join(' and ');
     const canStart = online >= need && online <= max && (botsOk || !botsHere.length);
     let botBox = null;
     if (botsOk) {
@@ -623,7 +643,7 @@
           isHost ? h('button', { class: 'kick', title: `Remove ${b.name}`, onclick: () => send('kick', { id: b.id }) }, '✕') : null))) : null);
     }
     let startNote;
-    if (botsHere.length && !botsOk) startNote = `Bots can play ${botNames} for now — remove them (✕ in the player list) to play ${sel.title}.`;
+    if (botsHere.length && !botsOk) startNote = `${sel.title} is for people only — remove the bots (✕ in the player list) to play it.`;
     else if (canStart) startNote = `${online} player${online === 1 ? '' : 's'} ready${botsHere.length ? ` (${botsHere.length} bot${botsHere.length === 1 ? '' : 's'})` : ''}.`;
     else if (online < need) startNote = `${sel.title} needs ${need === max ? 'exactly' : 'at least'} ${need} players — ${online} ${online === 1 ? 'is' : 'are'} here. Invite more, or pick another game.`;
     else startNote = `${sel.title} allows at most ${max} players — ${online} are here. Pick another game.`;
@@ -676,6 +696,7 @@
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'taboo') { const t = game.teams.A.includes(id) ? 'A' : game.teams.B.includes(id) ? 'B' : null; if (t) score = `${t === 'A' ? '🔵' : '🟠'} ${game.scores[t]}`; }
       if (game && game.type === 'spite' && id in game.payoffCount) score = `${game.payoffCount[id]} left`;
       if (game && game.type === 'holdem' && id in game.stacks) score = game.stacks[id] > 0 || game.opts.mode === 'rebuy' ? `${game.stacks[id].toLocaleString()} 🪙` : 'out';
       if (game && game.type === 'rummy' && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
@@ -1418,6 +1439,14 @@
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];
+      case 'taboo': return [
+        ['Goal', ['Get your team to say the word on the card — without saying any of the taboo words. The team with more points at the end wins.']],
+        ['Teams', ['After the host presses Start, set up two teams (anyone can move players, or press Shuffle). Each team needs at least 2 people.']],
+        ['Your turn to give clues', [`Press Start my turn. You get ${o.seconds || 60} seconds.`, 'Give clues out loud (voice chat). You can’t say the word, part of it, or any of the 5 taboo words. No “sounds like”, no spelling, no pointing.', 'Tap ✅ Got it when your team says it, or ⏭️ Skip to pass.']],
+        ['Guessing', ['Shout out guesses in voice chat, or type them in the box — typed guesses are checked automatically.']],
+        ['The other team', ['You can see the card too. If the clue-giver says a taboo word, tap 🚨 Buzz — the card is thrown out and your team gets a point.']],
+        ['Points', ['Got it: +1 for the clue team. Buzz: +1 for the other team.', o.skips === 'cost' ? 'Skip: +1 for the other team.' : 'Skips are free.']],
+      ];
       case 'spite': return [
         ['Goal', [`Be the first to get rid of your pay-off pile (${o.payoff || 20} cards). Only its top card is face up.`]],
         ['The middle', ['Up to 4 building piles everyone shares. A pile starts with an Ace and goes up one at a time — 2, 3, 4 … to the Queen. Suits don’t matter.', 'A pile that reaches the Queen is cleared away. Kings are wild: they count as whatever the pile needs.']],
@@ -1834,6 +1863,96 @@
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- Taboo ----------
+  const TB_TEAM = { A: { name: 'Blue', emoji: '🔵', color: '#4fc3f7' }, B: { name: 'Orange', emoji: '🟠', color: '#ff9a5c' } };
+  let tbInput = null;
+  function renderTaboo() {
+    const g = game;
+    const hadFocus = tbInput && document.activeElement === tbInput;
+    const T = (t) => TB_TEAM[t];
+    const scoreBar = h('div', { class: 'tb-scores' }, ['A', 'B'].map((t) => h('div', { class: `tb-team ${g.turnTeam === t && g.phase !== 'teams' ? 'up' : ''}`, style: { borderColor: T(t).color } },
+      h('div', { class: 'tb-team-name', style: { color: T(t).color } }, `${T(t).emoji} ${T(t).name} team`),
+      g.phase !== 'teams' ? h('div', { class: 'tb-team-score' }, String(g.scores[t])) : null,
+      h('div', { class: 'tb-members' }, g.teams[t].map((id) => h('span', { class: `tb-member ${g.giver === id && g.phase !== 'teams' ? 'giver' : ''}` },
+        id === me ? 'You' : nameOf(id),
+        g.phase === 'teams' ? h('button', { class: 'tb-move', title: `Move to the ${T(t === 'A' ? 'B' : 'A').name} team`, onclick: () => act({ type: 'switch', pid: id }) }, '⇄') : null))))));
+
+    const info = h('div', { class: 'oh-info' },
+      g.phase !== 'teams' ? h('div', { class: 'info-pill' }, 'Turn', h('b', null, `${Math.min(g.turnsPlayed + 1, g.totalTurns)}/${g.totalTurns}`)) : null,
+      g.timeLeftMs != null ? h('div', { class: 'info-pill jk-timer tb-timer', 'data-end': String(stateAt + g.timeLeftMs) }, '⏱', h('b', null, jkClock(stateAt + g.timeLeftMs))) : null,
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    const giverName = g.giver === me ? 'You' : nameOf(g.giver);
+    let main;
+    if (g.phase === 'teams') {
+      main = h('div', { class: 'tb-center' },
+        h('h3', null, 'Set up the teams'),
+        h('p', { class: 'wait-note' }, 'Tap ⇄ to move someone to the other team. Each team needs at least 2 people. Anyone can do this.'),
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn', onclick: () => act({ type: 'shuffle' }) }, '🔀 Shuffle teams'),
+          h('button', { class: 'btn primary', disabled: g.teams.A.length < 2 || g.teams.B.length < 2, onclick: () => act({ type: 'begin' }) }, 'Teams are ready ▶')));
+    } else if (g.phase === 'ready') {
+      main = h('div', { class: 'tb-center' },
+        h('div', { class: 'tb-up', style: { color: T(g.turnTeam).color } }, `${T(g.turnTeam).emoji} ${T(g.turnTeam).name} team’s turn`),
+        h('div', { class: 'tb-who' }, g.amGiver ? 'You’re giving the clues!' : `${giverName} is giving the clues.`),
+        g.amGiver
+          ? h('button', { class: 'btn primary big', onclick: () => act({ type: 'start' }) }, `▶ Start my turn (${g.opts.seconds} seconds)`)
+          : h('p', { class: 'wait-note' }, g.myTeam === g.turnTeam ? 'Get ready to guess!' : 'Get ready to watch for taboo words!'));
+    } else if (g.phase === 'turn') {
+      let body;
+      if (g.card) {
+        const cardBox = h('div', { class: 'tb-card' },
+          h('div', { class: 'tb-word' }, g.card.word),
+          h('div', { class: 'tb-taboo-label' }, 'Don’t say:'),
+          h('ul', { class: 'tb-taboo' }, g.card.taboo.map((w) => h('li', null, w))));
+        if (g.amGiver) {
+          body = [cardBox, h('div', { class: 'bid-buttons tb-giver-btns' },
+            h('button', { class: 'btn good big', onclick: () => act({ type: 'got' }) }, '✅ Got it'),
+            h('button', { class: 'btn big', onclick: () => act({ type: 'skip' }) }, '⏭️ Skip'))];
+        } else {
+          body = [h('div', { class: 'tb-who' }, `${giverName} is giving clues — listen for taboo words!`), cardBox,
+            g.myTeam ? h('button', { class: 'btn danger big tb-buzz', onclick: () => act({ type: 'buzz' }) }, '🚨 Buzz!') : null];
+        }
+      } else {
+        if (!tbInput) {
+          tbInput = h('input', { class: 'tb-guess', type: 'text', maxlength: 40, placeholder: 'Type a guess and press Enter', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+          tbInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && tbInput.value.trim()) { act({ type: 'guess', text: tbInput.value.trim() }); tbInput.value = ''; }
+          });
+        }
+        body = [h('div', { class: 'tb-guess-head' }, `🗣️ Guess! ${giverName} is giving clues.`),
+          h('div', { class: 'tb-guess-row' }, tbInput,
+            h('button', { class: 'btn primary', onclick: () => { if (tbInput.value.trim()) { act({ type: 'guess', text: tbInput.value.trim() }); tbInput.value = ''; tbInput.focus(); } } }, 'Guess'))];
+      }
+      const feed = g.guesses.length ? h('div', { class: 'tb-feed' }, g.guesses.slice(-6).map((x) => h('span', { class: `tb-g ${x.right ? 'right' : ''}` }, `${nameOf(x.pid)}: ${x.text}${x.right ? ' ✅' : ''}`))) : null;
+      main = h('div', { class: 'tb-center' }, body, feed);
+    } else {
+      const last = g.history[g.history.length - 1];
+      main = h('div', { class: 'tb-center' },
+        h('h3', null, last ? `${last.giver === me ? 'Your' : `${nameOf(last.giver)}’s`} turn is over` : 'Turn over'),
+        g.phase === 'review' ? h('div', { class: 'bid-buttons' }, h('button', { class: 'btn primary big', onclick: () => act({ type: 'next' }) }, 'Next turn ▶')) : null);
+    }
+
+    // Words from this turn (or the last one)
+    const res = g.phase === 'review' && g.history.length ? g.history[g.history.length - 1].results : g.results;
+    const words = res.length ? h('div', { class: 'tb-results' },
+      res.map((r) => h('span', { class: `tb-r ${r.result}` }, `${r.result === 'got' ? '✅' : r.result === 'buzz' ? '🚨' : '⏭️'} ${r.word}`))) : null;
+    const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-2).map((l) => h('div', null, l))) : null;
+
+    const table = h('div', { class: 'table tb-table' }, scoreBar, main, words, logBox);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.finished) {
+      const w = g.winners || [];
+      const title = g.aborted ? 'Game ended' : w.length > 1 ? 'It’s a tie!' : `${T(w[0]).emoji} The ${T(w[0]).name} team wins! 🎉`;
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)),
+        h('p', { class: 'tb-final' }, `${T('A').emoji} ${g.scores.A}  —  ${g.scores.B} ${T('B').emoji}`),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    if (hadFocus) setTimeout(() => { if (tbInput && document.body.contains(tbInput)) tbInput.focus(); }, 0);
+    return wrap;
   }
 
   // ---------- Spite and Malice ----------

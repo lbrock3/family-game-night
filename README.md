@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Spite and Malice**, **Texas Hold 'Em** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -62,6 +62,13 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - First out is President, then Vice-President. Last out is the Scum, and second-to-last is the Vice-Scum. The Vice titles need 4+ players. Everyone else is a Citizen.
   - Next hand, the Scum automatically hands the President their 2 best cards, and the President chooses 2 to give back. With 4+ players, the Vice-Scum gives the Vice-President 1 best card and gets 1 back. The 2♣ leads the first hand; after that the Scum leads.
   - Points each hand: 1st gets (players − 1), down to 0 for the Scum. **Play to** 10, 20 or 30 (host picks in the lobby).
+- **Taboo** (people only, 4–12 players; best with voice chat):
+  - After Start, set up a Blue team and an Orange team. Tap ⇄ to move someone, or press Shuffle. Each team needs 2 or more people.
+  - On a turn, one player gives clues. They see a card with a word and 5 taboo words, and tap ✅ Got it or ⏭️ Skip.
+  - Their teammates never see the card; it isn't even sent to their browsers. They guess out loud or type guesses, which are checked automatically (case, spaces, "the" and plurals don't matter).
+  - The other team sees the card and can tap 🚨 Buzz if a taboo word is said. The card is thrown out and they get a point.
+  - Host options: 45, 60 or 90 seconds per turn; everyone gives clues 1, 2 or 3 times; skips free or worth a point to the other team.
+  - The deck is 234 original family-friendly cards in `games/taboo/cards.txt`, one per line (`WORD | five taboo words`). Add your own lines and they're in the game after the next publish.
 - **Spite and Malice**: 2–4 players. Two decks are used for 2 players and three for 3–4.
   - Race to empty your pay-off pile (the host picks 13, 20 or 26 cards). Only the top card is face up.
   - Up to 4 shared building piles go Ace, 2, 3 … up to Queen, whatever the suit. A finished pile is cleared away, and cleared piles are shuffled back in when the draw pile runs out. **Kings are wild.**
@@ -207,6 +214,7 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/taboo.js     Taboo rules (summary at the top of the file); cards in games/taboo/cards.txt
 games/spite.js     Spite and Malice rules (summary at the top of the file)
 games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the top of the file)
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
@@ -218,6 +226,7 @@ games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
+test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem
 test/jacktionary.js  bots play Jacktionary in every mode, with the timer and a restart: npm run test:jacktionary
 test/robustness.js   throws malformed messages at every event and game; the server must stay up: npm run test:robustness
