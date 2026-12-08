@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -96,6 +96,17 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Side pots are worked out automatically. A bet nobody calls is returned. At showdown, the winning 5 cards light up.
   - Host options: **Tournament** (lose your chips and you're out; the last player with chips wins) or **Relaxed** (run out and you buy back in next hand; the final ranking counts rebuys). Starting chips 1,000 / 2,000 / 5,000, with blinds starting at 1/100 and 1/50 of that. Blinds go up every 5, 10 or 20 hands, or never.
   - Bots estimate their chances by dealing out the rest of the cards hundreds of times. Easy calls too much, Normal plays solid hands and pot odds, and Hard also sizes its bets, shoves when short and bluffs now and then.
+- **Mancala** (Kalah rules, 2 players, or you against a bot):
+  - Each player has 6 pits and a store. The host picks 3, 4, 5 or 6 starting seeds per pit. Tap one of your pits: its seeds are dropped one by one counterclockwise (you see each one drop), into your own store but skipping your opponent's.
+  - Last seed in your store: take another turn. Last seed in one of your own empty pits with seeds straight across: capture them all. When one side is empty, the game ends and the other player keeps what's left on their side. Most seeds wins.
+  - On phones the board stands upright (your pits down the left, your store at the bottom) so the pits stay big enough to tap.
+  - Bots: Easy mostly picks at random. Normal looks one move ahead for extra turns and captures. Hard thinks several moves ahead for both players (minimax) and is tough to beat.
+- **Chess** (2 players, or you against a bot):
+  - Full rules: castling, en passant, promotion (pick queen, rook, bishop or knight), check and checkmate. Draws by stalemate, not enough pieces left, the same position three times, the 50-move rule, or agreement. Players can offer a draw or resign.
+  - Colors are random; either player can press **Swap colors** before the first move. Black sees the board from Black's side.
+  - Tap a piece to see its moves (dots, or rings on pieces you can take), then tap a square. The last move is highlighted, a king in check glows red, and captured pieces and who's ahead show beside each player. The move list uses standard notation (e4, Nf3, O-O, Qxf7#).
+  - **Undo** (it's a casual game): take back your last move. If your opponent already replied, both moves go back so it's your turn again. Against a bot it's instant; against a person, they're asked first and can say no. The host can turn Undo off in the lobby.
+  - Bots: Easy mostly moves at random but takes free pieces and spots mate in one. Normal looks two moves ahead. Hard looks three moves ahead and follows trades to the end.
 - **Mexican Train** (dominoes): 2–8 players with a double-12 set.
   - Each round starts from an engine double in the middle: 12-12 first, then 11-11, and so on. The host picks the length: 13 rounds (down to 0-0), 7 rounds (down to 6-6) or 4 rounds.
   - Tiles each: 15 with 2–4 players, 12 with 5–6 players, 10 with 7–8 players. The rest is the boneyard.
@@ -233,6 +244,9 @@ games/taboo.js     Taboo rules (summary at the top of the file); cards in games/
 games/spite.js     Spite and Malice rules (summary at the top of the file)
 games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the top of the file)
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
+games/mancala.js   Mancala rules (summary at the top of the file)
+games/chess.js     Chess game: turns, undo, draws, resigning (summary at the top of the file)
+games/chess/engine.js  chess rules engine: legal moves, check, notation (checked against standard perft counts)
 games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
 games/president.js President rules, swapping and scoring (summary at the top of the file)
 games/bots/        computer players for every game (Easy, Normal, Hard); Scrabble's has a word-finder
@@ -243,6 +257,7 @@ test/simulate.js   bots play full games against a running server: npm start, the
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
 test/pictionary.js Pictionary end to end (live strokes, hidden word, both modes): npm run test:pictionary
 test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
+test/chess.js      Chess end to end (undo vs. bots and people, draws, resigning): npm run test:chess
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem
 test/jacktionary.js  bots play Scrabble in every mode, with the timer and a restart: npm run test:jacktionary

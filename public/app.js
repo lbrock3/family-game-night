@@ -123,6 +123,7 @@
     if (g.type === 'hearts' && g.phase === 'passing') return !!(g.myCards && !g.myPass);
     if (g.type === 'president' && g.phase === 'swapping') return !!g.mySwap;
     if (g.type === 'jacktionary' && g.phase === 'lastPlay') return !!(g.canChallenge && !g.accepts[me]);
+    if (g.type === 'chess' && ((g.undoRequest && g.undoRequest.by !== me) || (g.drawOffer && g.drawOffer !== me))) return true;
     return !!g.myTurn;
   }
   function chime() {
@@ -151,6 +152,8 @@
     const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass'
       : g.type === 'president' && g.phase === 'swapping' ? 'Pick cards to give back'
       : g.type === 'pictionary' ? 'Pick a word to draw!'
+      : g.type === 'chess' && g.undoRequest && g.undoRequest.by !== me ? 'Take-back request'
+      : g.type === 'chess' && g.drawOffer && g.drawOffer !== me ? 'Draw offered'
       : g.type === 'balderdash' ? (g.phase === 'writing' ? 'Write a fake definition!' : 'Time to vote!') : 'Your turn!';
     const el = $('turnAlert');
     el.textContent = text;
@@ -245,6 +248,8 @@
     else if (game.type === 'taboo') main.appendChild(renderTaboo());
     else if (game.type === 'balderdash') main.appendChild(renderBalderdash());
     else if (game.type === 'pictionary') main.appendChild(renderPictionary());
+    else if (game.type === 'mancala') main.appendChild(renderMancala());
+    else if (game.type === 'chess') main.appendChild(renderChess());
   }
 
   function renderHome() {
@@ -303,6 +308,7 @@
         h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
         h('span', { class: 'chip' }, '👑 President · 3–7 players'),
         h('span', { class: 'chip' }, '🚂 Mexican Train · 2–8 players'),
+        h('span', { class: 'chip' }, '🫘 Mancala · 2 players'),
         h('span', { class: 'chip' }, '♣️ Texas Hold ’Em · 2–9 players'),
         h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
         h('span', { class: 'chip' }, '🤐 Taboo · 4–12 players'),
@@ -411,7 +417,7 @@
   }
 
   const GAME_GROUPS = [
-    ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
+    ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mancala', 'chess', 'mexicantrain']],
     ['Word games', ['jacktionary', 'taboo', 'balderdash', 'pictionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
@@ -429,6 +435,8 @@
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
     spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
     holdem: { emoji: '♣️', title: 'Texas Hold ’Em', min: 2, max: 9, desc: 'Poker with pretend chips: two cards each, five shared cards, bet, bluff and take the pot. 2–9 players.' },
+    chess: { emoji: '♟️', title: 'Chess', min: 2, max: 2, desc: 'The classic. Tap a piece to see where it can go. It’s a casual game, so you can take back a move. 2 players (or you vs. a bot).' },
+    mancala: { emoji: '🫘', title: 'Mancala', min: 2, max: 2, desc: 'Sow seeds around the board, grab extra turns and capture your opponent’s seeds. 2 players (or you vs. a bot).' },
     mexicantrain: { emoji: '🚂', title: 'Mexican Train', min: 2, max: 8, desc: 'Dominoes! Build your own train from the engine double — and use the shared Mexican Train. Lowest score wins. 2–8 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
@@ -605,6 +613,23 @@
         h('div', { class: 'field' }, h('label', null, 'Blinds go up'), upSel),
         h('div', { class: 'wait-note' }, 'Pretend chips only. Two cards each, five shared cards (flop, turn, river). Best 5-card hand wins — or be the last one who hasn’t folded.'));
     }
+    if (room.gameType === 'chess') {
+      const uSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { undo: e.target.value } }) },
+        h('option', { value: 'ask' }, 'Allowed (casual)'),
+        h('option', { value: 'off' }, 'Off (no take-backs)'));
+      uSel.value = room.options.undo === 'off' ? 'off' : 'ask';
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Undo a move'), uSel),
+        h('div', { class: 'wait-note' }, 'Colors are picked at random (you can swap before the first move). Tap a piece, then tap where it should go. Undo against a bot is instant; against a person, they’re asked first.'));
+    }
+    if (room.gameType === 'mancala') {
+      const sSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { seeds: parseInt(e.target.value, 10) } }) },
+        [3, 4, 5, 6].map((x) => h('option', { value: x }, `${x} seeds in each pit${x === 4 ? ' (classic)' : x === 3 ? ' (quick)' : ''}`)));
+      sSel.value = String(room.options.seeds || 4);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Starting seeds'), sSel),
+        h('div', { class: 'wait-note' }, 'Pick up a pit and sow its seeds counterclockwise, one per pit. Land in your store: go again. Land in your own empty pit: capture the seeds across from it. Most seeds in your store at the end wins.'));
+    }
     if (room.gameType === 'mexicantrain') {
       const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: parseInt(e.target.value, 10) } }) },
         h('option', { value: 13 }, 'Full game — 13 rounds (12-12 down to 0-0)'),
@@ -739,6 +764,8 @@
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'chess') { const ci = game.order.indexOf(id); if (ci >= 0) score = ci === 0 ? '♔ White' : '♚ Black'; }
+      if (game && game.type === 'mancala') { const sd = game.order.indexOf(id); if (sd >= 0) score = String(game.board[sd === 0 ? 6 : 13]); }
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'pictionary') { if (game.opts.mode === 'teams') { const t = game.teams.A.includes(id) ? 'A' : game.teams.B.includes(id) ? 'B' : null; if (t) score = `${t === 'A' ? '🔵' : '🟠'} ${game.teamScores[t]}`; } else if (id in game.scores) score = String(game.scores[id]); }
       if (game && game.type === 'balderdash' && id in game.scores) score = String(game.scores[id]);
@@ -1519,6 +1546,22 @@
         ['Hands, best to worst', ['Straight flush · Four of a kind · Full house · Flush · Straight · Three of a kind · Two pair · Pair · High card']],
         o.blindsUp ? ['Blinds', [`The blinds go up every ${o.blindsUp} hands, so the game keeps moving.`]] : null,
       ].filter(Boolean);
+      case 'chess': return [
+        ['Goal', ['Checkmate the other king: put it in check (under attack) so it has no way to escape.']],
+        ['Moving', ['Tap one of your pieces — dots show where it can go — then tap a square. Tap the piece again to put it back.', 'White moves first. The last move is highlighted, and a king in check glows red.', 'Only legal moves are shown, so you can’t accidentally leave your king in check.']],
+        ['The pieces', ['♙ Pawn: one square forward (two on its first move), captures diagonally. Reach the far side and it becomes a queen (or another piece you pick).', '♘ Knight: an L shape, and it can jump over pieces. ♗ Bishop: diagonally. ♖ Rook: straight lines. ♕ Queen: any straight line or diagonal. ♔ King: one square any way.']],
+        ['Special moves', ['Castling: move the king two squares toward a rook and the rook hops over — only if neither has moved, nothing is between them, and the king isn’t in, through, or into check.', 'En passant: if a pawn moves two squares and lands beside your pawn, your pawn can capture it as if it had moved one — but only right away.']],
+        o.undo === 'off' ? ['Undo', ['Undo is turned off for this game.']] : ['Undo', ['Press ↩️ Undo to take back your last move. If your opponent already replied, both moves go back so it’s your turn again.', 'Against a bot it happens right away. Against a person, they’re asked first.']],
+        ['Draws', ['Stalemate (the player to move has no legal move but isn’t in check), not enough pieces to checkmate, the same position three times, or 50 moves each with no capture or pawn move. You can also offer a draw.']],
+      ];
+      case 'mancala': return [
+        ['Goal', ['Have the most seeds in your store (the big pit on your right) when the game ends.']],
+        ['The board', [`Each player has the 6 pits on their side (yours are along the bottom) and a store. Every pit starts with ${o.seeds || 4} seeds.`]],
+        ['Your turn', ['Tap one of your pits that has seeds. They’re picked up and dropped one at a time into the next pits, going counterclockwise (to the right along your side, then around).', 'You drop seeds into your own store, but you skip your opponent’s store.']],
+        ['Extra turn', ['If your last seed lands in your store, take another turn!']],
+        ['Capture', ['If your last seed lands in one of YOUR empty pits, and the pit straight across has seeds, you capture them all — plus your last seed — into your store.']],
+        ['Game over', ['When either player’s six pits are all empty, the game ends. The other player adds whatever is left on their side to their store. Most seeds wins.']],
+      ];
       case 'mexicantrain': return [
         ['Goal', [`Have the fewest dots left in your hand at the end of each round. After ${o.rounds || 13} rounds, the lowest total wins.`]],
         ['Setup', ['Each round starts from an engine double in the middle: 12-12 first, then 11-11, and so on.', 'Everyone has their own train, and there’s one shared Mexican Train. They all start from the engine’s number.']],
@@ -2573,6 +2616,229 @@
         h('table', { class: 'simple' }, h('tbody', null, sorted.map((id, i) => h('tr', null,
           h('td', null, `${i + 1}.`), h('td', null, nameOf(id)),
           h('td', null, g.opts.mode === 'rebuy' ? `${net(id) >= 0 ? '+' : ''}${chipsTxt(net(id))}` : `🪙 ${chipsTxt(g.stacks[id])}`))))),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    return wrap;
+  }
+
+  // ---------- Mancala ----------
+  const MC_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#ec407a'];
+  // ---------- Chess ----------
+  let csSel = null; // square name of the piece I've picked up
+  let csPromo = null; // { from, to } waiting for a promotion choice
+  let csFen = '';
+  const CS_GLYPH = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
+  const csName = (i) => 'abcdefgh'[i & 7] + ((i >> 3) + 1);
+  function renderChess() {
+    const g = game;
+    if (g.fen !== csFen) { csFen = g.fen; csSel = null; csPromo = null; }
+    const flip = g.myColor === 'b';
+    const pieceEl = (p, extra) => h('span', { class: `cs-piece ${p === p.toUpperCase() ? 'w' : 'b'} ${extra || ''}` }, CS_GLYPH[p.toUpperCase()] + '︎');
+    const targets = csSel ? g.legal.filter((m) => m.from === csSel) : [];
+    const canMove = g.myTurn && !g.undoRequest;
+    const tryMove = (from, to) => {
+      const opts = g.legal.filter((m) => m.from === from && m.to === to);
+      if (!opts.length) return false;
+      if (opts.length > 1) { csPromo = { from, to }; render(); return true; }
+      csSel = null;
+      act({ type: 'move', from, to });
+      return true;
+    };
+    const tap = (sq, piece) => {
+      if (!canMove) return;
+      if (csSel && csSel !== sq && tryMove(csSel, sq)) return;
+      const mine = piece && (piece === piece.toUpperCase() ? 'w' : 'b') === g.myColor;
+      csSel = mine && csSel !== sq && g.legal.some((m) => m.from === sq) ? sq : null;
+      csPromo = null;
+      render();
+    };
+    const squares = [];
+    for (let r = 7; r >= 0; r--) {
+      for (let f = 0; f < 8; f++) {
+        const rank = flip ? 7 - r : r;
+        const file = flip ? 7 - f : f;
+        const i = rank * 8 + file;
+        const sq = csName(i);
+        const p = g.board[i];
+        const t = targets.find((m) => m.to === sq);
+        const cls = ['cs-sq', (rank + file) % 2 ? 'light' : 'dark'];
+        if (g.lastMove && (g.lastMove.from === sq || g.lastMove.to === sq)) cls.push('last');
+        if (csSel === sq) cls.push('sel');
+        if (g.checkSquare === sq) cls.push('check');
+        if (t) cls.push(p ? 'cs-take' : 'cs-to');
+        const kids = [];
+        if (f === 0) kids.push(h('span', { class: 'cs-coord rank' }, String(rank + 1)));
+        if (r === 0) kids.push(h('span', { class: 'cs-coord file' }, 'abcdefgh'[file]));
+        if (p) kids.push(pieceEl(p));
+        squares.push(h('div', { class: cls.join(' '), onclick: () => tap(sq, p), 'aria-label': sq }, kids));
+      }
+    }
+    const boardEl = h('div', { class: `cs-board ${canMove ? 'live' : ''}` }, squares);
+
+    // Captured pieces: show what each side has taken, plus who's ahead
+    const val = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+    const takenBy = (c) => g.captured.filter((x) => (x === x.toUpperCase() ? 'w' : 'b') !== c).sort((a, b) => val[b.toUpperCase()] - val[a.toUpperCase()]);
+    const pts = (c) => takenBy(c).reduce((n, x) => n + val[x.toUpperCase()], 0);
+    const pidOf = (c) => g.order[c === 'w' ? 0 : 1];
+    const bar = (c) => {
+      const pid = pidOf(c);
+      const lead = pts(c) - pts(c === 'w' ? 'b' : 'w');
+      const turn = !g.finished && g.turn === c;
+      return h('div', { class: `cs-bar ${turn ? 'turn' : ''}` },
+        h('span', { class: 'dot', style: { background: player(pid).color } }),
+        h('b', null, pid === me ? 'You' : nameOf(pid)), h('span', { class: 'cs-side' }, c === 'w' ? ' (White)' : ' (Black)'),
+        h('span', { class: 'cs-taken' }, takenBy(c).map((x) => pieceEl(x, 'small')), lead > 0 ? h('span', { class: 'cs-lead' }, `+${lead}`) : null));
+    };
+    const myC = g.myColor || 'w';
+    const theirC = myC === 'w' ? 'b' : 'w';
+
+    // Status line
+    let msg = null;
+    const opp = g.order.find((x) => x !== me);
+    const oppIsBot = opp && player(opp).bot;
+    if (g.finished) msg = null;
+    else if (g.undoRequest && g.undoRequest.by === me) msg = `Waiting for ${nameOf(opp)} to say yes to the take-back…`;
+    else if (g.myTurn) msg = g.checkSquare ? '⚠️ You’re in check! Your turn.' : csSel ? 'Tap a highlighted square (or the piece again to put it back).' : 'Your turn — tap a piece.';
+    else if (g.current) msg = `${nameOf(g.current)} is thinking…`;
+
+    // Questions for me
+    let ask = null;
+    if (!g.finished && g.undoRequest && g.undoRequest.by !== me && g.myColor) {
+      ask = h('div', { class: 'cs-ask' }, `${nameOf(g.undoRequest.by)} wants to take back ${g.undoRequest.plies === 2 ? 'their move (and yours)' : 'their last move'}.`,
+        h('button', { class: 'btn primary small', onclick: () => act({ type: 'acceptUndo' }) }, 'OK'),
+        h('button', { class: 'btn small', onclick: () => act({ type: 'declineUndo' }) }, 'No'));
+    } else if (!g.finished && g.drawOffer && g.drawOffer !== me && g.myColor) {
+      ask = h('div', { class: 'cs-ask' }, `${nameOf(g.drawOffer)} offers a draw.`,
+        h('button', { class: 'btn primary small', onclick: () => act({ type: 'acceptDraw' }) }, 'Accept'),
+        h('button', { class: 'btn small', onclick: () => act({ type: 'declineDraw' }) }, 'Keep playing'));
+    }
+    const promo = csPromo ? h('div', { class: 'cs-promo' }, h('span', null, 'Promote to:'),
+      ['Q', 'R', 'B', 'N'].map((k) => h('button', { class: 'btn', onclick: () => { const m = csPromo; csPromo = null; csSel = null; act({ type: 'move', from: m.from, to: m.to, promotion: k }); } },
+        pieceEl(g.myColor === 'w' ? k : k.toLowerCase()))),
+      h('button', { class: 'btn small', onclick: () => { csPromo = null; render(); } }, 'Cancel')) : null;
+
+    const buttons = g.myColor && !g.finished ? h('div', { class: 'cs-buttons' },
+      g.opts.undo !== 'off' ? h('button', { class: 'btn', disabled: !g.canUndo, title: oppIsBot ? 'Take back your last move' : 'Ask to take back your last move', onclick: () => act({ type: 'undo' }) }, oppIsBot ? '↩️ Undo' : '↩️ Ask to undo') : null,
+      g.undoRequest && g.undoRequest.by === me ? h('button', { class: 'btn small', onclick: () => act({ type: 'cancelUndo' }) }, 'Never mind') : null,
+      g.canSwap ? h('button', { class: 'btn', onclick: () => act({ type: 'swap' }) }, '🔄 Swap colors') : null,
+      !g.drawOffer && g.moves.length >= 2 ? h('button', { class: 'btn', onclick: () => act({ type: 'offerDraw' }) }, '🤝 Offer draw') : null,
+      g.drawOffer === me ? h('span', { class: 'wait-note' }, 'Draw offered…') : null,
+      h('button', { class: 'btn danger', onclick: () => { if (confirm('Resign this game?')) act({ type: 'resign' }); } }, '🏳️ Resign')) : null;
+
+    const movePairs = [];
+    for (let i = 0; i < g.moves.length; i += 2) movePairs.push(h('li', null, h('span', { class: 'cs-mn' }, `${i / 2 + 1}.`), ` ${g.moves[i]}`, g.moves[i + 1] ? `  ${g.moves[i + 1]}` : ''));
+    const list = h('ol', { class: 'cs-moves' }, movePairs.length ? movePairs : h('li', { class: 'wait-note' }, 'No moves yet.'));
+    setTimeout(() => { list.scrollTop = list.scrollHeight; }, 0);
+
+    const side = h('div', { class: 'cs-sidebar' },
+      h('div', { class: 'cs-head' }, 'Moves'), list,
+      (g.log || []).length ? h('div', { class: 'cs-log' }, g.log.map((l) => h('div', null, l))) : null,
+      buttons, hostBar());
+    const main = h('div', { class: 'cs-main' }, bar(theirC), boardEl, bar(myC), promo, ask, msg ? h('div', { class: 'table-msg' }, msg) : null);
+    const wrap = h('div', { class: 'cs' }, main, side);
+    if (g.finished) {
+      const names = (g.winners || []).map(nameOf);
+      const title = g.aborted ? 'Game ended' : names.length > 1 ? 'It’s a draw' : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, names.length > 1 ? '🤝' : '🏆'), h('h2', null, title)),
+        h('p', { class: 'tb-final' }, g.result || ''),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    return wrap;
+  }
+
+  let mcSeen = 0;
+  let mcAnim = null; // { board, path, i, active, timer }
+  function mcSeeds(n, key, big) {
+    // Seeds scattered in the pit (the same spots every time for the same pit)
+    const shown = Math.min(n, big ? 36 : 18);
+    const out = [];
+    let x = (key * 9301 + 49297) % 233280;
+    const rnd = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; };
+    for (let k = 0; k < shown; k++) {
+      const ang = rnd() * Math.PI * 2;
+      const r = Math.sqrt(rnd()) * (big ? 34 : 30);
+      out.push(h('span', { class: 'mc-seed', style: { left: `calc(50% + ${Math.cos(ang) * r * (big ? 0.6 : 1)}%)`, top: `calc(50% + ${Math.sin(ang) * r}%)`, background: MC_COLORS[(key * 7 + k) % MC_COLORS.length] } }));
+    }
+    return out;
+  }
+  function renderMancala() {
+    const g = game;
+    const lm = g.lastMove;
+    // Animate the newest move: seeds drop one pit at a time
+    if (lm && lm.no !== mcSeen) {
+      mcSeen = lm.no;
+      if (mcAnim && mcAnim.timer) clearInterval(mcAnim.timer);
+      const start = [...lm.before];
+      start[lm.pit] = 0;
+      const step = Math.max(70, Math.min(170, 1100 / Math.max(1, lm.path.length)));
+      mcAnim = { board: start, path: lm.path, i: 0, active: null };
+      mcAnim.timer = setInterval(() => {
+        if (!mcAnim) return;
+        if (mcAnim.i >= mcAnim.path.length) { clearInterval(mcAnim.timer); mcAnim = null; render(); return; }
+        const at = mcAnim.path[mcAnim.i++];
+        mcAnim.board[at] += 1;
+        mcAnim.active = at;
+        render();
+      }, step);
+    }
+    const board = mcAnim ? mcAnim.board : g.board;
+    const animating = !!mcAnim;
+    const side = g.mySide >= 0 ? g.mySide : 0;
+    const other = 1 - side;
+    const pits = (sd) => (sd === 0 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12]);
+    const store = (sd) => (sd === 0 ? 6 : 13);
+    const pidOf = (sd) => g.order[sd];
+    const canPlay = g.myTurn && !animating;
+
+    const pitEl = (i) => {
+      const playable = canPlay && g.legal.includes(i);
+      const capt = !animating && lm && lm.capture && (lm.capture.pit === i || lm.capture.from === i);
+      return h(playable ? 'button' : 'div', {
+          class: `mc-pit ${playable ? 'ok' : ''} ${mcAnim && mcAnim.active === i ? 'hit' : ''} ${!animating && lm && lm.pit === i ? 'from' : ''} ${capt ? 'capt' : ''}`,
+          onclick: playable ? () => act({ type: 'sow', pit: i }) : undefined,
+          'aria-label': `Pit with ${board[i]} seeds`,
+        },
+        h('div', { class: 'mc-seeds' }, mcSeeds(board[i], i, false)),
+        h('span', { class: 'mc-count' }, String(board[i])));
+    };
+    const storeEl = (sd) => h('div', { class: `mc-store ${mcAnim && mcAnim.active === store(sd) ? 'hit' : ''}` },
+      h('div', { class: 'mc-seeds' }, mcSeeds(board[store(sd)], store(sd) + 50, true)),
+      h('span', { class: 'mc-count big' }, String(board[store(sd)])),
+      h('span', { class: 'mc-store-name' }, pidOf(sd) === me ? 'Your store' : `${nameOf(pidOf(sd))}’s store`));
+
+    const topRow = [...pits(other)].reverse();
+    const bottomRow = pits(side);
+    const boardEl = h('div', { class: 'mc-board' },
+      storeEl(other),
+      h('div', { class: 'mc-rows' },
+        h('div', { class: 'mc-row' }, topRow.map(pitEl)),
+        h('div', { class: 'mc-row' }, bottomRow.map(pitEl))),
+      storeEl(side));
+
+    const labelTop = h('div', { class: `mc-label ${g.current === pidOf(other) ? 'turn' : ''}` }, h('span', { class: 'dot', style: { background: player(pidOf(other)).color } }), pidOf(other) === me ? 'You' : nameOf(pidOf(other)),
+      h('span', { class: 'mc-h' }, ' — top row, sows ←'), h('span', { class: 'mc-v' }, ' — right side, sows ↑'));
+    const labelBottom = h('div', { class: `mc-label ${g.current === pidOf(side) ? 'turn' : ''}` }, h('span', { class: 'dot', style: { background: player(pidOf(side)).color } }), g.mySide >= 0 ? 'You' : nameOf(pidOf(side)),
+      h('span', { class: 'mc-h' }, ' — bottom row, sows →'), h('span', { class: 'mc-v' }, ' — left side, sows ↓'));
+
+    let msg;
+    if (g.finished) msg = null;
+    else if (animating) msg = 'Sowing…';
+    else if (g.myTurn) msg = lm && lm.extra && lm.by === me ? '🎉 Another turn! Pick a pit.' : 'Your turn — tap one of your pits.';
+    else msg = lm && lm.extra && lm.by === g.current ? `${nameOf(g.current)} gets another turn…` : `${nameOf(g.current)}'s turn`;
+    const event = !animating && lm && lm.capture ? h('div', { class: 'mc-event' }, `💥 ${lm.by === me ? 'You' : nameOf(lm.by)} captured ${lm.capture.seeds} seeds!`) : null;
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, `${g.opts.seeds} seeds per pit`),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+    const table = h('div', { class: 'table mc-table' }, h('div', { class: 'mc-labels' }, labelTop), boardEl, labelBottom, event, msg ? h('div', { class: 'table-msg', style: { fontSize: '1.1rem' } }, msg) : null);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.finished && !animating) {
+      const names = (g.winners || []).map(nameOf);
+      const title = g.aborted ? 'Game ended' : names.length > 1 ? 'It’s a tie!' : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)),
+        h('p', { class: 'tb-final' }, `${nameOf(g.order[0])} ${g.board[6]} — ${g.board[13]} ${nameOf(g.order[1])}`),
         h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
     }
     return wrap;

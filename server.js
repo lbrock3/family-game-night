@@ -28,6 +28,8 @@ const GAMES = {
   taboo: require('./games/taboo'),
   balderdash: require('./games/balderdash'),
   pictionary: require('./games/pictionary'),
+  mancala: require('./games/mancala'),
+  chess: require('./games/chess'),
 };
 const MAX_ROOM = 10;
 
