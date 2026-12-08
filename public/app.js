@@ -2597,21 +2597,23 @@
       const setTo = (v) => { hzRaise = Math.max(a.minTo, Math.min(a.maxTo, Math.round(v))); render(); };
       const potAfterCall = g.pot + a.toCall;
       const verb = a.isBet ? 'Bet' : 'Raise to';
+      const raiseLabel = () => (hzRaise >= a.maxTo ? `All-in 🪙 ${chipsTxt(a.maxTo)}` : `${verb} 🪙 ${chipsTxt(hzRaise)}`);
+      // All the buttons that act sit in one row at the top, and the panel sticks to the bottom
+      // of the screen, so Bet / Raise is always visible without scrolling.
       panel = h('div', { class: 'bid-panel hz-actions' },
-        h('div', { class: 'bid-buttons' },
+        h('div', { class: 'bid-buttons hz-main' },
           a.toCall > 0 ? h('button', { class: 'btn danger', onclick: () => act({ type: 'fold' }) }, 'Fold') : null,
           a.canCheck ? h('button', { class: 'btn', onclick: () => act({ type: 'check' }) }, 'Check')
-            : h('button', { class: 'btn good', onclick: () => act({ type: 'call' }) }, a.toCall >= g.stacks[me] ? `Call all-in 🪙 ${chipsTxt(a.toCall)}` : `Call 🪙 ${chipsTxt(a.toCall)}`)),
+            : h('button', { class: 'btn good', onclick: () => act({ type: 'call' }) }, a.toCall >= g.stacks[me] ? `Call all-in 🪙 ${chipsTxt(a.toCall)}` : `Call 🪙 ${chipsTxt(a.toCall)}`),
+          a.canRaise ? h('button', { id: 'hzRaiseBtn', class: 'btn primary', onclick: () => act({ type: 'raise', to: hzRaise }) }, raiseLabel()) : null),
         a.canRaise ? h('div', { class: 'hz-raise' },
           h('div', { class: 'hz-quick' },
             h('button', { class: 'btn small quiet', onclick: () => setTo(a.minTo) }, 'Min'),
             h('button', { class: 'btn small quiet', onclick: () => setTo(current + potAfterCall / 2) }, '½ pot'),
             h('button', { class: 'btn small quiet', onclick: () => setTo(current + potAfterCall) }, 'Pot'),
             h('button', { class: 'btn small quiet', onclick: () => setTo(a.maxTo) }, 'All-in')),
-          a.maxTo > a.minTo ? h('input', { type: 'range', class: 'hz-slider', min: a.minTo, max: a.maxTo, step: Math.max(1, Math.round(g.blinds.bb / 2)), value: hzRaise,
-            oninput: (e) => { hzRaise = Number(e.target.value); const b = document.getElementById('hzRaiseBtn'); if (b) b.textContent = hzRaise >= a.maxTo ? `All-in 🪙 ${chipsTxt(a.maxTo)}` : `${verb} 🪙 ${chipsTxt(hzRaise)}`; } }) : null,
-          h('button', { id: 'hzRaiseBtn', class: 'btn primary', onclick: () => act({ type: 'raise', to: hzRaise }) },
-            hzRaise >= a.maxTo ? `All-in 🪙 ${chipsTxt(a.maxTo)}` : `${verb} 🪙 ${chipsTxt(hzRaise)}`)) : null);
+          a.maxTo > a.minTo ? h('input', { type: 'range', class: 'hz-slider', min: a.minTo, max: a.maxTo, step: Math.max(1, Math.round(g.blinds.bb / 2)), value: hzRaise, 'aria-label': 'Bet amount',
+            oninput: (e) => { hzRaise = Number(e.target.value); const b = document.getElementById('hzRaiseBtn'); if (b) b.textContent = raiseLabel(); } }) : null) : null);
     }
 
     let mine;
@@ -2633,7 +2635,7 @@
     } else mine = h('div', { class: 'spectator-note' }, "You're watching this game.");
 
     const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-2).map((l) => h('div', null, l))) : null;
-    const table = h('div', { class: 'table hz-table' }, seats, h('div', { class: 'hz-middle' }, board, potPill), results, logBox, mine, panel);
+    const table = h('div', { class: 'table hz-table' }, seats, h('div', { class: 'hz-middle' }, board, potPill), results, logBox, h('div', { class: `hz-bottom ${panel ? 'acting' : ''}` }, mine, panel));
     const wrap = h('div', { class: 'oh' }, info, table);
     if (g.finished) {
       const net = (id) => g.stacks[id] - g.opts.chips * (1 + (g.rebuys[id] || 0));
