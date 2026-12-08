@@ -207,7 +207,24 @@
   }
 
   // ---------- Rendering ----------
+  // Redrawing replaces the whole screen, which would jump back to the top. Keep the scroll
+  // position (of the game area and of the page) as long as we're still on the same screen,
+  // so e.g. adding several bots in the lobby doesn't scroll away from the bot buttons.
+  let lastScreen = '';
   function render() {
+    const screen = !(room && currentCode) ? 'home' : game ? `game:${game.type}` : 'lobby';
+    const mainEl = $('main');
+    const keep = screen === lastScreen;
+    const mainTop = mainEl.scrollTop;
+    const pageTop = window.scrollY;
+    lastScreen = screen;
+    renderScreen();
+    if (keep) {
+      if (mainEl.scrollTop !== mainTop) mainEl.scrollTop = mainTop;
+      if (window.scrollY !== pageTop) window.scrollTo(0, pageTop);
+    }
+  }
+  function renderScreen() {
     const inRoom = !!(room && currentCode);
     $('topRoom').hidden = !inRoom;
     $('topVoice').hidden = !inRoom;
