@@ -1,9 +1,9 @@
-// Jacktionary — a crossword tile game (for Jackie). Server-authoritative rules:
+// Scrabble (code name 'jacktionary', so saved games keep working) — a crossword tile game. Server-authoritative rules:
 // - 15×15 board with double/triple letter and word squares; the first word covers the center star.
 // - 7 tiles each. 2–4 players use the standard 100-tile bag; 5–6 players get a bag and a half.
 // - On your turn: play tiles in one line that connect to the board, exchange tiles
 //   (only while the bag has at least 7), or pass.
-// - Every word formed is scored; using all 7 tiles is a JACKPOT: +50.
+// - Every word formed is scored; using all 7 tiles is a BINGO: +50.
 // - Word checking (host's choice):
 //     auto       words not in the dictionary are refused right away;
 //     challenge  any play is allowed; any other player may challenge it until the next
@@ -18,7 +18,7 @@ const { isWord } = require('./words');
 
 const meta = {
   id: 'jacktionary',
-  name: 'Jacktionary',
+  name: 'Scrabble',
   minPlayers: 2,
   maxPlayers: 6,
   defaultOptions: { check: 'auto', timer: 0 },
@@ -294,7 +294,7 @@ function handle(state, pid, action) {
       state.scoreless = 0;
       const wordList = ev.words.map((w) => w.word).join(', ');
       state.lastMove = { by: pid, kind: 'play', words: ev.words, score: ev.score, bingo: ev.bingo, cells: ev.cells.map((x) => [x.r, x.c]) };
-      log(state, `${nameOf(state, pid)} played ${wordList} for ${ev.score}${ev.bingo ? ' — 🎰 JACKPOT!' : ''}.`);
+      log(state, `${nameOf(state, pid)} played ${wordList} for ${ev.score}${ev.bingo ? ' — 🎉 BINGO!' : ''}.`);
       const wentOut = state.racks[pid].length === 0 && state.bag.length === 0;
       if (state.opts.check === 'challenge') {
         state.pending = { by: pid, move: state.moves, words: ev.words, score: ev.score, cells: ev.cells.map((x) => [x.r, x.c]), tiles: placedTiles, drawn, prevScoreless };

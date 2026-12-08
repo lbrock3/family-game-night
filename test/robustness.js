@@ -28,14 +28,14 @@ async function waitFor(fn, ms = 5000) {
 }
 
 (async () => {
-  // Jacktionary: the last word in a challenge game can't hang forever
+  // Scrabble: the last word in a challenge game can't hang forever
   const g = jk.create(['a', 'b'], { check: 'challenge', timer: 0 });
   g.phase = 'lastPlay'; g.pending = { by: 'a', words: [{ word: 'CAT', score: 5 }], cells: [] };
   assert.ok(jk.deadline(g) > Date.now() + 59000 && jk.deadline(g) < Date.now() + 61000);
   jk.timeout(g);
   assert.ok(g.finished);
   assert.deepStrictEqual(jk.evaluate(jk.create(['a', 'b']), 'a', [null]).error, 'Put some tiles on the board first.');
-  console.log('✓ Jacktionary: last-word window closes after a minute; bad tiles are refused');
+  console.log('✓ Scrabble: last-word window closes after a minute; bad tiles are refused');
 
   const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     env: { ...process.env, PORT: String(PORT), SAVE_DIR, DB_HOST: '' }, stdio: ['ignore', 'pipe', 'pipe'],

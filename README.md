@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -46,10 +46,10 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - **Calling Rummy** (host option, off by default): if someone discards a card that could have gone on a set on the table, everyone else sees a red **Rummy!** button. Whoever taps it first plays that card onto the set, so the next player can't pick it up. The chance lasts until the next player draws.
   - Tap cards to select them. Use **Lay down set**, tap a set on the table to add your selected cards to it, or use **Discard selected**.
 - **Rummy game length** (host picks in the lobby): play to 100, 250 or 500, or hand by hand, where we just count wins.
-- **Jacktionary** (named for Jackie): a crossword tile game for 2–6 players on a 15×15 board with double/triple letter and word squares.
+- **Scrabble**: a crossword tile game for 2–6 players on a 15×15 board with double/triple letter and word squares.
   - 7 tiles each. 2–4 players use the standard 100-tile bag. With 5–6 players the bag is one and a half times as big, so everyone gets enough turns.
   - Tap a tile, then a square, to lay it down. Tap a laid-down tile to take it back. Before you press **Play**, you see the words you're making and their score. **Shuffle**, **Recall**, **Exchange** (while 7+ tiles are left in the bag) and **Pass** are under the rack. Blank tiles ask which letter they should be.
-  - The first word covers the center ★. After that, words must connect, and every word formed scores. Using all 7 tiles in one turn is a **🎰 JACKPOT!** worth +50.
+  - The first word covers the center ★. After that, words must connect, and every word formed scores. Using all 7 tiles in one turn is a **🎉 BINGO!** worth +50.
   - The game ends when the bag is empty and someone uses their last tile (they get everyone else's leftover points, and everyone else loses theirs), or after a long stretch of turns where nobody scores.
   - Host options in the lobby:
     - **Word checking:** *Automatic* (words not in the dictionary can't be played, and the preview warns you first), or *Challenges* (any word can be played; anyone can tap **Challenge** before the next player moves. A bad word comes off the board; a wrong challenge costs the challenger their next turn).
@@ -103,7 +103,7 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
     - Hard counts cards in Hearts, Spades and Oh Hell.
     - Hard simulates rerolls in Yahtzee and weighs the risk of capture in Wahoo.
     - Hard saves its Aces and Kings in President until they'll win the pile.
-    - Hard keeps useful cards in Rummy and holds back blanks and S tiles in Jacktionary.
+    - Hard keeps useful cards in Rummy and holds back blanks and S tiles in Scrabble.
   - Uno and Wahoo are mostly luck, so the levels are closer there.
   - Bots say UNO (Easy sometimes forgets) and catch people who don't. They call Rummy, and in challenge games they challenge made-up words. They never play made-up words themselves.
   - In Spades, the host can pick their partner (a person or a bot) under **Your partner** in the lobby. On **Automatic**, people sit together as partners and bots fill the other seats (with no bots, teams are random).
@@ -189,7 +189,7 @@ See **GODADDY.md** for step-by-step instructions. It's included with GoDaddy Web
 - In Uno, a player who leaves mid-game drops out and the game goes on, as long as at least 2 players are left.
 - In Spades and Hearts, the game stops if a player leaves, since they need exactly 4.
 - In Rummy, a player who leaves drops out and the game goes on, as long as at least 2 players are left.
-- In Jacktionary, a player the host removes has their tiles go back into the bag, and the game goes on as long as at least 2 players are left.
+- In Scrabble, a player the host removes has their tiles go back into the bag, and the game goes on as long as at least 2 players are left.
 - In Wahoo, a player who leaves mid-game is removed with their marbles, and the game goes on as long as at least 2 players are left.
 - Rooms hold up to 10 people.
 - Tap the 💬 button on phones to open players and chat.
@@ -219,7 +219,7 @@ games/spades.js    Spades rules and scoring (summary at the top of the file)
 games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
-games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/jacktionary.js  Scrabble rules (the file keeps its old name so saved games still open) and scoring (summary at the top of the file)
 games/balderdash.js  Balderdash rules (summary at the top of the file); words in games/balderdash/words.txt
 games/taboo.js     Taboo rules (summary at the top of the file); cards in games/taboo/cards.txt
 games/spite.js     Spite and Malice rules (summary at the top of the file)
@@ -227,8 +227,8 @@ games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the t
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
 games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
 games/president.js President rules, swapping and scoring (summary at the top of the file)
-games/bots/        computer players for every game (Easy, Normal, Hard); Jacktionary's has a word-finder
-games/words/       the Jacktionary dictionary (ENABLE word list, compressed) and the blocked-word fingerprints
+games/bots/        computer players for every game (Easy, Normal, Hard); Scrabble's has a word-finder
+games/words/       the Scrabble dictionary (ENABLE word list, compressed) and the blocked-word fingerprints
 games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
@@ -236,7 +236,7 @@ test/saves.js      saving, restarting, resuming and seat claims: npm run test:sa
 test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem
-test/jacktionary.js  bots play Jacktionary in every mode, with the timer and a restart: npm run test:jacktionary
+test/jacktionary.js  bots play Scrabble in every mode, with the timer and a restart: npm run test:jacktionary
 test/robustness.js   throws malformed messages at every event and game; the server must stay up: npm run test:robustness
 test/bots.js         people and bots play every game over the network; bots pause, survive a restart: npm run test:bots
 test/bots-offline.js bot-only games of every game: every move legal, and Hard > Normal > Easy: node test/bots-offline.js

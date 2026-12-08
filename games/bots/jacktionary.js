@@ -1,4 +1,4 @@
-// Jacktionary bots. A real word-finder searches the board for every play its tiles can make
+// Scrabble bots. A real word-finder searches the board for every play its tiles can make
 // (across and down, through and alongside the words already there), then each level chooses:
 //   easy    a short, modest word (3 tiles or fewer, no blanks), picked loosely
 //   normal  its highest-scoring play, saving blank tiles for big scores

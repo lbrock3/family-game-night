@@ -305,7 +305,7 @@
         h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
         h('span', { class: 'chip' }, '🤐 Taboo · 4–12 players'),
         h('span', { class: 'chip' }, '📖 Balderdash · 3–10 players'),
-        h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
+        h('span', { class: 'chip' }, '🔤 Scrabble · 2–6 players')));
   }
 
   // ---------- Saved games (home screen) ----------
@@ -419,7 +419,7 @@
     hearts: { emoji: '♥️', title: 'Hearts', min: 4, max: 4, desc: 'Dodge the hearts and the Queen of Spades — lowest score wins. Exactly 4 players.' },
     spades: { emoji: '♠️', title: 'Spades', min: 4, max: 4, desc: 'Partners bid together and spades are always trump. Exactly 4 players.' },
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
-    jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
+    jacktionary: { emoji: '🔤', title: 'Scrabble', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles. 2–6 players.' },
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
@@ -1190,7 +1190,7 @@
   }
 
   // ---------- How to play ----------
-  // ---------- Jacktionary ----------
+  // ---------- Scrabble (internally 'jacktionary', so older saved games still open) ----------
   // Tiles you've put on the board this turn live only on your screen until you press Play.
   const jk = { placed: [], sel: null, order: [], exchange: null, preview: null, seq: 0, blankFor: null, moves: -1, timer: null };
   const PREM_LABEL = { TW: '3W', DW: '2W', TL: '3L', DL: '2L' };
@@ -1342,7 +1342,7 @@
         if (!pv) preview = h('div', { class: 'jk-preview muted' }, '…');
         else if (pv.error) preview = h('div', { class: 'jk-preview muted' }, pv.error);
         else if (pv.invalid && pv.invalid.length) preview = h('div', { class: 'jk-preview bad' }, `✗ ${pv.invalid.join(', ')} ${pv.invalid.length === 1 ? "isn't a word" : "aren't words"}`);
-        else preview = h('div', { class: 'jk-preview good' }, `${pv.words.map((w) => w.word).join(' + ')} = ${pv.score} points${pv.bingo ? ' 🎰 JACKPOT!' : ''}`);
+        else preview = h('div', { class: 'jk-preview good' }, `${pv.words.map((w) => w.word).join(' + ')} = ${pv.score} points${pv.bingo ? ' 🎉 BINGO!' : ''}`);
       }
       const canPlay = myTurn && jk.placed.length && jk.preview && !jk.preview.error && !(jk.preview.invalid && jk.preview.invalid.length);
       const controls = jk.exchange
@@ -1524,7 +1524,7 @@
       case 'jacktionary': return [
         ['Goal', ['Score the most points by building words on the board, crossword-style.']],
         ['Your turn', ['Tap a tile on your rack, then tap a square to put it there. Tap a tile on the board to take it back.', 'Put all your tiles in one straight line, across or down. They must connect to the tiles already on the board, and every group of 2+ letters they touch must be a word.', 'The first word must cover the center ★.', 'The score shows before you press Play. Then you draw back up to 7 tiles.', 'Instead of playing you can Exchange tiles (while 7+ are left in the bag) or Pass.']],
-        ['Scoring', ['Each letter shows its points. Blank tiles can be any letter but score 0.', 'Colored squares: 2L / 3L = double / triple that letter. 2W / 3W (and the ★) = double / triple the whole word. They only count the turn a tile is placed on them.', 'Every word you make or add to scores — words that cross count too.', 'Use all 7 tiles in one turn: 🎰 JACKPOT! +50.']],
+        ['Scoring', ['Each letter shows its points. Blank tiles can be any letter but score 0.', 'Colored squares: 2L / 3L = double / triple that letter. 2W / 3W (and the ★) = double / triple the whole word. They only count the turn a tile is placed on them.', 'Every word you make or add to scores — words that cross count too.', 'Use all 7 tiles in one turn: 🎉 BINGO! +50.']],
         [o.check === 'challenge' ? 'Challenges' : 'Word checking', o.check === 'challenge'
           ? ['Any word can be played. If you think one isn\'t real, tap Challenge before the next player moves.', 'If it\'s not in the dictionary, the tiles come off the board and score nothing.', 'If it is a real word, the challenger loses their next turn.']
           : ['Words are checked against the dictionary as you play, so a made-up word can\'t be played. The preview tells you before you press Play.']],

@@ -8,7 +8,7 @@ const os = require('os');
 const assert = require('assert');
 const { io } = require('socket.io-client');
 const bots = require('../games/bots');
-const GAME_NAMES = { yahtzee: 'Yahtzee', ohhell: 'Oh Hell', uno: 'Uno', wahoo: 'Wahoo', rummy: 'Rummy', jacktionary: 'Jacktionary', spades: 'Spades', hearts: 'Hearts', president: 'President', mexicantrain: 'Mexican Train', holdem: "Texas Hold 'Em", spite: 'Spite and Malice' };
+const GAME_NAMES = { yahtzee: 'Yahtzee', ohhell: 'Oh Hell', uno: 'Uno', wahoo: 'Wahoo', rummy: 'Rummy', jacktionary: 'Scrabble', spades: 'Spades', hearts: 'Hearts', president: 'President', mexicantrain: 'Mexican Train', holdem: "Texas Hold 'Em", spite: 'Spite and Malice' };
 
 const PORT = 8113;
 const URL = `http://localhost:${PORT}`;

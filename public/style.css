@@ -659,7 +659,7 @@ main { container-type: inline-size; container-name: gamearea; }
 .brand.in-game { color: var(--accent); }
 @media (max-width: 860px) { .brand.in-game { font-size: 1.15rem; } }
 
-/* ---------- Jacktionary ---------- */
+/* ---------- Scrabble ---------- */
 .jk-main { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
 .jk-play { display: flex; flex-direction: column; gap: 12px; align-items: center; min-width: 0; }
 .jk-msg { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-size: 1.3rem; text-align: center; }

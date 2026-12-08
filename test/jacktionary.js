@@ -1,4 +1,4 @@
-// Jacktionary over the network: bots play full games (automatic and challenge word
+// Scrabble over the network: bots play full games (automatic and challenge word
 // checking), use the turn timer, and reopen a saved game part-way through.
 // Run: node test/jacktionary.js
 const { spawn } = require('child_process');
@@ -164,7 +164,7 @@ async function playGame(players, options, { restartAt = null, expect } = {}) {
   assert.ok(g.finished);
   assert.ok(g.winners.length >= 1);
   if (expect) expect(g, stats);
-  console.log(`✓ Jacktionary ${players.length}p, ${options.check}${options.timer ? `, timer ${options.timer}s` : ''}: ${turns} turns`, JSON.stringify(stats), 'scores', g.order.map((id) => g.scores[id]).join(', '), g.outBy ? '(someone went out)' : '(ended by passes)');
+  console.log(`✓ Scrabble ${players.length}p, ${options.check}${options.timer ? `, timer ${options.timer}s` : ''}: ${turns} turns`, JSON.stringify(stats), 'scores', g.order.map((id) => g.scores[id]).join(', '), g.outBy ? '(someone went out)' : '(ended by passes)');
   await host.emit('endGame');
   return players;
 }
@@ -211,6 +211,6 @@ async function playGame(players, options, { restartAt = null, expect } = {}) {
   players.forEach((c) => c.s.close());
   await stopServer();
   fs.rmSync(SAVE_DIR, { recursive: true, force: true });
-  console.log('\nJacktionary tests passed.');
+  console.log('\nScrabble tests passed.');
   process.exit(0);
 })().catch(async (e) => { console.error('TEST FAILED', e); try { server.kill('SIGKILL'); } catch { /* */ } process.exit(1); });

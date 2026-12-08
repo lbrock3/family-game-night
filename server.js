@@ -234,7 +234,7 @@ function restoreRoom(site, code) {
 }
 
 // ---------- Turn timers ----------
-// Games with a turn timer (Jacktionary) tell the server when the current turn ends.
+// Games with a turn timer (Scrabble) tell the server when the current turn ends.
 // The clock only runs while someone is in the room, so a saved game doesn't time out overnight.
 function scheduleDeadline(room) {
   clearTimeout(room.turnTimer);

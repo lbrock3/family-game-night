@@ -1,4 +1,4 @@
-// The Jacktionary word list: ENABLE (public domain, ~168,000 words), plus QI, ZA, OK and EW.
+// The Scrabble word list: ENABLE (public domain, ~168,000 words), plus QI, ZA, OK and EW.
 // ENABLE still contains slurs, which the family editions of word-game dictionaries removed.
 // Those are taken out here. blocked.sha256 lists them only as SHA-256 fingerprints, so the
 // words themselves don't appear anywhere in this project.
