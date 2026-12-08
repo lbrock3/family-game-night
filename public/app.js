@@ -149,7 +149,8 @@
   let titleTimer = null;
   function alertTurn(g) {
     const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass'
-      : g.type === 'president' && g.phase === 'swapping' ? 'Pick cards to give back' : 'Your turn!';
+      : g.type === 'president' && g.phase === 'swapping' ? 'Pick cards to give back'
+      : g.type === 'balderdash' ? (g.phase === 'writing' ? 'Write a fake definition!' : 'Time to vote!') : 'Your turn!';
     const el = $('turnAlert');
     el.textContent = text;
     el.hidden = false;
@@ -241,6 +242,7 @@
     else if (game.type === 'holdem') main.appendChild(renderHoldem());
     else if (game.type === 'spite') main.appendChild(renderSpite());
     else if (game.type === 'taboo') main.appendChild(renderTaboo());
+    else if (game.type === 'balderdash') main.appendChild(renderBalderdash());
   }
 
   function renderHome() {
@@ -302,6 +304,7 @@
         h('span', { class: 'chip' }, '♣️ Texas Hold ’Em · 2–9 players'),
         h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
         h('span', { class: 'chip' }, '🤐 Taboo · 4–12 players'),
+        h('span', { class: 'chip' }, '📖 Balderdash · 3–10 players'),
         h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
   }
 
@@ -406,7 +409,7 @@
 
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
-    ['Word games', ['jacktionary', 'taboo']],
+    ['Word games', ['jacktionary', 'taboo', 'balderdash']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
   const GAME_INFO = {
@@ -418,6 +421,7 @@
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
+    balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
     spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
     holdem: { emoji: '♣️', title: 'Texas Hold ’Em', min: 2, max: 9, desc: 'Poker with pretend chips: two cards each, five shared cards, bet, bluff and take the pot. 2–9 players.' },
@@ -511,6 +515,20 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
         h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
+    }
+    if (room.gameType === 'balderdash') {
+      const o = room.options;
+      const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: parseInt(e.target.value, 10) } }) },
+        [5, 8, 10].map((x) => h('option', { value: x }, `${x} words`)));
+      rSel.value = String(o.rounds || 8);
+      const sSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { seconds: parseInt(e.target.value, 10) } }) },
+        h('option', { value: 60 }, '60 seconds to write'), h('option', { value: 90 }, '90 seconds to write'),
+        h('option', { value: 120 }, '2 minutes to write'), h('option', { value: 0 }, 'No timer'));
+      sSel.value = String(o.seconds ?? 90);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
+        h('div', { class: 'field' }, h('label', null, 'Writing time'), sSel),
+        h('div', { class: 'wait-note' }, 'Everyone writes a fake definition for a strange real word, then votes for the real one. +2 for finding the real one, +1 for each vote your fake gets. People only — no bots.'));
     }
     if (room.gameType === 'taboo') {
       const o = room.options;
@@ -696,6 +714,7 @@
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'balderdash' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'taboo') { const t = game.teams.A.includes(id) ? 'A' : game.teams.B.includes(id) ? 'B' : null; if (t) score = `${t === 'A' ? '🔵' : '🟠'} ${game.scores[t]}`; }
       if (game && game.type === 'spite' && id in game.payoffCount) score = `${game.payoffCount[id]} left`;
       if (game && game.type === 'holdem' && id in game.stacks) score = game.stacks[id] > 0 || game.opts.mode === 'rebuy' ? `${game.stacks[id].toLocaleString()} 🪙` : 'out';
@@ -1439,6 +1458,13 @@
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];
+      case 'balderdash': return [
+        ['Goal', ['Fool everyone with fake definitions — and spot the real one. Most points after the last word wins.']],
+        ['Write', ['Everyone sees the same strange (but real) word. Write a definition that sounds like it could be real, then press Submit. You can change it until everyone’s done.' + (o.seconds ? ` You have ${o.seconds} seconds.` : '')]],
+        ['Vote', ['All the fake definitions and the real one are shuffled together. Tap the one you think is real. (You can’t pick your own.)']],
+        ['Points', ['+2 if you pick the real definition.', '+1 for every player who picks your fake.', '+3 if you accidentally write the real definition!']],
+        ['Tips', ['Write like a dictionary: “A small…”, “To…”, “A person who…”.', 'Make yours sound boring and believable rather than funny — or go funny if you know your family!']],
+      ];
       case 'taboo': return [
         ['Goal', ['Get your team to say the word on the card — without saying any of the taboo words. The team with more points at the end wins.']],
         ['Teams', ['After the host presses Start, set up two teams (anyone can move players, or press Shuffle). Each team needs at least 2 people.']],
@@ -1863,6 +1889,93 @@
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- Balderdash ----------
+  let bdInput = null;
+  let bdEditing = false;
+  let bdRoundSeen = 0;
+  function renderBalderdash() {
+    const g = game;
+    const iPlay = g.order.includes(me);
+    const hadFocus = bdInput && document.activeElement === bdInput;
+    if (g.round !== bdRoundSeen) { bdRoundSeen = g.round; bdEditing = false; if (bdInput) bdInput.value = ''; }
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Word', h('b', null, `${g.round}/${g.opts.rounds}`)),
+      g.timeLeftMs != null ? h('div', { class: 'info-pill jk-timer', 'data-end': String(stateAt + g.timeLeftMs) }, '⏱', h('b', null, jkClock(stateAt + g.timeLeftMs))) : null,
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    const done = g.phase === 'writing' ? g.written : g.phase === 'voting' ? g.voted : [];
+    const scores = h('div', { class: 'bd-scores' }, g.order.map((id) => h('div', { class: `bd-score ${done.includes(id) ? 'done' : ''}` },
+      h('span', { class: 'dot', style: { background: player(id).color } }), id === me ? 'You' : nameOf(id),
+      h('b', null, String(g.scores[id])),
+      g.phase === 'reveal' && g.points[id] ? h('span', { class: 'bd-plus' }, `+${g.points[id]}`) : null,
+      (g.phase === 'writing' || g.phase === 'voting') ? h('span', { class: 'bd-check' }, done.includes(id) ? '✓' : '…') : null)));
+
+    const wordCard = h('div', { class: 'bd-word' }, g.word);
+    let body;
+    if (g.phase === 'writing') {
+      if (!bdInput) {
+        bdInput = h('textarea', { class: 'bd-input', maxlength: 160, rows: 3, placeholder: 'Write a definition that sounds real… e.g. “A small wooden tool used for…”' });
+        bdInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); bdSubmit(); } });
+      }
+      if (!iPlay) body = h('p', { class: 'wait-note' }, 'Players are writing their definitions…');
+      else if (g.myFake && !bdEditing) {
+        body = h('div', { class: 'bd-mine' },
+          h('div', { class: 'bd-label' }, 'Your fake definition:'),
+          h('div', { class: 'bd-def' }, g.myFake),
+          h('button', { class: 'btn small quiet', onclick: () => { bdEditing = true; bdInput.value = g.myFake; render(); } }, '✏️ Change it'),
+          h('p', { class: 'wait-note' }, `Waiting for ${g.order.filter((id) => !g.written.includes(id)).map(nameOf).join(', ')}…`));
+      } else {
+        body = h('div', { class: 'bd-write' },
+          h('div', { class: 'bd-label' }, 'What does it mean? Make something up that sounds real:'),
+          bdInput,
+          h('button', { class: 'btn primary', onclick: bdSubmit }, g.myFake ? 'Save change ✓' : 'Submit ✓'));
+      }
+    } else if (g.phase === 'voting') {
+      const canVote = g.voters.includes(me);
+      body = h('div', { class: 'bd-vote' },
+        h('div', { class: 'bd-label' }, canVote ? (g.myVote ? 'Your pick is highlighted — you can still change it.' : 'Which one is the REAL definition? Tap it.') : 'Players are voting…'),
+        g.entries.map((e, i) => h('button', {
+            class: `bd-entry ${e.mine ? 'mine' : ''} ${g.myVote === e.id ? 'picked' : ''}`,
+            disabled: !canVote || e.mine,
+            onclick: () => act({ type: 'vote', id: e.id }),
+          },
+          h('span', { class: 'bd-letter' }, String.fromCharCode(65 + i)),
+          h('span', { class: 'bd-text' }, e.text),
+          e.mine ? h('span', { class: 'tag' }, 'yours') : null)),
+        g.myVote ? h('p', { class: 'wait-note' }, `Waiting for ${g.voters.filter((id) => !g.voted.includes(id)).map(nameOf).join(', ') || 'everyone'}…`) : null);
+    } else {
+      const sorted = [...g.entries].sort((a, b) => (b.real ? 1 : 0) - (a.real ? 1 : 0) || b.voters.length - a.voters.length);
+      body = h('div', { class: 'bd-vote' },
+        g.nailed.length ? h('div', { class: 'bd-nailed' }, `🎯 ${g.nailed.map((id) => (id === me ? 'You' : nameOf(id))).join(' & ')} wrote the real definition! +3`) : null,
+        sorted.map((e) => h('div', { class: `bd-entry reveal ${e.real ? 'real' : ''}` },
+          h('span', { class: 'bd-text' }, e.text),
+          h('div', { class: 'bd-who' },
+            e.real ? h('span', { class: 'bd-realtag' }, '✅ The real definition') : h('span', { class: 'bd-by' }, `🃏 Fake by ${e.authors.map((a) => (a === me ? 'you' : nameOf(a))).join(' & ') || 'someone who left'}`),
+            e.voters.length ? h('span', { class: 'bd-voters' }, `Picked by: ${e.voters.map((v) => (v === me ? 'you' : nameOf(v))).join(', ')}`) : h('span', { class: 'bd-voters none' }, 'Nobody picked this')))),
+        !g.finished ? h('div', { class: 'bid-buttons' }, h('button', { class: 'btn primary big', onclick: () => act({ type: 'next' }) }, g.round >= g.opts.rounds ? 'See the final scores ▶' : 'Next word ▶')) : null);
+    }
+
+    const table = h('div', { class: 'table bd-table' }, scores, wordCard, body);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.finished) {
+      const sortedP = [...g.order].sort((a, b) => g.scores[b] - g.scores[a]);
+      const names = (g.winners || []).map(nameOf);
+      const title = g.aborted ? 'Game ended' : names.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)),
+        h('table', { class: 'simple' }, h('tbody', null, sortedP.map((id, i) => h('tr', null, h('td', null, `${i + 1}.`), h('td', null, nameOf(id)), h('td', null, h('b', null, String(g.scores[id]))))))),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    if (hadFocus) setTimeout(() => { if (bdInput && document.body.contains(bdInput)) bdInput.focus(); }, 0);
+    return wrap;
+  }
+  function bdSubmit() {
+    const text = bdInput ? bdInput.value.trim() : '';
+    if (text.length < 3) { toast('Write a definition first.', 'error'); return; }
+    bdEditing = false;
+    act({ type: 'write', text });
   }
 
   // ---------- Taboo ----------

@@ -12,7 +12,8 @@
     "test:robustness": "node test/robustness.js",
     "test:bots": "node test/bots.js",
     "test:holdem": "node test/holdem.js",
-    "test:taboo": "node test/taboo.js"
+    "test:taboo": "node test/taboo.js",
+    "test:balderdash": "node test/balderdash.js"
   },
   "engines": {
     "node": ">=18"

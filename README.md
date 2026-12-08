@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -62,6 +62,12 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - First out is President, then Vice-President. Last out is the Scum, and second-to-last is the Vice-Scum. The Vice titles need 4+ players. Everyone else is a Citizen.
   - Next hand, the Scum automatically hands the President their 2 best cards, and the President chooses 2 to give back. With 4+ players, the Vice-Scum gives the Vice-President 1 best card and gets 1 back. The 2♣ leads the first hand; after that the Scum leads.
   - Points each hand: 1st gets (players − 1), down to 0 for the Scum. **Play to** 10, 20 or 30 (host picks in the lobby).
+- **Balderdash** (people only, 3–10 players):
+  - Everyone sees the same strange but real word and secretly writes a believable fake definition. You can change it until everyone's done.
+  - The fakes and the real definition are shuffled together (identical fakes are merged), and everyone taps the one they think is real. You can't pick your own, and nobody's browser is told who wrote what until the reveal.
+  - Points: +2 for picking the real one, +1 for each player your fake fooled, and +3 if you accidentally write the real definition.
+  - Host options: 5, 8 or 10 words; 60, 90 or 120 seconds to write, or no timer. Voting gets a minute when the timer is on, and each stage ends early once everyone's done.
+  - The 135 words are in `games/balderdash/words.txt` (`WORD | definition`). Add your own!
 - **Taboo** (people only, 4–12 players; best with voice chat):
   - After Start, set up a Blue team and an Orange team. Tap ⇄ to move someone, or press Shuffle. Each team needs 2 or more people.
   - On a turn, one player gives clues. They see a card with a word and 5 taboo words, and tap ✅ Got it or ⏭️ Skip.
@@ -214,6 +220,7 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/balderdash.js  Balderdash rules (summary at the top of the file); words in games/balderdash/words.txt
 games/taboo.js     Taboo rules (summary at the top of the file); cards in games/taboo/cards.txt
 games/spite.js     Spite and Malice rules (summary at the top of the file)
 games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the top of the file)
@@ -226,6 +233,7 @@ games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
+test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem
 test/jacktionary.js  bots play Jacktionary in every mode, with the timer and a restart: npm run test:jacktionary

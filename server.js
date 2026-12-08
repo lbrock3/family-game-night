@@ -26,6 +26,7 @@ const GAMES = {
   holdem: require('./games/holdem'),
   spite: require('./games/spite'),
   taboo: require('./games/taboo'),
+  balderdash: require('./games/balderdash'),
 };
 const MAX_ROOM = 10;
 

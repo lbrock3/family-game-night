@@ -1,0 +1,139 @@
+# Balderdash words for Family Game Night.
+# Real (and rarely used) English words with their meanings. One per line: WORD | definition
+# Lines starting with # are ignored. Add your own!
+
+Snollygoster | A clever but dishonest person, especially a politician
+Collywobbles | A queasy feeling in the stomach, usually from nerves
+Bumfuzzle | To confuse or fluster someone
+Gardyloo | A warning shout once used before throwing dirty water out of a window
+Taradiddle | A petty lie, or pretentious nonsense
+Flibbertigibbet | A silly, flighty person who chatters a lot
+Cattywampus | Askew, crooked, or out of line
+Widdershins | In a direction opposite to the sun's course; counterclockwise
+Hornswoggle | To get the better of someone by cheating or deception
+Gubbins | Miscellaneous bits and pieces; gadgets
+Codswallop | Nonsense
+Bloviate | To talk at length in a pompous, empty way
+Absquatulate | To leave abruptly or run off
+Petrichor | The pleasant earthy smell after rain falls on dry ground
+Defenestration | The act of throwing someone or something out of a window
+Pandiculation | Stretching and yawning at the same time, as when waking up
+Borborygmus | A rumbling or gurgling noise in the intestines
+Philtrum | The groove between the nose and the upper lip
+Glabella | The smooth spot on the forehead between the eyebrows
+Lunule | The pale half-moon shape at the base of a fingernail
+Purlicue | The space between the extended thumb and index finger
+Aglet | The plastic or metal tip at the end of a shoelace
+Ferrule | A metal ring or cap that strengthens the end of a handle or stick, like on a pencil
+Tittle | The dot over a lowercase i or j
+Octothorpe | The # symbol
+Interrobang | A punctuation mark combining a question mark and an exclamation point
+Punt | The indentation in the bottom of a wine bottle
+Zarf | A holder, usually of metal, for a handleless coffee cup
+Lemniscate | The infinity symbol, a figure-eight on its side
+Vexillology | The study of flags
+Defalcation | Misuse of money by someone trusted to look after it
+Sesquipedalian | Given to using long words
+Phosphenes | The light and colors you see when you rub your closed eyes
+Apricity | The warmth of the sun in winter
+Gongoozler | A person who idly watches boats on a canal
+Mumpsimus | A stubborn person who sticks to a mistake even after it's pointed out
+Ultracrepidarian | A person who gives opinions on things they know nothing about
+Quockerwodger | A wooden toy figure whose limbs jerk when its string is pulled
+Lickspittle | A person who flatters people in power; a toady
+Scofflaw | A person who habitually ignores the law, especially minor laws
+Cockalorum | A small man who thinks too highly of himself
+Fudgel | To pretend to work when you're not really doing anything
+Groak | To silently watch people while they eat, hoping to be offered some
+Snickersnee | A large knife, or a fight with knives
+Wabbit | Exhausted or slightly unwell (Scottish)
+Dowsabel | A sweetheart
+Smellfungus | A person who constantly finds fault
+Ninnyhammer | A fool or simpleton
+Snoutband | A person who always interrupts to contradict others
+Brabble | To argue loudly about unimportant things
+Fard | To paint the face with makeup
+Gormless | Lacking sense; foolish
+Fopdoodle | A foolish or insignificant person
+Hobbledehoy | A clumsy, awkward young man
+Impignorate | To pawn or mortgage something
+Jentacular | Having to do with breakfast
+Kakorrhaphiophobia | A fear of failure
+Lethologica | The inability to remember the word you want
+Nudiustertian | Of or relating to the day before yesterday
+Obambulate | To walk about or wander
+Pettifogger | A lawyer who deals with petty cases or uses tricky methods
+Quidnunc | A gossip; a person who always wants to know the latest news
+Rantipole | A wild, reckless young person
+Sialoquent | Spraying saliva while speaking
+Tatterdemalion | A person in ragged clothing
+Uhtceare | Lying awake worrying before dawn
+Vomitory | An entrance passage in a stadium or theater for the crowd
+Wamble | To feel queasy, or a rumbling in the stomach
+Xertz | To gulp something down quickly and greedily
+Yex | To hiccup
+Zoanthropy | A delusion in which a person believes they are an animal
+Abecedarian | A person who is learning the alphabet; a beginner
+Bibble | To drink often, or to eat and drink noisily
+Cachinnate | To laugh loudly and without restraint
+Dysania | Having a hard time getting out of bed in the morning
+Erinaceous | Like a hedgehog
+Floccinaucinihilipilification | The act of judging something as worthless
+Gasconade | Extravagant boasting
+Inglenook | A cozy corner by a fireplace
+Jumbuck | A sheep (Australian slang)
+Kenspeckle | Easily recognized; conspicuous (Scottish)
+Mondegreen | A misheard song lyric or phrase that creates a new meaning
+Noctambulist | A sleepwalker
+Pogonotrophy | Growing a beard
+Quaquaversal | Pointing or sloping outward in every direction from a center
+Ruddervator | A tail surface on an aircraft that works as both rudder and elevator
+Snoutfair | A good-looking person
+Tergiversate | To keep changing your opinion or dodge giving a straight answer
+Umbriferous | Casting a shade
+Xenial | Hospitable, especially to guests or strangers
+Yarborough | A hand in bridge or whist with no card higher than a nine
+Zugzwang | In chess, being forced to make a move that hurts your position
+Agelast | A person who never laughs
+Brontide | A low rumbling sound like distant thunder, heard near some coasts
+Clinomania | An excessive desire to stay in bed
+Deipnosophist | A person skilled at dinner-table conversation
+Ergophobia | A fear of work
+Fanfaronade | Bragging or a showy display
+Hiraeth | A deep homesickness for a place you can't return to (Welsh)
+Izzard | An old name for the letter Z
+Jirble | To spill a liquid by shaking the container
+Limerence | The feeling of being infatuated with another person
+Muliebrity | Womanly qualities; womanhood
+Oxter | The armpit (Scottish)
+Paraprosdokian | A sentence whose ending is surprising, often for humor
+Quincunx | An arrangement of five things like the five on a die
+Rhinotillexomania | Compulsive nose-picking
+Scurryfunge | To hastily tidy the house before guests arrive
+Tmesis | Putting a word in the middle of another, as in "abso-blooming-lutely"
+Ulotrichous | Having woolly or tightly curled hair
+Vagitus | The first cry of a newborn baby
+Wayzgoose | An annual party or outing given by a printing house for its workers
+Xylography | The art of engraving on wood
+Yonderly | Mentally distant; absent-minded
+Zenzizenzizenzic | The eighth power of a number
+Archimime | A chief buffoon or jester
+Bodewash | Dried cow dung used as fuel
+Callithumpian | A noisy parade with pots, pans and horns
+Didapper | A small diving water bird, or a person who disappears and reappears
+Eucatastrophe | A sudden happy turn of events in a story
+Gruntle | To make someone pleased or satisfied
+Impluvium | A pool in the middle of a Roman house that collected rainwater
+Jargogle | To confuse or jumble
+Kickshaw | A fancy but insubstantial dish of food, or a trinket
+Logomachy | An argument about words
+Overmorrow | The day after tomorrow
+Pulchritude | Physical beauty
+Quomodocunquize | To make money any way you can
+Recumbentibus | A knockout punch, physical or verbal
+Spanghew | To throw something, especially a frog, into the air with a stick
+Ugsome | Horrid or loathsome
+Valetudinarian | A sickly person who worries constantly about their health
+Xanthodont | Someone with yellow teeth
+Yaffingale | A green woodpecker
+Zamzummim | A race of giants mentioned in the Bible
