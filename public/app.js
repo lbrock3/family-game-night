@@ -39,6 +39,17 @@
     get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
   };
+  // If a screen fails to draw, show what went wrong (instead of a blank page) and tell the
+  // server, so the problem can be found even on a phone with no developer tools.
+  const reported = new Set();
+  function reportError(e, where) {
+    const msg = `${where || 'page'}: ${(e && (e.stack || e.message)) || e}`.slice(0, 1500);
+    if (reported.has(msg)) return;
+    reported.add(msg);
+    try { socket.emit('clientError', { msg, ua: navigator.userAgent }); } catch { /* ignore */ }
+  }
+  window.addEventListener('error', (ev) => reportError(ev.error || ev.message, 'window'));
+  window.addEventListener('unhandledrejection', (ev) => reportError(ev.reason, 'promise'));
   let token = store.get('fgn_token', null);
   if (!token) { token = randomToken(); store.set('fgn_token', token); }
   let myName = store.get('fgn_name', '');
@@ -255,27 +266,34 @@
     renderPlayers();
     renderVoiceButtons();
     if (game) main.appendChild(renderSeatNotices());
-    if (!game) main.appendChild(renderLobby());
-    else if (game.type === 'yahtzee') main.appendChild(renderYahtzee());
-    else if (game.type === 'ohhell') main.appendChild(renderOhHell());
-    else if (game.type === 'uno') main.appendChild(renderUno());
-    else if (game.type === 'wahoo') main.appendChild(renderWahoo());
-    else if (game.type === 'spades') main.appendChild(renderSpades());
-    else if (game.type === 'hearts') main.appendChild(renderHearts());
-    else if (game.type === 'rummy') main.appendChild(renderRummy());
-    else if (game.type === 'jacktionary') main.appendChild(renderJacktionary());
-    else if (game.type === 'president') main.appendChild(renderPresident());
-    else if (game.type === 'mexicantrain') main.appendChild(renderMexicanTrain());
-    else if (game.type === 'holdem') main.appendChild(renderHoldem());
-    else if (game.type === 'spite') main.appendChild(renderSpite());
-    else if (game.type === 'taboo') main.appendChild(renderTaboo());
-    else if (game.type === 'balderdash') main.appendChild(renderBalderdash());
-    else if (game.type === 'pictionary') main.appendChild(renderPictionary());
-    else if (game.type === 'mancala') main.appendChild(renderMancala());
-    else if (game.type === 'chess') main.appendChild(renderChess());
-    else if (game.type === 'boggle') main.appendChild(renderBoggle());
-    else if (game.type === 'wumpus') main.appendChild(renderWumpus());
-    else if (game.type === 'risk') main.appendChild(renderRisk());
+    try {
+      if (!game) main.appendChild(renderLobby());
+      else if (game.type === 'yahtzee') main.appendChild(renderYahtzee());
+      else if (game.type === 'ohhell') main.appendChild(renderOhHell());
+      else if (game.type === 'uno') main.appendChild(renderUno());
+      else if (game.type === 'wahoo') main.appendChild(renderWahoo());
+      else if (game.type === 'spades') main.appendChild(renderSpades());
+      else if (game.type === 'hearts') main.appendChild(renderHearts());
+      else if (game.type === 'rummy') main.appendChild(renderRummy());
+      else if (game.type === 'jacktionary') main.appendChild(renderJacktionary());
+      else if (game.type === 'president') main.appendChild(renderPresident());
+      else if (game.type === 'mexicantrain') main.appendChild(renderMexicanTrain());
+      else if (game.type === 'holdem') main.appendChild(renderHoldem());
+      else if (game.type === 'spite') main.appendChild(renderSpite());
+      else if (game.type === 'taboo') main.appendChild(renderTaboo());
+      else if (game.type === 'balderdash') main.appendChild(renderBalderdash());
+      else if (game.type === 'pictionary') main.appendChild(renderPictionary());
+      else if (game.type === 'mancala') main.appendChild(renderMancala());
+      else if (game.type === 'chess') main.appendChild(renderChess());
+      else if (game.type === 'boggle') main.appendChild(renderBoggle());
+      else if (game.type === 'wumpus') main.appendChild(renderWumpus());
+      else if (game.type === 'risk') main.appendChild(renderRisk());
+    } catch (e) {
+      reportError(e, `drawing ${game ? game.type : 'lobby'}`);
+      main.appendChild(h('div', { class: 'draw-error' }, h('h3', null, '😬 This screen hit a problem'),
+        h('p', null, 'The game is still going — try reloading the page. If it keeps happening, send a screenshot of this message:'),
+        h('pre', null, String((e && e.message) || e))));
+    }
   }
 
   function renderHome() {
@@ -3314,10 +3332,12 @@
     };
     const caps = g.capitals ? Object.values(g.capitals) : [];
     const lb = g.lastBattle;
-    let svg;
-    const geo = window.RiskGeo && window.RiskGeo.ids.includes(M.id) ? window.RiskGeo.build(M.id) : null;
-    if (geo) svg = rkWorldMap(geo);
-    else {
+    let svg = null;
+    try {
+      const geo = window.RiskGeo && window.RiskGeo.ids.includes(M.id) ? window.RiskGeo.build(M.id) : null;
+      if (geo) svg = rkWorldMap(geo);
+    } catch (e) { reportError(e, 'risk map'); svg = null; }
+    if (!svg) {
       svg = S('svg', { viewBox: '0 0 1000 620', class: `rk-map theme-${M.theme}` });
       svg.appendChild(S('rect', { x: 0, y: 0, width: 1000, height: 620, class: 'rk-sea' }));
       const contLayer = S('g', { class: 'rk-conts' });

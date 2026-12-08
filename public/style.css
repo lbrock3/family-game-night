@@ -1322,3 +1322,5 @@ button.dom { cursor: pointer; }
 .rk-leg { display: inline-flex; align-items: center; gap: 6px; }
 .rk-leg-chip { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.5); }
 .rk-link.over { stroke-dasharray: 6 5; stroke: #fff; opacity: 0.9; pointer-events: none; }
+.draw-error { margin: 20px auto; max-width: 600px; padding: 16px; border-radius: 12px; background: rgba(250, 82, 82, 0.15); }
+.draw-error pre { white-space: pre-wrap; font-size: 0.85rem; opacity: 0.85; }

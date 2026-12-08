@@ -46,15 +46,18 @@ const app = express();
 const PUBLIC = path.join(__dirname, 'public');
 const fs = require('fs');
 const fingerprint = (file) => crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIC, file))).digest('hex').slice(0, 10);
+// Every local script and stylesheet in the page gets a fingerprint (risk-geo.js was missed
+// once, and iPhones kept an old copy).
 const indexHtml = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8')
-  .replace('href="style.css"', `href="style.css?v=${fingerprint('style.css')}"`)
-  .replace('src="app.js"', `src="app.js?v=${fingerprint('app.js')}"`);
+  .replace(/(src|href)="([\w.-]+\.(?:js|css))"/g, (m, attr, file) => (fs.existsSync(path.join(PUBLIC, file)) ? `${attr}="${file}?v=${fingerprint(file)}"` : m));
 app.get(['/', '/index.html'], (_req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.type('html').send(indexHtml);
 });
 app.use(express.static(PUBLIC, { index: false }));
 app.get('/healthz', (_req, res) => res.send('ok'));
+// Drawing errors reported by browsers (messages only, no names), to help fix screens that fail on some phones
+app.get('/debug/client-errors', (_req, res) => res.json(typeof clientErrors === 'undefined' ? [] : clientErrors));
 
 // ICE servers for voice chat. STUN works for most home networks; set TURN_* env
 // vars if some family members can't hear each other (strict school/work networks).
@@ -438,6 +441,7 @@ function shuffleCopy(a) {
 
 // Run a callback, logging (not crashing on) any error. One bad message or a bug in
 // one game must never take down every room on the server.
+const clientErrors = []; // the last few drawing errors reported by browsers
 function guard(label, fn) {
   try { return fn(); } catch (e) { console.error(`Error in ${label}:`, e); return undefined; }
 }
@@ -515,6 +519,15 @@ io.on('connection', (socket) => {
     if (!room) return;
     player.name = cleanName(name);
     broadcast(room);
+  });
+
+  // A browser that failed to draw a screen tells us why (kept in memory; see /debug/client-errors)
+  on('clientError', ({ msg, ua } = {}) => {
+    const entry = { at: new Date().toISOString(), msg: String(msg || '').slice(0, 1500), ua: String(ua || '').slice(0, 200) };
+    if (clientErrors.some((x) => x.msg === entry.msg && x.ua === entry.ua)) return;
+    clientErrors.push(entry);
+    if (clientErrors.length > 30) clientErrors.shift();
+    console.error('Client error:', entry.msg, '|', entry.ua);
   });
 
   on('leave', () => {
