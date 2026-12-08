@@ -3145,7 +3145,7 @@
   let rkDice = 3;
   let rkMoveN = null;
   let rkKey = '';
-  let rkView = ['map', 'list'].includes(store.get('fgn_rk_view')) ? store.get('fgn_rk_view') : (window.matchMedia('(max-width: 700px)').matches ? 'list' : 'map');
+  let rkView = store.get('fgn_rk_view') === 'list' ? 'list' : 'map';
   let rkZoom = false;
   const RK_NEUTRAL = '#8d8d8d';
   const RK_CARD = { infantry: '🪖', cavalry: '🐎', artillery: '💣', wild: '⭐' };
@@ -3224,7 +3224,7 @@
     // ---- The map ----
     // The Classic World map drawn from real coastlines (public/risk-geo.js)
     function rkWorldMap(geo) {
-      const svgEl = S('svg', { viewBox: '0 0 1000 620', class: 'rk-map rk-world' });
+      const svgEl = S('svg', { viewBox: '0 0 1000 620', width: 1000, height: 620, preserveAspectRatio: 'xMidYMid meet', class: 'rk-map rk-world' });
       svgEl.appendChild(S('rect', { x: 0, y: 0, width: 1000, height: 620, class: 'rk-ocean' }));
       const at = (t) => geo.labels[T[t].name] || [T[t].x, T[t].y];
       // Sea routes (drawn under the land, so they only show over water)

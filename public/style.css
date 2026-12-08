@@ -1233,7 +1233,7 @@ button.dom { cursor: pointer; }
 .rk-left { grid-row: 1 / 3; grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .rk-viewbar { display: flex; gap: 6px; flex-wrap: wrap; }
 .rk-mapwrap { border-radius: 16px; overflow: auto; box-shadow: 0 10px 26px rgba(0,0,0,0.45); -webkit-overflow-scrolling: touch; max-height: 78vh; }
-.rk-map { display: block; width: 100%; height: auto; }
+.rk-map { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 620; }
 .rk-mapwrap.zoom .rk-map { width: 1300px; max-width: none; }
 .rk-sea { fill: #1d4d73; }
 .rk-conts { opacity: 0.34; }
@@ -1289,7 +1289,12 @@ button.dom { cursor: pointer; }
 @media (max-width: 900px) {
   .rk { grid-template-columns: minmax(0, 1fr); }
   .rk-left, .rk-side { grid-column: 1; grid-row: auto; }
-  .rk-side:not(.rk-side2) { order: -1; }
+  /* Phones: what to do now, then the map, then cards and the rest */
+  .rk-side:not(.rk-side2) { display: contents; }
+  .rk-panel { order: 1; }
+  .rk-left { order: 2; }
+  .rk-cards, .rk-mission { order: 3; }
+  .rk-side2 { order: 4; }
   .rk-mapwrap { max-height: none; }
 }
 /* Risk: the Classic World map */
