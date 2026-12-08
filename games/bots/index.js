@@ -13,6 +13,7 @@ const STRATEGIES = {
   mexicantrain: require('./mexicantrain'),
   holdem: require('./holdem'),
   spite: require('./spite'),
+  farkle: require('./farkle'),
 };
 
 const LEVELS = ['easy', 'normal', 'hard'];

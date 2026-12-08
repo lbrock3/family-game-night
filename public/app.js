@@ -245,6 +245,7 @@
     else if (game.type === 'taboo') main.appendChild(renderTaboo());
     else if (game.type === 'balderdash') main.appendChild(renderBalderdash());
     else if (game.type === 'pictionary') main.appendChild(renderPictionary());
+    else if (game.type === 'farkle') main.appendChild(renderFarkle());
   }
 
   function renderHome() {
@@ -303,6 +304,7 @@
         h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
         h('span', { class: 'chip' }, '👑 President · 3–7 players'),
         h('span', { class: 'chip' }, '🚂 Mexican Train · 2–8 players'),
+        h('span', { class: 'chip' }, '🎯 Farkle · 2–8 players'),
         h('span', { class: 'chip' }, '♣️ Texas Hold ’Em · 2–9 players'),
         h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
         h('span', { class: 'chip' }, '🤐 Taboo · 4–12 players'),
@@ -411,7 +413,7 @@
   }
 
   const GAME_GROUPS = [
-    ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
+    ['Dice, board & domino games', ['yahtzee', 'farkle', 'wahoo', 'mexicantrain']],
     ['Word games', ['jacktionary', 'taboo', 'balderdash', 'pictionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
@@ -429,6 +431,7 @@
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
     spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
     holdem: { emoji: '♣️', title: 'Texas Hold ’Em', min: 2, max: 9, desc: 'Poker with pretend chips: two cards each, five shared cards, bet, bluff and take the pot. 2–9 players.' },
+    farkle: { emoji: '🎯', title: 'Farkle', min: 2, max: 8, desc: 'Roll six dice, keep the 1s, 5s and sets — then push your luck or bank it. 2–8 players.' },
     mexicantrain: { emoji: '🚂', title: 'Mexican Train', min: 2, max: 8, desc: 'Dominoes! Build your own train from the engine double — and use the shared Mexican Train. Lowest score wins. 2–8 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
@@ -605,6 +608,20 @@
         h('div', { class: 'field' }, h('label', null, 'Blinds go up'), upSel),
         h('div', { class: 'wait-note' }, 'Pretend chips only. Two cards each, five shared cards (flop, turn, river). Best 5-card hand wins — or be the last one who hasn’t folded.'));
     }
+    if (room.gameType === 'farkle') {
+      const tSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { target: parseInt(e.target.value, 10) } }) },
+        h('option', { value: 10000 }, '10,000 points'),
+        h('option', { value: 5000 }, '5,000 points (shorter)'));
+      tSel.value = String(room.options.target || 10000);
+      const oSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { opening: parseInt(e.target.value, 10) } }) },
+        h('option', { value: 500 }, 'Need 500 in one turn to get on the board'),
+        h('option', { value: 0 }, 'No minimum — bank anything'));
+      oSel.value = String(room.options.opening ?? 500);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
+        h('div', { class: 'field' }, h('label', null, 'Getting started'), oSel),
+        h('div', { class: 'wait-note' }, '1 = 100 · 5 = 50 · three of a kind = 100 × the number (three 1s = 1000) · 4/5/6 of a kind = 1000/2000/3000 · straight or three pairs = 1500 · two triples = 2500 · no scoring dice = FARKLE, you lose the turn’s points · when someone reaches the target, everyone else gets one last turn.'));
+    }
     if (room.gameType === 'mexicantrain') {
       const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: parseInt(e.target.value, 10) } }) },
         h('option', { value: 13 }, 'Full game — 13 rounds (12-12 down to 0-0)'),
@@ -739,6 +756,7 @@
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'farkle' && id in game.scores) score = game.scores[id].toLocaleString();
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'pictionary') { if (game.opts.mode === 'teams') { const t = game.teams.A.includes(id) ? 'A' : game.teams.B.includes(id) ? 'B' : null; if (t) score = `${t === 'A' ? '🔵' : '🟠'} ${game.teamScores[t]}`; } else if (id in game.scores) score = String(game.scores[id]); }
       if (game && game.type === 'balderdash' && id in game.scores) score = String(game.scores[id]);
@@ -1518,6 +1536,12 @@
         ['On your turn', ['Fold: give up this hand. Check: pass, if nobody has bet. Call: match the bet. Bet / Raise: put in more — use the slider or the ½ pot / Pot / All-in buttons.', 'A raise has to be at least as big as the last bet or raise, unless you go all-in.', 'If you go all-in you can only win as much as you put in from each player; the rest goes to a side pot.']],
         ['Hands, best to worst', ['Straight flush · Four of a kind · Full house · Flush · Straight · Three of a kind · Two pair · Pair · High card']],
         o.blindsUp ? ['Blinds', [`The blinds go up every ${o.blindsUp} hands, so the game keeps moving.`]] : null,
+      ].filter(Boolean);
+      case 'farkle': return [
+        ['Goal', [`Be the first to ${(o.target || 10000).toLocaleString()} points. When someone gets there, everyone else gets one last turn — highest score wins.`]],
+        ['Your turn', ['Press Roll. Tap the scoring dice you want to keep (you must keep at least one).', 'Then press Roll to roll the dice that are left, or Bank to add this turn’s points to your score.', 'If a roll has nothing that scores, that’s a FARKLE — you lose all the points from this turn.', 'Hot dice: if all six dice have scored, you roll all six again and keep your points.']],
+        ['Scoring', ['Single 1 = 100 · single 5 = 50', 'Three of a kind = 100 × the number (three 1s = 1000)', 'Four of a kind = 1000 · five = 2000 · six = 3000', '1-2-3-4-5-6 = 1500 · three pairs = 1500 · four of a kind + a pair = 1500 · two sets of three = 2500', 'Only dice from the same roll count together.']],
+        o.opening === 0 ? null : ['Getting on the board', ['You need at least 500 points in one turn before you can bank for the first time.']],
       ].filter(Boolean);
       case 'mexicantrain': return [
         ['Goal', [`Have the fewest dots left in your hand at the end of each round. After ${o.rounds || 13} rounds, the lowest total wins.`]],
@@ -2559,6 +2583,129 @@
         h('table', { class: 'simple' }, h('tbody', null, sorted.map((id, i) => h('tr', null,
           h('td', null, `${i + 1}.`), h('td', null, nameOf(id)),
           h('td', null, g.opts.mode === 'rebuy' ? `${net(id) >= 0 ? '+' : ''}${chipsTxt(net(id))}` : `🪙 ${chipsTxt(g.stacks[id])}`))))),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    return wrap;
+  }
+
+  // ---------- Farkle ----------
+  function farkleScore(values) {
+    if (!values.length) return null;
+    const c = [0, 0, 0, 0, 0, 0, 0];
+    for (const v of values) c[v] += 1;
+    let best = null;
+    if (values.length === 6) {
+      const counts = c.slice(1).filter((n) => n > 0).sort((a, b) => b - a);
+      if (counts.length === 6) best = 1500;
+      else if (counts.length === 3 && counts.every((n) => n === 2)) best = 1500;
+      else if (counts.length === 2 && counts[0] === 4 && counts[1] === 2) best = 1500;
+      else if (counts.length === 2 && counts[0] === 3) best = 2500;
+    }
+    let total = 0;
+    for (let f = 1; f <= 6 && total !== null; f++) {
+      const n = c[f];
+      if (!n) continue;
+      let face = null;
+      for (let k = 0; k <= n; k++) {
+        if (k > 0 && k < 3) continue;
+        const left = n - k;
+        if (left && f !== 1 && f !== 5) continue;
+        const kind = k === 0 ? 0 : k === 3 ? (f === 1 ? 1000 : f * 100) : k === 4 ? 1000 : k === 5 ? 2000 : 3000;
+        face = Math.max(face ?? 0, kind + left * (f === 1 ? 100 : f === 5 ? 50 : 0));
+      }
+      total = face === null ? null : total + face;
+    }
+    if (total !== null) best = Math.max(best ?? 0, total);
+    return best;
+  }
+  let fkSel = new Set();
+  let fkRoll = -1;
+  let fkAnimRoll = -1;
+  function fkDie(value, { picked, onclick, small, rolling }) {
+    const el = h('button', { class: `die ${small ? 'fk-small' : ''} ${picked ? 'fk-pick' : ''} ${rolling ? 'rolling' : ''}`, disabled: !onclick, onclick,
+      'aria-label': `Die showing ${value}${picked ? ', kept' : ''}` });
+    for (let k = 0; k < 9; k++) el.appendChild(h('span', { class: `pip ${PIPS[value].includes(k) ? 'on' : ''}` }));
+    return el;
+  }
+
+  function renderFarkle() {
+    const g = game;
+    if (g.rollId !== fkRoll) { fkSel = new Set(); fkRoll = g.rollId; }
+    const rolling = g.rollId !== fkAnimRoll;
+    fkAnimRoll = g.rollId;
+    const fmt = (n) => n.toLocaleString();
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Play to', h('b', null, fmt(g.opts.target))),
+      g.opts.opening ? h('div', { class: 'info-pill' }, `${g.opts.opening} to get on the board`) : null,
+      g.finalFrom ? h('div', { class: 'info-pill fk-final' }, `🏁 Last round — beat ${nameOf(g.finalFrom)}!`) : null,
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    const seats = h('div', { class: 'fk-seats' }, g.order.map((id) => {
+      const p = player(id);
+      return h('div', { class: `fk-seat ${g.current === id ? 'turn' : ''}` },
+        h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: p.color } }), id === me ? 'You' : p.name,
+          g.finalFrom === id ? h('span', { class: 'tag' }, '🏁') : null),
+        h('div', { class: 'fk-score' }, fmt(g.scores[id])),
+        g.scores[id] === 0 && g.opts.opening ? h('div', { class: 'seat-stats' }, 'not on the board yet') : null);
+    }));
+
+    const cur = g.current;
+    const mine = g.myTurn;
+    const selVals = [...fkSel].map((i) => g.dice[i]);
+    const selPts = fkSel.size ? farkleScore(selVals) : null;
+    const turnTotal = g.turnPoints + (selPts || 0);
+    const leftAfter = g.dice.length - fkSel.size === 0 ? 6 : g.dice.length - fkSel.size;
+    const needOpen = g.opts.opening && g.scores[cur] === 0 && turnTotal < g.opts.opening;
+
+    let banner;
+    if (g.phase === 'farkle') banner = h('div', { class: 'fk-farkle' }, '💥 FARKLE!', h('div', { class: 'sub' }, `${g.farkled.pid === me ? 'You lose' : `${nameOf(g.farkled.pid)} loses`} ${g.farkled.lost ? fmt(g.farkled.lost) : 'nothing'} this turn.`));
+    else banner = h('div', { class: 'turn-banner' }, mine ? 'Your turn' : `${nameOf(cur)}'s turn`,
+      h('span', { class: 'sub' }, `This turn: ${fmt(g.turnPoints)}${fkSel.size && selPts !== null ? ` + ${fmt(selPts)}` : ''}`));
+
+    const keptRow = g.kept.length ? h('div', { class: 'fk-kept' },
+      h('span', { class: 'fk-kept-label' }, 'Set aside:'),
+      g.kept.map((k) => h('div', { class: 'fk-group' }, k.dice.map((v) => fkDie(v, { small: true })), h('span', { class: 'fk-pts' }, `+${fmt(k.points)}`)))) : null;
+
+    const diceRow = h('div', { class: 'dice-row' },
+      g.phase === 'start' ? Array.from({ length: 6 }, () => h('button', { class: 'die blank', disabled: true }))
+        : g.dice.map((v, i) => fkDie(v, {
+          picked: fkSel.has(i),
+          rolling,
+          onclick: mine && g.phase === 'choose' ? () => { if (fkSel.has(i)) fkSel.delete(i); else fkSel.add(i); render(); } : undefined,
+        })));
+
+    let controls = null;
+    if (mine && g.phase === 'start') {
+      controls = h('div', { class: 'bid-buttons' }, h('button', { class: 'btn primary big', onclick: () => act({ type: 'roll' }) }, '🎲 Roll 6 dice'));
+    } else if (mine && g.phase === 'choose') {
+      let note;
+      if (!fkSel.size) note = 'Tap the scoring dice you want to keep.';
+      else if (selPts === null) note = 'Every die you keep has to score — 1s, 5s, or a set.';
+      else note = `Keeping these is worth ${fmt(selPts)}.${leftAfter === 6 && g.dice.length === fkSel.size ? ' 🔥 Hot dice — you can roll all six again!' : ''}`;
+      const ok = fkSel.size && selPts !== null;
+      controls = h('div', { class: 'fk-controls' },
+        h('div', { class: 'bid-note' }, note),
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn primary', disabled: !ok, onclick: () => act({ type: 'roll', keep: [...fkSel] }) }, fkSel.size ? `🎲 Roll ${leftAfter} ${leftAfter === 1 ? 'die' : 'dice'}` : '🎲 Pick dice to keep'),
+          h('button', { class: 'btn good', disabled: !ok || needOpen, onclick: () => act({ type: 'bank', keep: [...fkSel] }) },
+            needOpen ? `Need ${g.opts.opening} to bank` : `🏦 Bank ${ok ? fmt(turnTotal) : ''}`)));
+    } else if (g.phase !== 'farkle') {
+      controls = h('div', { class: 'bid-note' }, `Waiting for ${nameOf(cur)}…`);
+    }
+
+    const help = h('details', { class: 'fk-help' }, h('summary', null, 'Scoring'),
+      h('div', null, '1 = 100 · 5 = 50 · three of a kind = 100 × number (three 1s = 1000) · four = 1000 · five = 2000 · six = 3000 · straight 1–6 = 1500 · three pairs = 1500 · four + a pair = 1500 · two triples = 2500'));
+    const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-3).map((l) => h('div', null, l))) : null;
+
+    const table = h('div', { class: 'table fk-table' }, seats, banner, keptRow, diceRow, controls, logBox, help);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.finished) {
+      const sorted = [...g.order].sort((a, b) => g.scores[b] - g.scores[a]);
+      const names = (g.winners || []).map(nameOf);
+      const title = g.aborted ? 'Game ended' : names.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)),
+        h('table', { class: 'simple' }, h('tbody', null, sorted.map((id) => h('tr', null, h('td', null, nameOf(id)), h('td', null, h('b', null, fmt(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
     }
     return wrap;

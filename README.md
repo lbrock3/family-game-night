@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Farkle**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -96,6 +96,11 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Side pots are worked out automatically. A bet nobody calls is returned. At showdown, the winning 5 cards light up.
   - Host options: **Tournament** (lose your chips and you're out; the last player with chips wins) or **Relaxed** (run out and you buy back in next hand; the final ranking counts rebuys). Starting chips 1,000 / 2,000 / 5,000, with blinds starting at 1/100 and 1/50 of that. Blinds go up every 5, 10 or 20 hands, or never.
   - Bots estimate their chances by dealing out the rest of the cards hundreds of times. Easy calls too much, Normal plays solid hands and pot odds, and Hard also sizes its bets, shoves when short and bluffs now and then.
+- **Farkle** (dice, 2–8 players, bots welcome):
+  - Roll six dice, tap the scoring dice you want to keep (at least one), then roll the rest or bank your points for the turn. A roll with nothing that scores is a **FARKLE** and you lose that turn's points. If all six dice score ("hot dice"), you roll all six again.
+  - Scoring: 1 = 100, 5 = 50, three of a kind = 100 × the number (three 1s = 1000), four / five / six of a kind = 1000 / 2000 / 3000, a 1–6 straight or three pairs = 1500, four of a kind + a pair = 1500, two triples = 2500.
+  - Host options: play to 5,000 or 10,000, and whether you need 500 in one turn to get on the board. When someone reaches the target, everyone else gets one last turn.
+  - Bots: Easy plays like a beginner (sometimes banks too soon, sometimes too greedy). Normal banks at safe amounts. Hard sometimes keeps fewer dice to roll more, pushes its luck with lots of dice left, and on the last turn keeps rolling until it passes the leader.
 - **Mexican Train** (dominoes): 2–8 players with a double-12 set.
   - Each round starts from an engine double in the middle: 12-12 first, then 11-11, and so on. The host picks the length: 13 rounds (down to 0-0), 7 rounds (down to 6-6) or 4 rounds.
   - Tiles each: 15 with 2–4 players, 12 with 5–6 players, 10 with 7–8 players. The rest is the boneyard.
@@ -233,6 +238,7 @@ games/taboo.js     Taboo rules (summary at the top of the file); cards in games/
 games/spite.js     Spite and Malice rules (summary at the top of the file)
 games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the top of the file)
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
+games/farkle.js    Farkle rules and scoring (summary at the top of the file)
 games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
 games/president.js President rules, swapping and scoring (summary at the top of the file)
 games/bots/        computer players for every game (Easy, Normal, Hard); Scrabble's has a word-finder
