@@ -156,6 +156,7 @@ function handle(state, pid, action) {
     case 'skip': {
       if (state.phase !== 'turn') return { error: 'No turn is going on.' };
       if (pid !== giver(state)) return { error: 'Only the clue-giver can do that.' };
+      if (a.card !== undefined && a.card !== state.deckPos) return { ok: true, quiet: true }; // a double tap: that card is already done
       const word = CARDS[state.card].word;
       if (a.type === 'got') state.scores[state.turnTeam] += 1;
       else if (state.opts.skips === 'cost') state.scores[other(state.turnTeam)] += 1;
@@ -167,6 +168,7 @@ function handle(state, pid, action) {
     case 'buzz': {
       if (state.phase !== 'turn') return { error: 'No turn is going on.' };
       if (myTeam !== other(state.turnTeam)) return { error: 'Only the other team can buzz.' };
+      if (a.card !== undefined && a.card !== state.deckPos) return { ok: true, quiet: true }; // someone already buzzed this card
       const word = CARDS[state.card].word;
       state.scores[myTeam] += 1;
       state.results.push({ word, result: 'buzz', by: pid });
@@ -264,6 +266,7 @@ function view(state, pid) {
     myTeam,
     amGiver: pid === g,
     card,
+    cardNo: state.deckPos,
     timeLeftMs: deadline(state) ? Math.max(0, deadline(state) - Date.now()) : null,
     results: state.results,
     guesses: state.guesses,

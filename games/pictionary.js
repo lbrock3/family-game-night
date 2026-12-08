@@ -88,7 +88,7 @@ function create(playerIds, options = {}) {
     drawerIdx: 0,
     turnsPlayed: 0,
     used: [],
-    drawId: 0,
+    drawId: Math.floor(Math.random() * 1e6) * 1000, // unique per game
     strokes: [],
     strokeVersion: 0,
     history: [],
@@ -161,6 +161,7 @@ function startDrawing(state, word) {
   // Hint: which letters will be revealed halfway (one, or none for very short words)
   const letters = [...word].map((ch, i) => (/[a-z]/i.test(ch) ? i : -1)).filter((i) => i >= 0);
   state.hintAt = letters.length > 3 ? letters[Math.floor(Math.random() * letters.length)] : -1;
+  state.hintShown = false;
 }
 
 function endTurn(state, why) {
@@ -248,7 +249,7 @@ function handle(state, pid, action) {
           say(state, `${nameOf(state, pid)} got it — “${state.word}”! +1 for the ${TEAM[state.turnTeam]} team.`);
           endTurn(state, 'got');
         } else {
-          const left = Math.max(0, deadline(state) - Date.now());
+          const left = Math.max(0, endsAt(state) - Date.now());
           const total = state.opts.seconds * secondMs();
           const pts = 50 + Math.round((50 * left) / total / 5) * 5;
           state.scores[pid] += pts;
@@ -324,17 +325,27 @@ function drawing(state) {
 
 // ---- timers ----
 function secondMs() { return Number(process.env.PIC_MS_PER_SECOND) || 1000; }
-function deadline(state) {
+// When the drawing ends (shown as the clock)
+function endsAt(state) {
   if (state.finished || !state.phaseStarted) return null;
   if (state.phase === 'drawing') return state.phaseStarted + state.opts.seconds * secondMs();
   if (state.phase === 'choosing') return state.phaseStarted + CHOOSE_SECONDS * secondMs();
   return null;
 }
+// The next time the server has to act: halfway (to show a letter), then the end.
+function deadline(state) {
+  if (state.finished || !state.phaseStarted) return null;
+  if (state.phase === 'drawing' && !state.hintShown && state.hintAt >= 0) return state.phaseStarted + (state.opts.seconds * secondMs()) / 2;
+  if (state.phase === 'drawing') return state.phaseStarted + state.opts.seconds * secondMs();
+  if (state.phase === 'choosing') return state.phaseStarted + CHOOSE_SECONDS * secondMs();
+  return null;
+}
 function timeout(state) {
+  if (state.phase === 'drawing' && !state.hintShown && state.hintAt >= 0) { state.hintShown = true; return; }
   if (state.phase === 'choosing') { startDrawing(state, state.choices[Math.floor(Math.random() * state.choices.length)]); return; }
   if (state.phase === 'drawing') endTurn(state, 'time');
 }
-function resetClock(state) { if (state.phase === 'drawing' || state.phase === 'choosing') state.phaseStarted = Date.now(); }
+function resetClock(state) { if (state.phase === 'drawing' || state.phase === 'choosing') { state.phaseStarted = Date.now(); state.hintShown = false; } }
 function resume(state) { resetClock(state); }
 
 function removePlayer(state, pid) {
@@ -363,13 +374,12 @@ function view(state, pid) {
   const d = drawer(state);
   const isDrawer = pid === d;
   const done = state.phase === 'reveal' || state.phase === 'finished';
-  const elapsed = state.phaseStarted ? Date.now() - state.phaseStarted : 0;
-  const halfway = state.phase === 'drawing' && elapsed >= (state.opts.seconds * secondMs()) / 2;
+  const halfway = state.phase === 'drawing' && state.hintShown;
   let blanks = null;
   if (state.word && !isDrawer && !done) {
     blanks = [...state.word].map((ch, i) => (!/[a-z]/i.test(ch) ? ch : halfway && i === state.hintAt ? ch : '_'));
   }
-  const dl = deadline(state);
+  const dl = endsAt(state);
   return {
     type: 'pictionary',
     order: state.order,

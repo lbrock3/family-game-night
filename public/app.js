@@ -2151,12 +2151,13 @@
   // ---------- Balderdash ----------
   let bdInput = null;
   let bdEditing = false;
-  let bdRoundSeen = 0;
+  let bdRoundSeen = '';
   function renderBalderdash() {
     const g = game;
     const iPlay = g.order.includes(me);
     const hadFocus = bdInput && document.activeElement === bdInput;
-    if (g.round !== bdRoundSeen) { bdRoundSeen = g.round; bdEditing = false; if (bdInput) bdInput.value = ''; }
+    const bdKey = `${room.code}:${g.round}:${g.word}`;
+    if (bdKey !== bdRoundSeen) { bdRoundSeen = bdKey; bdEditing = false; if (bdInput) bdInput.value = ''; }
     const info = h('div', { class: 'oh-info' },
       h('div', { class: 'info-pill' }, 'Word', h('b', null, `${g.round}/${g.opts.rounds}`)),
       g.timeLeftMs != null ? h('div', { class: 'info-pill jk-timer', 'data-end': String(stateAt + g.timeLeftMs) }, '⏱', h('b', null, jkClock(stateAt + g.timeLeftMs))) : null,
@@ -2279,11 +2280,11 @@
           h('ul', { class: 'tb-taboo' }, g.card.taboo.map((w) => h('li', null, w))));
         if (g.amGiver) {
           body = [cardBox, h('div', { class: 'bid-buttons tb-giver-btns' },
-            h('button', { class: 'btn good big', onclick: () => act({ type: 'got' }) }, '✅ Got it'),
-            h('button', { class: 'btn big', onclick: () => act({ type: 'skip' }) }, '⏭️ Skip'))];
+            h('button', { class: 'btn good big', onclick: () => act({ type: 'got', card: g.cardNo }) }, '✅ Got it'),
+            h('button', { class: 'btn big', onclick: () => act({ type: 'skip', card: g.cardNo }) }, '⏭️ Skip'))];
         } else {
           body = [h('div', { class: 'tb-who' }, `${giverName} is giving clues — listen for taboo words!`), cardBox,
-            g.myTeam ? h('button', { class: 'btn danger big tb-buzz', onclick: () => act({ type: 'buzz' }) }, '🚨 Buzz!') : null];
+            g.myTeam ? h('button', { class: 'btn danger big tb-buzz', onclick: () => act({ type: 'buzz', card: g.cardNo }) }, '🚨 Buzz!') : null];
         }
       } else {
         if (!tbInput) {

@@ -148,6 +148,8 @@ async function playGame(players, options, { restartAt = null, expect } = {}) {
     let res;
     if (mv) {
       res = await cur.emit('action', { type: 'play', tiles: mv.tiles });
+      // With the sped-up test clock a turn can run out just as the move is sent.
+      if (options.timer && res.error === "It's not your turn.") { stats.timeouts++; continue; }
       assert.ok(res.ok, res.error);
       stats.plays++;
       if (mv.ev.bingo) stats.bingos++;
@@ -184,7 +186,9 @@ async function playGame(players, options, { restartAt = null, expect } = {}) {
   const other = players.find((c) => c !== cur);
   let pushes = 0; other.s.on('state', () => { pushes++; });
   await waitFor(() => cur.state.game && other.state.game);
-  await sleep(100);
+  // let the game-start updates settle before counting
+  for (let quiet = 0; quiet < 3;) { const before = pushes; await sleep(150); quiet = pushes === before ? quiet + 1 : 0; }
+  pushes = 0;
   const pv = await cur.emit('action', { type: 'preview', tiles: [{ id: cur.state.game.myRack[0].id, r: 7, c: 7 }] });
   assert.ok(pv.preview && pv.preview.error, 'single first tile is not allowed');
   await sleep(150);

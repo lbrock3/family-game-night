@@ -673,7 +673,7 @@ io.on('connection', (socket) => {
           return {
             code: r.code,
             gameType: r.summary.gameType,
-            title: r.summary.title,
+            title: (GAMES[r.summary.gameType] && GAMES[r.summary.gameType].meta.name) || r.summary.title,
             players: r.summary.players.map((p) => ({ name: p.name, color: p.color })),
             mine: !!me && r.summary.players.some((p) => p.id === me),
             updatedAt: live && live.game && live.site === site ? live.lastActive : r.updatedAt,
