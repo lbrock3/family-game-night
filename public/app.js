@@ -123,6 +123,7 @@
     if (g.type === 'hearts' && g.phase === 'passing') return !!(g.myCards && !g.myPass);
     if (g.type === 'president' && g.phase === 'swapping') return !!g.mySwap;
     if (g.type === 'jacktionary' && g.phase === 'lastPlay') return !!(g.canChallenge && !g.accepts[me]);
+    if (g.type === 'risk') return !!g.myTurn;
     if (g.type === 'wumpus') return !!g.myTurn && g.opts.turns === 'order';
     if (g.type === 'boggle') return g.phase === 'play' && !g.iAmDone;
     if (g.type === 'chess' && ((g.undoRequest && g.undoRequest.by !== me) || (g.drawOffer && g.drawOffer !== me))) return true;
@@ -155,6 +156,8 @@
       : g.type === 'president' && g.phase === 'swapping' ? 'Pick cards to give back'
       : g.type === 'pictionary' ? 'Pick a word to draw!'
       : g.type === 'boggle' ? 'Go! Find words!'
+      : g.type === 'risk' && g.phase === 'pick' ? 'Pick a territory!'
+      : g.type === 'risk' && g.phase === 'setupPlace' ? 'Place your armies!'
       : g.type === 'chess' && g.undoRequest && g.undoRequest.by !== me ? 'Take-back request'
       : g.type === 'chess' && g.drawOffer && g.drawOffer !== me ? 'Draw offered'
       : g.type === 'balderdash' ? (g.phase === 'writing' ? 'Write a fake definition!' : 'Time to vote!') : 'Your turn!';
@@ -272,6 +275,7 @@
     else if (game.type === 'chess') main.appendChild(renderChess());
     else if (game.type === 'boggle') main.appendChild(renderBoggle());
     else if (game.type === 'wumpus') main.appendChild(renderWumpus());
+    else if (game.type === 'risk') main.appendChild(renderRisk());
   }
 
   function renderHome() {
@@ -439,7 +443,7 @@
   }
 
   const GAME_GROUPS = [
-    ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mancala', 'chess', 'mexicantrain']],
+    ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mancala', 'chess', 'risk', 'mexicantrain']],
     ['Team adventure', ['wumpus']],
     ['Word games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
@@ -455,6 +459,7 @@
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
+    risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 3 maps. 2–6 players, bots welcome.' },
     wumpus: { emoji: '👹', title: 'Hunt the Wumpus', min: 1, max: 6, desc: 'Explore a dark cave together. Dodge pits and bats, follow the smell, and shoot the Wumpus before it gets you. Co-op: the whole team wins or loses. 1–6 players, bots welcome.' },
     boggle: { emoji: '🔠', title: 'Boggle', min: 1, max: 8, desc: 'Shake the letter dice and find as many words as you can before time runs out. Everyone plays at once. 1–8 players, bots welcome.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
@@ -588,6 +593,24 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
         h('div', { class: 'field' }, h('label', null, 'Writing time'), sSel),
         h('div', { class: 'wait-note' }, 'Everyone writes a fake definition for a strange real word, then votes for the real one. +2 for finding the real one, +1 for each vote your fake gets. People only — no bots.'));
+    }
+    if (room.gameType === 'risk') {
+      const o = room.options;
+      const set = (k, num) => (e) => send('setGame', { options: { [k]: num ? parseInt(e.target.value, 10) : e.target.value } });
+      const mSel = h('select', { disabled: !isHost, onchange: set('map') }, h('option', { value: 'classic' }, 'Classic World — 42 territories'), h('option', { value: 'islands' }, 'Island Kingdoms — 25 territories'), h('option', { value: 'galaxy' }, 'Galaxy — 28 planets'));
+      mSel.value = o.map || 'classic';
+      const sSel = h('select', { disabled: !isHost, onchange: set('setup') }, h('option', { value: 'random' }, 'Deal territories at random'), h('option', { value: 'pick' }, 'Take turns picking territories'));
+      sSel.value = o.setup === 'pick' ? 'pick' : 'random';
+      const gSel = h('select', { disabled: !isHost, onchange: set('goal') }, h('option', { value: 'classic' }, 'Classic — conquer the world (long)'), h('option', { value: 'missions' }, 'Faster — secret missions'), h('option', { value: 'capitals' }, 'Faster — capture the capitals'), h('option', { value: 'turns' }, 'Faster — most territories after a set number of rounds'));
+      gSel.value = o.goal || 'classic';
+      const rSel = h('select', { disabled: !isHost, onchange: set('rounds', true) }, [6, 10, 15].map((x) => h('option', { value: x }, `${x} rounds`)));
+      rSel.value = String(o.rounds || 10);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Map'), mSel),
+        h('div', { class: 'field' }, h('label', null, 'Setup'), sSel),
+        h('div', { class: 'field' }, h('label', null, 'How to win'), gSel),
+        o.goal === 'turns' ? h('div', { class: 'field' }, h('label', null, 'Game length'), rSel) : null,
+        h('div', { class: 'wait-note' }, 'Each turn: place new armies, attack with dice as much as you like, then move armies once. Hold whole continents for bonus armies; conquer a territory to earn a card. With 2 players, a Neutral army also holds territories.'));
     }
     if (room.gameType === 'wumpus') {
       const o = room.options;
@@ -822,6 +845,7 @@
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'risk' && game.stats[id]) score = game.out.includes(id) ? 'out' : `${game.stats[id].territories} 🗺️`;
       if (game && game.type === 'wumpus' && game.order.includes(id)) score = id in game.out ? '💫 out' : `room ${game.pos[id]}`;
       if (game && game.type === 'boggle' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'chess') { const ci = game.order.indexOf(id); if (ci >= 0) score = ci === 0 ? '♔ White' : '♚ Black'; }
@@ -1584,6 +1608,14 @@
         ['Vote', ['All the fake definitions and the real one are shuffled together. Tap the one you think is real. (You can’t pick your own.)']],
         ['Points', ['+2 if you pick the real definition.', '+1 for every player who picks your fake.', '+3 if you accidentally write the real definition!']],
         ['Tips', ['Write like a dictionary: “A small…”, “To…”, “A person who…”.', 'Make yours sound boring and believable rather than funny — or go funny if you know your family!']],
+      ];
+      case 'risk': return [
+        ['Goal', [{ classic: 'Conquer the world: knock out every other player.', missions: 'Complete your secret mission (shown only to you), like holding two continents or a number of territories.', capitals: 'Each player has a capital 🏰. Hold every capital at once to win — including your own!', turns: `After ${o.rounds || 10} rounds, whoever holds the most territories wins.` }[o.goal || 'classic']]],
+        ['Setup', [o.setup === 'pick' ? 'Players take turns claiming empty territories, one army each. Then everyone places the rest of their starting armies.' : 'Territories are dealt out at random, one army each. Then everyone places the rest of their starting armies.', 'With 2 players, a gray Neutral army also holds territories. It never attacks, but it defends.']],
+        ['1. Reinforce', ['Get your territories ÷ 3 armies (at least 3), plus a bonus for each whole continent you hold. Tap your territories to place them (+1, +5 or All per tap).', 'Cards: trade in 3 alike, 1 of each kind, or any 2 with a wild ⭐. Sets are worth 4, 6, 8, 10, 12, 15, then 5 more each time. With 5 or more cards you must trade.']],
+        ['2. Attack', ['Tap one of your territories with 2+ armies, then an enemy next to it. You roll up to 3 dice (one fewer than your armies), the defender up to 2.', 'The highest dice are compared in pairs; the higher die wins and the defender wins ties. Each loss removes one army.', '⚡ Blitz keeps rolling until you win or have 1 army left. Win the territory and choose how many armies to move in.', 'Conquer at least one territory in a turn to earn a card. Knock a player out and you take their cards.']],
+        ['3. Fortify', ['Once per turn, move armies between two of your territories that connect through your own territories. Then your turn ends.']],
+        ['Screen', ['🗺️ Map or 📋 List view (the list is easier on a phone). Glowing territories are the ones you can tap right now.']],
       ];
       case 'wumpus': return [
         ['Goal', ['Work together to shoot the Wumpus with the team’s arrows. Everyone wins or loses together.']],
@@ -3103,6 +3135,239 @@
     );
     const sideBottom = h('div', { class: 'wp-side wp-side2' }, h('div', { class: 'wp-log' }, g.log.map((l) => h('div', null, l))), team);
     return h('div', { class: 'oh' }, info, h('div', { class: 'wq-game' }, h('div', { class: 'wp-mapwrap' }, svg, legend), side, sideBottom));
+  }
+
+  // ---------- Risk ----------
+  let rkSel = null; // selected territory (attack from / fortify from)
+  let rkTarget = null; // attack target / fortify destination
+  let rkStep = 1; // how many armies one tap places: 1, 5 or 'all'
+  let rkCardSel = [];
+  let rkDice = 3;
+  let rkMoveN = null;
+  let rkKey = '';
+  let rkView = ['map', 'list'].includes(store.get('fgn_rk_view')) ? store.get('fgn_rk_view') : (window.matchMedia('(max-width: 700px)').matches ? 'list' : 'map');
+  let rkZoom = false;
+  const RK_NEUTRAL = '#8d8d8d';
+  const RK_CARD = { infantry: '🪖', cavalry: '🐎', artillery: '💣', wild: '⭐' };
+  const RK_PHASE = { pick: 'picking a territory', setupPlace: 'placing armies', reinforce: 'reinforcing', attack: 'attacking', occupy: 'moving in', fortify: 'fortifying' };
+  function rkHull(pts) {
+    const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (p.length < 3) return p;
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = []; for (const q of p) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop(); lower.push(q); }
+    const upper = []; for (const q of [...p].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop(); upper.push(q); }
+    return lower.slice(0, -1).concat(upper.slice(0, -1));
+  }
+  function renderRisk() {
+    const g = game;
+    const M = g.map;
+    const T = M.territories;
+    const key = `${g.current}|${g.phase}|${g.round}`;
+    if (key !== rkKey) { rkKey = key; rkSel = null; rkTarget = null; rkCardSel = []; rkMoveN = null; }
+    const mineT = (t) => g.owner[t] === me;
+    const colorOf = (p) => (p === 'neutral' ? RK_NEUTRAL : p ? player(p).color : '#3b3f4a');
+    const who = (p) => (p === 'neutral' ? 'Neutral' : p === me ? 'You' : nameOf(p));
+    const tn = (t) => T[t].name;
+    const my = g.myTurn;
+    const reach = (from) => {
+      const seen = new Set([from]); const q = [from];
+      while (q.length) { const r = q.shift(); for (const n of M.neighbors[r]) if (!seen.has(n) && mineT(n)) { seen.add(n); q.push(n); } }
+      seen.delete(from); return seen;
+    };
+    // Which territories light up
+    let lit = new Set();
+    if (my) {
+      if (g.phase === 'pick') T.forEach((_, t) => { if (g.owner[t] === null) lit.add(t); });
+      else if ((g.phase === 'setupPlace' || g.phase === 'reinforce') && !g.mustTrade) T.forEach((_, t) => { if (mineT(t)) lit.add(t); });
+      else if (g.phase === 'attack') {
+        if (rkSel !== null) M.neighbors[rkSel].forEach((n) => { if (!mineT(n)) lit.add(n); });
+        else T.forEach((_, t) => { if (mineT(t) && g.armies[t] >= 2 && M.neighbors[t].some((n) => !mineT(n))) lit.add(t); });
+      } else if (g.phase === 'fortify') {
+        if (rkSel !== null) lit = reach(rkSel);
+        else T.forEach((_, t) => { if (mineT(t) && g.armies[t] >= 2 && reach(t).size) lit.add(t); });
+      }
+    }
+    const tap = (t) => {
+      if (!my) return;
+      if (g.phase === 'pick') { if (g.owner[t] === null) act({ type: 'pick', t }); return; }
+      if (g.phase === 'setupPlace' || g.phase === 'reinforce') {
+        if (!mineT(t) || g.mustTrade) return;
+        const n = rkStep === 'all' ? g.myPool : Math.min(rkStep, g.myPool);
+        act({ type: 'place', t, n });
+        return;
+      }
+      if (g.phase === 'attack') {
+        if (rkSel !== null && t !== rkSel && M.neighbors[rkSel].includes(t) && !mineT(t)) { rkTarget = t; rkDice = 3; }
+        else if (mineT(t) && g.armies[t] >= 2 && t !== rkSel) { rkSel = t; rkTarget = null; }
+        else { rkSel = null; rkTarget = null; }
+        render(); return;
+      }
+      if (g.phase === 'fortify') {
+        if (rkSel !== null && t !== rkSel && reach(rkSel).has(t)) { rkTarget = t; rkMoveN = g.armies[rkSel] - 1; }
+        else if (mineT(t) && g.armies[t] >= 2 && t !== rkSel) { rkSel = t; rkTarget = null; }
+        else { rkSel = null; rkTarget = null; }
+        render();
+      }
+    };
+
+    // ---- The map ----
+    const NS = 'http://www.w3.org/2000/svg';
+    const S = (tag, attrs, ...kids) => {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs || {})) if (v != null) { if (k === 'onclick') el.addEventListener('click', v); else el.setAttribute(k, v); }
+      for (const c of kids.flat()) if (c != null) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      return el;
+    };
+    const svg = S('svg', { viewBox: '0 0 1000 620', class: `rk-map theme-${M.theme}` });
+    svg.appendChild(S('rect', { x: 0, y: 0, width: 1000, height: 620, class: 'rk-sea' }));
+    if (M.theme === 'space') for (let i = 0; i < 90; i++) svg.appendChild(S('circle', { cx: (i * 337) % 1000, cy: (i * 151) % 620, r: (i % 5) / 4 + 0.6, class: 'rk-star' }));
+    const contLayer = S('g', { class: 'rk-conts' });
+    M.continents.forEach((c) => {
+      const pts = rkHull(c.members.map((t) => [T[t].x, T[t].y]));
+      contLayer.appendChild(S('polygon', { points: pts.map((p) => p.join(',')).join(' '), class: 'rk-cont', fill: c.color, stroke: c.color }));
+    });
+    svg.appendChild(contLayer);
+    M.continents.forEach((c) => {
+      const xs = c.members.map((t) => T[t].x); const ys = c.members.map((t) => T[t].y);
+      const owner = c.members.every((t) => g.owner[t] && g.owner[t] === g.owner[c.members[0]]) ? g.owner[c.members[0]] : null;
+      svg.appendChild(S('text', { class: 'rk-cont-name', x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) - 30 }, `${c.name} +${c.bonus}${owner ? ` (${who(owner)})` : ''}`));
+    });
+    for (const [a, b, kind] of M.edges) {
+      if (kind === 'wrap') {
+        const [l, r] = T[a].x < T[b].x ? [a, b] : [b, a];
+        svg.appendChild(S('line', { x1: T[l].x, y1: T[l].y, x2: 0, y2: T[l].y - 10, class: 'rk-edge sea' }));
+        svg.appendChild(S('line', { x1: T[r].x, y1: T[r].y, x2: 1000, y2: T[r].y - 10, class: 'rk-edge sea' }));
+        continue;
+      }
+      svg.appendChild(S('line', { x1: T[a].x, y1: T[a].y, x2: T[b].x, y2: T[b].y, class: `rk-edge ${kind === 'sea' ? 'sea' : ''}` }));
+    }
+    const lb = g.lastBattle;
+    if (lb) svg.appendChild(S('line', { x1: T[lb.from].x, y1: T[lb.from].y, x2: T[lb.to].x, y2: T[lb.to].y, class: 'rk-battle' }));
+    if (rkSel !== null && rkTarget !== null) svg.appendChild(S('line', { x1: T[rkSel].x, y1: T[rkSel].y, x2: T[rkTarget].x, y2: T[rkTarget].y, class: g.phase === 'fortify' ? 'rk-fort' : 'rk-aim' }));
+    const caps = g.capitals ? Object.values(g.capitals) : [];
+    T.forEach((tt, t) => {
+      const cls = ['rk-t', lit.has(t) ? 'lit' : '', rkSel === t ? 'sel' : '', rkTarget === t ? 'target' : ''].join(' ');
+      const gEl = S('g', { class: cls, transform: `translate(${tt.x},${tt.y})`, onclick: () => tap(t) });
+      gEl.appendChild(S('circle', { r: 19, fill: colorOf(g.owner[t]) }));
+      gEl.appendChild(S('text', { class: 'rk-n', y: 6 }, g.owner[t] ? String(g.armies[t]) : ''));
+      gEl.appendChild(S('text', { class: 'rk-name', y: 34 }, tt.name));
+      if (caps.includes(t)) gEl.appendChild(S('text', { class: 'rk-cap', x: 15, y: -12 }, '🏰'));
+      svg.appendChild(gEl);
+    });
+    const mapEl = h('div', { class: `rk-mapwrap ${rkZoom ? 'zoom' : ''}` }, svg);
+
+    // ---- List view ----
+    const listEl = h('div', { class: 'rk-list' }, M.continents.map((c) => h('div', { class: 'rk-group' },
+      h('div', { class: 'rk-group-head', style: { borderColor: c.color } }, `${c.name}`, h('span', { class: 'wait-note' }, ` +${c.bonus} for all ${c.members.length}`)),
+      c.members.map((t) => h('button', { class: `rk-row ${lit.has(t) ? 'lit' : ''} ${rkSel === t ? 'sel' : ''} ${rkTarget === t ? 'target' : ''}`, onclick: () => tap(t) },
+        h('span', { class: 'rk-chip', style: { background: colorOf(g.owner[t]) } }, g.owner[t] ? String(g.armies[t]) : '–'),
+        h('span', { class: 'rk-row-name' }, tn(t), caps.includes(t) ? ' 🏰' : ''),
+        h('span', { class: 'rk-row-owner' }, g.owner[t] ? who(g.owner[t]) : 'empty'),
+        rkSel === t || (rkSel === null && my && g.phase === 'attack' && lit.has(t)) ? null : null)))));
+
+    const viewBar = h('div', { class: 'rk-viewbar' },
+      h('button', { class: `btn small ${rkView === 'map' ? 'primary' : ''}`, onclick: () => { rkView = 'map'; store.set('fgn_rk_view', 'map'); render(); } }, '🗺️ Map'),
+      h('button', { class: `btn small ${rkView === 'list' ? 'primary' : ''}`, onclick: () => { rkView = 'list'; store.set('fgn_rk_view', 'list'); render(); } }, '📋 List'),
+      rkView === 'map' ? h('button', { class: 'btn small', onclick: () => { rkZoom = !rkZoom; render(); } }, rkZoom ? '🔍 Fit' : '🔍 Zoom in') : null);
+
+    // ---- Action panel ----
+    const panel = [];
+    const diceRow = (b) => h('div', { class: 'rk-dice' },
+      h('span', null, who(b.attacker)), b.a.map((d) => h('span', { class: 'rk-die att' }, String(d))),
+      h('span', null, ' vs '), b.d.map((d) => h('span', { class: 'rk-die def' }, String(d))), h('span', null, who(b.defender)),
+      h('div', { class: 'rk-dice-res' }, `${tn(b.from)} → ${tn(b.to)}: ${b.rolls > 1 ? `${b.rolls} rolls, ` : ''}attacker lost ${b.al}, defender lost ${b.dl}${b.won ? ' — conquered! 🎉' : ''}`));
+    if (g.finished) {
+      // nothing
+    } else if (!my) {
+      panel.push(h('div', { class: 'table-msg' }, g.current ? `${nameOf(g.current)} is ${RK_PHASE[g.phase] || 'playing'}…` : ''));
+      if (g.phase === 'setupPlace' && g.myPool) panel.push(h('div', { class: 'wait-note' }, `You have ${g.myPool} armies to place when it’s your turn.`));
+    } else if (g.phase === 'pick') {
+      panel.push(h('div', { class: 'rk-step' }, 'Your pick! Tap an empty (gray) territory to claim it.'));
+    } else if (g.phase === 'setupPlace' || g.phase === 'reinforce') {
+      if (g.phase === 'reinforce' && g.reinforce && !g.mustTrade) panel.push(h('div', { class: 'wait-note' }, `This turn: ${g.reinforce.base} for your territories${g.reinforce.bonuses.length ? ` + ${g.reinforce.bonuses.join(', ')} bonus` : ''}.`));
+      if (g.mustTrade) panel.push(h('div', { class: 'rk-warn' }, 'You have 5 or more cards — trade in a set first.'));
+      else panel.push(h('div', { class: 'rk-step' }, h('b', null, `Place ${g.myPool} ${g.myPool === 1 ? 'army' : 'armies'}`), ' — tap your territories.'),
+        h('div', { class: 'rk-steps' }, h('span', { class: 'wait-note' }, 'Each tap places:'), [1, 5, 'all'].map((s) => h('button', { class: `btn small ${rkStep === s ? 'primary' : ''}`, onclick: () => { rkStep = s; render(); } }, s === 'all' ? 'All' : `+${s}`))));
+    } else if (g.phase === 'attack') {
+      if (rkSel !== null && rkTarget !== null) {
+        const maxD = Math.min(3, g.armies[rkSel] - 1);
+        const d = Math.min(rkDice, maxD);
+        panel.push(h('div', { class: 'rk-battlebox' },
+          h('div', { class: 'rk-vs' }, h('span', null, `${tn(rkSel)} (${g.armies[rkSel]})`), ' ⚔️ ', h('span', null, `${tn(rkTarget)} (${g.armies[rkTarget]})`)),
+          h('div', { class: 'rk-steps' }, h('span', { class: 'wait-note' }, 'Dice:'), [1, 2, 3].filter((x) => x <= maxD).map((x) => h('button', { class: `btn small ${d === x ? 'primary' : ''}`, onclick: () => { rkDice = x; render(); } }, `🎲×${x}`))),
+          h('div', { class: 'rk-steps' },
+            h('button', { class: 'btn primary', onclick: () => act({ type: 'attack', from: rkSel, to: rkTarget, dice: d }) }, '🎲 Roll'),
+            h('button', { class: 'btn danger', title: 'Keep rolling until you win or have 1 army left', onclick: () => act({ type: 'attack', from: rkSel, to: rkTarget, blitz: true, keep: 1 }) }, '⚡ Blitz'),
+            h('button', { class: 'btn small', onclick: () => { rkTarget = null; render(); } }, 'Cancel'))));
+      } else panel.push(h('div', { class: 'rk-step' }, rkSel !== null ? `Attacking from ${tn(rkSel)} — tap a glowing enemy territory next to it.` : 'Tap one of your glowing territories to attack from (it needs 2+ armies).'));
+      panel.push(h('button', { class: 'btn', onclick: () => act({ type: 'endAttack' }) }, 'Done attacking ➜ Fortify'));
+    } else if (g.phase === 'occupy') {
+      const o = g.occupy;
+      if (rkMoveN === null || rkMoveN < o.min || rkMoveN > o.max) rkMoveN = o.max;
+      panel.push(h('div', { class: 'rk-battlebox' },
+        h('div', null, h('b', null, `You took ${tn(o.to)}! `), `Move how many armies in from ${tn(o.from)}?`),
+        h('div', { class: 'rk-steps' },
+          h('input', { type: 'range', min: o.min, max: o.max, value: rkMoveN, class: 'hz-slider', oninput: (e) => { rkMoveN = Number(e.target.value); const b = document.getElementById('rkMoveBtn'); if (b) b.textContent = `Move ${rkMoveN}`; } }),
+          h('button', { id: 'rkMoveBtn', class: 'btn primary', onclick: () => act({ type: 'move', n: rkMoveN }) }, `Move ${rkMoveN}`)),
+        h('div', { class: 'rk-steps' }, h('button', { class: 'btn small', onclick: () => act({ type: 'move', n: o.min }) }, `Just ${o.min}`), h('button', { class: 'btn small', onclick: () => act({ type: 'move', n: o.max }) }, `All ${o.max}`))));
+    } else if (g.phase === 'fortify') {
+      if (rkSel !== null && rkTarget !== null) {
+        const max = g.armies[rkSel] - 1;
+        if (rkMoveN === null || rkMoveN > max || rkMoveN < 1) rkMoveN = max;
+        panel.push(h('div', { class: 'rk-battlebox' },
+          h('div', null, `Move armies from ${tn(rkSel)} to ${tn(rkTarget)}:`),
+          h('div', { class: 'rk-steps' },
+            max > 1 ? h('input', { type: 'range', min: 1, max, value: rkMoveN, class: 'hz-slider', oninput: (e) => { rkMoveN = Number(e.target.value); const b = document.getElementById('rkFortBtn'); if (b) b.textContent = `Move ${rkMoveN} & end turn`; } }) : null,
+            h('button', { id: 'rkFortBtn', class: 'btn primary', onclick: () => act({ type: 'fortify', from: rkSel, to: rkTarget, n: rkMoveN }) }, `Move ${rkMoveN} & end turn`))));
+      } else panel.push(h('div', { class: 'rk-step' }, rkSel !== null ? `Moving from ${tn(rkSel)} — tap where to (glowing territories connect through yours).` : 'Optional: move armies once — tap a territory to move from. Or end your turn.'));
+      panel.push(h('button', { class: 'btn', onclick: () => act({ type: 'endTurn' }) }, 'End turn'));
+    }
+    if (lb && !g.finished && (g.phase === 'attack' || g.phase === 'occupy' || !my)) panel.push(diceRow(lb));
+
+    // ---- Cards ----
+    let cardsEl = null;
+    if (g.order.includes(me) && !g.finished) {
+      const canTrade = my && g.phase === 'reinforce';
+      const sel = rkCardSel.filter((id) => g.myCards.some((c) => c.id === id));
+      const chosen = g.myCards.filter((c) => sel.includes(c.id));
+      const kinds = chosen.map((c) => c.kind);
+      const valid = chosen.length === 3 && (kinds.includes('wild') || new Set(kinds).size === 1 || new Set(kinds).size === 3);
+      cardsEl = h('div', { class: 'rk-cards' },
+        h('div', { class: 'cs-head' }, `Your cards (${g.myCards.length}) · next set: ${g.nextTrade} armies`),
+        g.myCards.length ? h('div', { class: 'rk-cardrow' }, g.myCards.map((c) => h('button', { class: `rk-card ${sel.includes(c.id) ? 'on' : ''}`, disabled: !canTrade, onclick: () => { rkCardSel = sel.includes(c.id) ? sel.filter((x) => x !== c.id) : [...sel, c.id].slice(-3); render(); } },
+          h('span', { class: 'rk-card-icon' }, RK_CARD[c.kind]), h('span', null, c.t !== null ? T[c.t].name : 'Wild')))) : h('div', { class: 'wait-note' }, 'Conquer a territory on your turn to earn a card.'),
+        canTrade && g.myCards.length >= 3 ? h('button', { class: 'btn primary', disabled: !valid, onclick: () => { rkCardSel = []; act({ type: 'trade', cards: sel }); } }, valid ? `🃏 Trade for ${g.nextTrade}` : 'Pick a set: 3 alike, 1 of each, or with a ⭐') : null);
+    }
+
+    // ---- Players ----
+    const holders = g.neutral ? [...g.order, 'neutral'] : g.order;
+    const playersEl = h('div', { class: 'rk-players' }, holders.map((p) => {
+      const st = g.stats[p];
+      const isOut = g.out.includes(p);
+      return h('div', { class: `rk-pl ${g.current === p ? 'turn' : ''} ${isOut ? 'out' : ''}` },
+        h('span', { class: 'dot', style: { background: colorOf(p) } }), h('b', null, who(p)),
+        h('span', { class: 'wait-note' }, isOut ? ' — knocked out' : ` ${st.territories} 🗺️ · ${st.armies} armies${p !== 'neutral' ? ` · ${st.cards} 🃏` : ''}${st.continents.length ? ` · ${st.continents.map((i) => M.continents[i].name).join(', ')}` : ''}${g.capitals && g.capitals[p] !== undefined ? ` · 🏰 ${tn(g.capitals[p])}` : ''}`));
+    }));
+
+    const goalText = { classic: 'Conquer the world', missions: 'Secret missions', capitals: 'Capitals', turns: `${g.opts.rounds}-round game` }[g.opts.goal];
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, `🗺️ ${M.name}`),
+      h('div', { class: 'info-pill' }, goalText),
+      g.phase !== 'pick' && g.phase !== 'setupPlace' ? h('div', { class: 'info-pill' }, g.opts.goal === 'turns' ? `Round ${Math.min(g.round, g.opts.rounds)} of ${g.opts.rounds}` : `Round ${g.round}`) : h('div', { class: 'info-pill' }, 'Setup'),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+    const mission = g.myMission ? h('div', { class: 'rk-mission' }, '🎯 Your secret mission: ', h('b', null, g.myMission)) : null;
+    const side = h('div', { class: 'rk-side' }, h('div', { class: 'rk-panel' }, panel), cardsEl, mission);
+    const side2 = h('div', { class: 'rk-side rk-side2' }, playersEl, h('div', { class: 'wp-log' }, g.log.map((l) => h('div', null, l))));
+    let result = null;
+    if (g.finished) {
+      const names = (g.winners || []).map(nameOf);
+      result = h('div', { class: 'wp-result won' }, h('h2', null, g.aborted ? 'Game ended' : `🏆 ${g.winners.length === 1 && g.winners[0] === me ? 'You win!' : `${names.join(' & ')} win${names.length > 1 ? '' : 's'}!`}`),
+        h('p', null, g.result || ''),
+        g.missions ? h('div', { class: 'wait-note' }, Object.entries(g.missions).map(([p, m]) => h('div', null, `${who(p)}: ${m}`))) : null,
+        room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`));
+    }
+    const left = h('div', { class: 'rk-left' }, viewBar, rkView === 'map' ? mapEl : listEl);
+    return h('div', { class: 'oh' }, info, result, h('div', { class: 'rk' }, left, side, side2));
   }
 
   let mcSeen = 0;

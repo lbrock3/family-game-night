@@ -32,6 +32,7 @@ const GAMES = {
   chess: require('./games/chess'),
   boggle: require('./games/boggle'),
   wumpus: require('./games/wumpus'),
+  risk: require('./games/risk'),
 };
 const MAX_ROOM = 10;
 

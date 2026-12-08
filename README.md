@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Hunt the Wumpus** (co-op), **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **Boggle**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Risk**, **Hunt the Wumpus** (co-op), **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **Boggle**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -107,6 +107,14 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Points: 3–4 letters 1, 5 letters 2, 6 letters 3, 7 letters 5, 8+ letters 11. While the round is on, you see only how many words the others have.
   - A round ends when the timer runs out (1–4 minutes) or everyone presses "I'm done". Then everyone sees all the words, with shared words crossed out (classic rule; the host can let everyone score instead), plus words nobody found. 1, 3 or 5 rounds; most points wins.
   - Bots spot part of the words and type them in over the round: Easy about 1 in 8 (mostly short), Normal about 1 in 4, Hard about half, including long ones.
+- **Risk** (2–6 players, people and bots):
+  - Three maps: **Classic World** (42 territories, 6 continents, the original borders), **Island Kingdoms** (25 territories on 5 islands) and **Galaxy** (28 planets in 6 star systems).
+  - Setup (host): deal territories at random, or take turns picking them. Then everyone places the rest of their starting armies. With 2 players, a Neutral army also holds territories and defends.
+  - Each turn: reinforce (territories ÷ 3, at least 3, plus continent bonuses and card sets), attack with dice (up to 3 vs 2, defender wins ties; Roll or Blitz), move armies in, then fortify once through your own territories.
+  - Cards: one per turn when you conquer something; sets of 3 alike, 1 of each or with a wild are worth 4, 6, 8, 10, 12, 15, then +5. A card for a territory you own gives +2 there. 5+ cards must be traded. Knock someone out and take their cards.
+  - How to win (host): **Classic** world domination, or faster games: **secret missions**, **capitals** (hold every capital) or **most territories after 6, 10 or 15 rounds**.
+  - Map view (with zoom) or a List view grouped by continent; phones start in List view. Glowing territories are the ones you can tap.
+  - Bots: Easy spreads out and attacks now and then; Normal builds up on borders and attacks when it outnumbers a neighbor; Hard also chases continents, capitals and weak players and guards its continents.
 - **Hunt the Wumpus** (co-op, 1–6 players, people and bots on one team):
   - The classic 20-room cave (each room has tunnels to 3 others), drawn as a map. Hidden in it: the Wumpus, bottomless pits and super bats. In a room next to one you sense it: 👃 smell (Wumpus), 💨 draft (pit), 🔊 bats.
   - Everything the team senses goes on the shared map, and anyone can tap a room to mark it 🕳️? 🦇? 👹? or ✅ safe.
@@ -259,6 +267,8 @@ games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the t
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
 games/mancala.js   Mancala rules (summary at the top of the file)
 games/boggle.js    Boggle rules, dice, word checking and the board solver (summary at the top of the file)
+games/risk.js      Risk rules, setup, cards and ways to win (summary at the top of the file)
+games/risk/maps.js the Risk maps: territories, continents, bonuses and borders
 games/wumpus.js    Hunt the Wumpus (co-op) rules, cave and options (summary at the top of the file)
 games/chess.js     Chess game: turns, undo, draws, resigning (summary at the top of the file)
 games/chess/engine.js  chess rules engine: legal moves, check, notation (checked against standard perft counts)
@@ -273,6 +283,7 @@ test/saves.js      saving, restarting, resuming and seat claims: npm run test:sa
 test/pictionary.js Pictionary end to end (live strokes, hidden word, both modes): npm run test:pictionary
 test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
 test/boggle.js     Boggle end to end (word checks, hidden words, shared words, timer): npm run test:boggle
+test/risk.js       Risk rules, plus bots finishing games on every map and goal: npm run test:risk
 test/wumpus.js     Hunt the Wumpus rules, plus bot teams in hundreds of caves: npm run test:wumpus
 test/chess.js      Chess end to end (undo vs. bots and people, draws, resigning): npm run test:chess
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo

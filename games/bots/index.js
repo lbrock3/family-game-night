@@ -17,6 +17,7 @@ const STRATEGIES = {
   chess: require('./chess'),
   boggle: require('./boggle'),
   wumpus: require('./wumpus'),
+  risk: require('./risk'),
 };
 
 const LEVELS = ['easy', 'normal', 'hard'];
