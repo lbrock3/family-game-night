@@ -766,3 +766,47 @@ main { container-type: inline-size; container-name: gamearea; }
 .pres-log { text-align: center; color: var(--muted); font-size: 0.9rem; margin: 2px 0 6px; }
 .seat.faded { opacity: 0.55; }
 .pres-actions .btn[disabled] { opacity: 0.6; }
+
+/* ---------- Mexican Train ---------- */
+.dom { display: inline-flex; align-items: center; background: #fbf8ef; border: 2px solid #2b2b2b; border-radius: 8px; padding: 0 2px; height: 44px; font-weight: 900; font-size: 1.15rem; box-shadow: 0 2px 4px rgba(0,0,0,0.35); position: relative; font-family: inherit; cursor: default; flex: none; }
+.dom .dom-half { width: 30px; text-align: center; text-shadow: 0 0 1px rgba(0,0,0,0.6); }
+.dom .dom-bar { width: 2px; align-self: stretch; margin: 6px 1px; background: #2b2b2b; border-radius: 1px; }
+.dom.small { height: 32px; font-size: 0.95rem; border-radius: 6px; }
+.dom.small .dom-half { width: 22px; }
+.dom.tiny { height: 24px; font-size: 0.75rem; border-radius: 5px; border-width: 1.5px; }
+.dom.tiny .dom-half { width: 17px; }
+.dom.double { background: #fff3c4; }
+.dom.last { box-shadow: 0 0 0 3px var(--accent), 0 2px 4px rgba(0,0,0,0.35); }
+.dom.engine { opacity: 0.8; }
+button.dom { cursor: pointer; }
+.mt-hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 6px 4px 10px; }
+.mt-hand.active .dom.ok { box-shadow: 0 0 0 3px #7CFC9A, 0 3px 8px rgba(0,0,0,0.4); transform: translateY(-3px); }
+.mt-hand.active .dom.no { opacity: 0.5; }
+.mt-hand .dom.picked { transform: translateY(-12px); box-shadow: 0 0 0 4px #ff5c8a, 0 8px 14px rgba(0,0,0,0.45); }
+.mt-hand .dom.received::before { content: 'NEW'; position: absolute; top: -10px; right: -6px; background: #ff5c8a; color: #fff; font-size: 0.6rem; font-weight: 800; padding: 1px 5px; border-radius: 6px; }
+.mt-trains { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.mt-train { background: rgba(0,0,0,0.18); border: 2px solid transparent; border-radius: 12px; padding: 6px 10px; }
+.mt-train.mine { background: rgba(255,255,255,0.08); }
+.mt-train.turn { border-color: rgba(255,179,71,0.6); }
+.mt-train.target { border-color: #7CFC9A; box-shadow: 0 0 14px rgba(124,252,154,0.55); cursor: pointer; }
+.mt-label { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 0.92rem; margin-bottom: 4px; flex-wrap: wrap; }
+.mt-marker { background: #ffb347; color: #3a2400; border-radius: 8px; padding: 0 6px; font-size: 0.78rem; }
+.mt-count { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
+.mt-line { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 2px; }
+.mt-more { color: var(--muted); font-size: 0.85rem; padding: 0 4px; }
+.mt-end { border: 3px dashed; border-radius: 8px; min-width: 34px; height: 32px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; margin-left: 4px; padding: 0 6px; flex: none; }
+.mt-end.pending { background: #ff5c8a; color: #fff; border-style: solid; }
+.mt-tap { color: #7CFC9A; font-weight: 800; font-size: 0.85rem; margin-left: 6px; white-space: nowrap; }
+.mt-engine-pill { display: flex; align-items: center; gap: 8px; }
+.mt-left { display: flex; flex-wrap: wrap; gap: 3px; max-width: 300px; }
+@media (max-width: 600px) {
+  .dom { height: 38px; font-size: 1rem; }
+  .dom .dom-half { width: 24px; }
+  .dom.small { height: 28px; font-size: 0.85rem; }
+  .dom.small .dom-half { width: 18px; }
+}
+@media (max-width: 600px) {
+  /* Keep the open end (the number to match) in view: older tiles slide off the left. */
+  .mt-line { justify-content: flex-end; overflow: hidden; }
+  .mt-line .mt-start, .mt-line .mt-more { display: none; }
+}

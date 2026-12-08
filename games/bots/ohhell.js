@@ -39,6 +39,13 @@ function chooseBid(view, level) {
   let bid = Math.round(estimate(view.hand, trump, view.handSize, view.order.length, level));
   if (level === 'easy') bid = Math.max(0, bid + pick([-1, 0, 0, 1]));
   bid = Math.max(0, Math.min(view.handSize, bid));
+  if (bid === view.forbiddenBid) {
+    // The dealer can't make the bids add up: go one up or down, whichever is closer to my hand.
+    const est = estimate(view.hand, trump, view.handSize, view.order.length, level);
+    const up = bid + 1 <= view.handSize ? bid + 1 : null;
+    const down = bid - 1 >= 0 ? bid - 1 : null;
+    bid = up === null ? down : down === null ? up : Math.abs(est - up) < Math.abs(est - down) ? up : down;
+  }
   return { type: 'bid', bid };
 }
 

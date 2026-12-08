@@ -10,6 +10,7 @@ const STRATEGIES = {
   rummy: require('./rummy'),
   jacktionary: require('./jacktionary'),
   president: require('./president'),
+  mexicantrain: require('./mexicantrain'),
 };
 
 const LEVELS = ['easy', 'normal', 'hard'];

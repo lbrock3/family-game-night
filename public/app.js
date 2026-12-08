@@ -237,6 +237,7 @@
     else if (game.type === 'rummy') main.appendChild(renderRummy());
     else if (game.type === 'jacktionary') main.appendChild(renderJacktionary());
     else if (game.type === 'president') main.appendChild(renderPresident());
+    else if (game.type === 'mexicantrain') main.appendChild(renderMexicanTrain());
   }
 
   function renderHome() {
@@ -294,6 +295,7 @@
         h('span', { class: 'chip' }, '♥️ Hearts · 4 players'),
         h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
         h('span', { class: 'chip' }, '👑 President · 3–7 players'),
+        h('span', { class: 'chip' }, '🚂 Mexican Train · 2–8 players'),
         h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
   }
 
@@ -397,7 +399,7 @@
   }
 
   const GAME_GROUPS = [
-    ['Dice & board games', ['yahtzee', 'wahoo']],
+    ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
     ['Word games', ['jacktionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president']],
   ];
@@ -410,6 +412,7 @@
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
+    mexicantrain: { emoji: '🚂', title: 'Mexican Train', min: 2, max: 8, desc: 'Dominoes! Build your own train from the engine double — and use the shared Mexican Train. Lowest score wins. 2–8 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
 
@@ -499,6 +502,16 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
         h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
+    }
+    if (room.gameType === 'mexicantrain') {
+      const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: parseInt(e.target.value, 10) } }) },
+        h('option', { value: 13 }, 'Full game — 13 rounds (12-12 down to 0-0)'),
+        h('option', { value: 7 }, 'Half game — 7 rounds (12-12 down to 6-6)'),
+        h('option', { value: 4 }, 'Quick game — 4 rounds (12-12 down to 9-9)'));
+      rSel.value = String(room.options.rounds || 13);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
+        h('div', { class: 'wait-note' }, 'Double-12 set · play on your own train, the Mexican Train, or any open 🚂 train · can’t play? draw one, then pass and your train opens · doubles must be covered before anyone plays elsewhere · dots left in your hand count against you — lowest total wins.'));
     }
     if (room.gameType === 'president') {
       const tSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { target: parseInt(e.target.value, 10) } }) },
@@ -625,6 +638,7 @@
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'rummy' && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
       if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
@@ -851,9 +865,10 @@
       bidPanel = h('div', { class: 'bid-panel' },
         h('h3', null, 'How many tricks will you take?'),
         h('div', { class: 'bid-buttons' }, Array.from({ length: g.handSize + 1 }, (_, b) => h('button', {
-          class: 'btn primary',
+          class: 'btn primary', disabled: g.forbiddenBid === b, title: g.forbiddenBid === b ? "Dealer can't make the bids add up" : '',
           onclick: () => act({ type: 'bid', bid: b }),
-        }, String(b)))));
+        }, String(b)))),
+        g.forbiddenBid !== null ? h('div', { class: 'bid-note' }, `You're the dealer, so you can't bid ${g.forbiddenBid} — the total can't equal ${g.handSize}.`) : null);
     }
 
     // My hand
@@ -1364,6 +1379,13 @@
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];
+      case 'mexicantrain': return [
+        ['Goal', [`Have the fewest dots left in your hand at the end of each round. After ${o.rounds || 13} rounds, the lowest total wins.`]],
+        ['Setup', ['Each round starts from an engine double in the middle: 12-12 first, then 11-11, and so on.', 'Everyone has their own train, and there’s one shared Mexican Train. They all start from the engine’s number.']],
+        ['Your turn', ['Tap a tile that fits (they glow), then tap the train to put it on. If it only fits one place, it goes there right away.', 'You can play on your own train, the Mexican Train, or anyone’s train that has a 🚂 marker (it’s open).', 'Can’t play? Press Draw. If the new tile fits you can play it; otherwise press Pass — and your train gets a 🚂 marker until you play on it again.']],
+        ['Doubles', ['Play a double and you go again.', 'A double has to be covered before anyone plays anywhere else. If you can’t cover it, draw; if you still can’t, pass and the next player has to try.']],
+        ['End of a round', ['The round ends when someone plays their last tile, or nobody can play and the boneyard is empty.', 'Everyone adds the dots left in their hand to their score (0-0 counts 0).']],
+      ];
       case 'president': return [
         ['Goal', [`Get rid of all your cards before everyone else. Points each hand by finishing place; first to ${o.target || 20} wins.`]],
         ['Card order', ['2 is lowest, then 3, 4 … Queen, King, and Ace is highest. Suits don’t matter.']],
@@ -1388,7 +1410,7 @@
       ];
       case 'ohhell': return [
         ['Goal', ['Bid exactly how many tricks you’ll take each hand — no more, no less.']],
-        ['Each hand', ['The number of cards changes every hand.', 'The card turned up shows the trump suit — trump beats every other suit.', 'Everyone bids, starting left of the dealer. You can bid any number of tricks — even the dealer, who bids last.']],
+        ['Each hand', ['The number of cards changes every hand.', 'The card turned up shows the trump suit — trump beats every other suit.', 'Everyone bids. The dealer bids last and can’t make the bids add up to the number of cards.']],
         ['Playing', ['Follow the suit that was led if you can. Highest trump wins, otherwise the highest card of the suit led.']],
         ['Scoring', ['1 point for every trick you take, plus 10 if you take exactly what you bid.']],
       ];
@@ -1758,6 +1780,160 @@
         h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' },
           h('thead', null, h('tr', null, h('th', null, 'Hand'), g.order.map((id) => h('th', { style: { color: player(id).color } }, nameOf(id))))),
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
+          h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- Mexican Train ----------
+  const DOM_COLORS = ['#616161', '#0288d1', '#2e7d32', '#d32f2f', '#8e24aa', '#ef6c00', '#00897b', '#d81b60', '#6d4c41', '#3949ab', '#9e9d24', '#0097a7', '#e64a19'];
+  let mtSel = null;
+  let mtKey = '';
+  function domEl(a, b, { cls = '', onclick, title } = {}) {
+    const half = (v) => h('span', { class: 'dom-half', style: { color: DOM_COLORS[v] } }, String(v));
+    return h(onclick ? 'button' : 'span', { class: `dom ${a === b ? 'double' : ''} ${cls}`, onclick, title, type: onclick ? 'button' : undefined },
+      half(a), h('span', { class: 'dom-bar' }), half(b));
+  }
+
+  function renderMexicanTrain() {
+    const g = game;
+    const playing = g.order.includes(me);
+    const key = `${g.round}:${g.current}:${(g.myTiles || []).length}:${g.pending ? g.pending.value : ''}`;
+    if (key !== mtKey) { mtSel = null; mtKey = key; }
+    const movesByTile = {};
+    for (const m of g.moves || []) (movesByTile[m.tile] = movesByTile[m.tile] || []).push(m.train);
+    const targets = mtSel ? new Set(movesByTile[mtSel] || []) : new Set();
+    const tid = (t) => `${Math.min(t[0], t[1])}-${Math.max(t[0], t[1])}`;
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Round', h('b', null, `${g.round}/${g.opts.rounds}`)),
+      h('div', { class: 'info-pill mt-engine-pill' }, 'Engine', domEl(g.engine, g.engine, { cls: 'small' })),
+      h('div', { class: 'info-pill' }, 'Boneyard', h('b', null, String(g.boneyard))),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } },
+        h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, '📋 Scores'),
+        hostBar()));
+
+    // Trains: mine first, then the others in turn order, then the Mexican Train.
+    const start = Math.max(0, g.order.indexOf(me));
+    const rank = (t) => (t.key === 'mexican' ? 1000 : t.owner ? (g.order.indexOf(t.owner) - start + g.order.length) % g.order.length : 500);
+    const trains = [...g.trains].sort((a, b) => rank(a) - rank(b));
+    const trainRows = h('div', { class: 'mt-trains' }, trains.map((t) => {
+      const isMex = t.key === 'mexican';
+      const p = t.owner ? player(t.owner) : null;
+      const label = isMex ? '🌶️ Mexican Train' : t.gone ? `${t.gone}'s train (left)` : t.owner === me ? 'Your train' : `${p.name}'s train`;
+      const canTarget = targets.has(t.key);
+      const shown = t.tiles.slice(-6);
+      const hidden = t.tiles.length - shown.length;
+      const last = g.lastPlay && g.lastPlay.train === t.key;
+      const pend = g.pending && g.pending.train === t.key;
+      return h('div', {
+          class: `mt-train ${canTarget ? 'target' : ''} ${t.owner === me ? 'mine' : ''} ${t.owner && g.current === t.owner ? 'turn' : ''}`,
+          onclick: canTarget ? () => act({ type: 'play', tile: mtSel, train: t.key }) : undefined,
+        },
+        h('div', { class: 'mt-label' },
+          p ? h('span', { class: 'dot', style: { background: p.color } }) : null,
+          h('span', { class: 'mt-name' }, label),
+          t.open && !isMex ? h('span', { class: 'mt-marker', title: 'Open — anyone can play here' }, '🚂 open') : null,
+          t.owner && t.owner !== me ? h('span', { class: 'mt-count' }, `${g.handCounts[t.owner]} tiles`) : null,
+          canTarget ? h('span', { class: 'mt-tap' }, '👆 Tap to play here') : null),
+        h('div', { class: 'mt-line' },
+          h('span', { class: 'mt-start' }, domEl(g.engine, g.engine, { cls: 'small engine' })),
+          hidden ? h('span', { class: 'mt-more' }, `+${hidden}`) : null,
+          shown.map((d, i) => domEl(d[0], d[1], { cls: `small ${last && i === shown.length - 1 ? 'last' : ''}` })),
+          h('span', { class: `mt-end ${pend ? 'pending' : ''}`, style: { borderColor: DOM_COLORS[t.end] } }, pend ? `cover ${t.end}!` : String(t.end))));
+    }));
+
+    let msg;
+    if (g.phase !== 'playing') msg = null;
+    else if (g.pending) msg = g.myTurn ? `Cover the ${g.pending.value}-${g.pending.value} double!` : `${nameOf(g.current)} must cover the ${g.pending.value}-${g.pending.value} double…`;
+    else if (g.myTurn) msg = g.moves.length ? (mtSel ? 'Now tap a glowing train.' : 'Your turn — tap a glowing tile.') : g.canDraw ? 'No tile fits — draw one.' : 'Nothing fits — pass.';
+    else msg = `${nameOf(g.current)}'s turn`;
+    const msgEl = msg ? h('div', { class: 'table-msg', style: { fontSize: '1.05rem' } }, msg) : null;
+    const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-3).map((l) => h('div', null, l))) : null;
+
+    let panel = null;
+    if (playing && g.myTurn && (g.canDraw || g.canPass)) {
+      panel = h('div', { class: 'bid-panel pres-actions' },
+        h('div', { class: 'bid-buttons' },
+          g.canDraw ? h('button', { class: 'btn primary', onclick: () => act({ type: 'draw' }) }, `Draw a tile (${g.boneyard} left)`) : null,
+          g.canPass ? h('button', { class: 'btn primary', onclick: () => act({ type: 'pass' }) }, 'Pass') : null),
+        g.canPass ? h('div', { class: 'bid-note' }, 'When you pass, your train opens 🚂 so anyone can play on it.') : null);
+    }
+
+    let handZone;
+    if (playing && g.myTiles) {
+      const mine = g.myTiles;
+      const myPips = mine.reduce((s, t) => s + t[0] + t[1], 0);
+      handZone = h('div', { class: 'hand-zone' },
+        h('div', { class: 'my-stats' },
+          h('span', null, `${mine.length} tiles · ${myPips} dots`),
+          h('span', null, `Score: ${g.scores[me]}`)),
+        h('div', { class: `mt-hand ${g.myTurn ? 'active' : ''}` }, mine.map((t) => {
+          const id = tid(t);
+          const fits = !!movesByTile[id];
+          const onclick = g.myTurn && fits ? () => {
+            const ts = movesByTile[id];
+            if (ts.length === 1) { act({ type: 'play', tile: id, train: ts[0] }); return; }
+            mtSel = mtSel === id ? null : id;
+            render();
+          } : undefined;
+          const cls = `${g.myTurn ? (fits ? 'ok' : 'no') : ''} ${mtSel === id ? 'picked' : ''} ${g.drawn === id ? 'received' : ''}`;
+          return domEl(t[0], t[1], { cls, onclick });
+        })));
+    } else handZone = h('div', { class: 'spectator-note' }, "You're watching this game.");
+
+    const table = h('div', { class: 'table mt-table' }, trainRows, msgEl, logBox, panel, handZone);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.phase === 'roundEnd') wrap.appendChild(mtRoundModal(false));
+    if (g.finished) {
+      if (g.aborted) wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' }, h('h2', null, 'Game ended'),
+        h('p', null, 'Too many players left, so the game had to stop.'),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : null))));
+      else wrap.appendChild(mtRoundModal(true));
+    } else if (showScores) wrap.appendChild(mtScores());
+    return wrap;
+  }
+
+  function mtRoundModal(final) {
+    const g = game;
+    const last = g.history[g.history.length - 1];
+    let title;
+    if (final) {
+      const names = g.winners.map(nameOf);
+      title = g.winners.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+    } else title = `Round ${last.round} results`;
+    const sorted = [...g.order].sort((a, b) => last.pts[a] - last.pts[b]);
+    return h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+      final ? h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title), h('p', { class: 'wait-note' }, 'Lowest score wins.')) : h('h2', null, title),
+      h('p', { class: 'wait-note' }, last.out ? `${nameOf(last.out)} played their last tile!` : 'Nobody could play — the round was blocked.'),
+      h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' },
+        h('thead', null, h('tr', null, ['Player', 'Tiles left', 'This round', 'Total'].map((x) => h('th', null, x)))),
+        h('tbody', null, sorted.map((id) => h('tr', null,
+          h('td', null, nameOf(id), last.out === id ? ' 🏁' : ''),
+          h('td', null, h('div', { class: 'mt-left' }, (g.revealed && g.revealed[id] ? g.revealed[id] : []).map((d) => domEl(d[0], d[1], { cls: 'tiny' })))),
+          h('td', { class: last.pts[id] === 0 ? 'made-cell' : 'miss-cell' }, `+${last.pts[id]}`),
+          h('td', null, h('b', null, String(g.scores[id])))))))),
+      h('div', { class: 'modal-actions' },
+        final
+          ? (room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`))
+          : [
+            h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, `Next round: the ${g.engine - 1}-${g.engine - 1} engine. Anyone can deal.`),
+            h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+            endGameBtn(),
+            h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Next round ▶')])));
+  }
+
+  function mtScores() {
+    const g = game;
+    const rows = g.history.map((hh) => h('tr', null,
+      h('td', null, `${hh.round} (${hh.engine}-${hh.engine})`),
+      g.order.map((id) => h('td', { class: hh.pts[id] === 0 ? 'made-cell' : '' }, hh.pts[id] === undefined ? '—' : `+${hh.pts[id]} = ${hh.totals[id]}${hh.out === id ? ' 🏁' : ''}`))));
+    return h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) { showScores = false; render(); } } },
+      h('div', { class: 'modal' },
+        h('h2', null, '📋 Scoreboard'),
+        h('p', { class: 'wait-note' }, `Lowest total after ${g.opts.rounds} rounds wins. 🏁 = played their last tile.`),
+        h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' },
+          h('thead', null, h('tr', null, h('th', null, 'Round'), g.order.map((id) => h('th', { style: { color: player(id).color } }, nameOf(id))))),
+          h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: g.order.length + 1 }, 'No rounds finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
   }

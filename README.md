@@ -1,10 +1,10 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary** and **President** for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
-- **Oh Hell**: 3–7 players. Same rules as cardgames.io: hands go 10 → 1 → 10 (or "down only" / "up only" for a shorter game). Trump is the card turned up after the deal. Everyone, including the dealer (who bids last), can bid any number of tricks. You must follow suit. You get 1 point per trick, plus 10 if you hit your bid exactly.
+- **Oh Hell**: 3–7 players. Same rules as cardgames.io: hands go 10 → 1 → 10 (or "down only" / "up only" for a shorter game). Trump is the card turned up after the deal. The dealer bids last and can't make the bids add up to the number of tricks. You must follow suit. You get 1 point per trick, plus 10 if you hit your bid exactly.
 - **Uno**: 2–10 players, standard 108-card deck, 7 cards each, with our house rules:
   - No stacking: a +2 or +4 makes the next player draw and lose their turn.
   - If you can't play (or don't want to), you draw until you get a card you can play. You can play that card or keep it and pass.
@@ -62,6 +62,14 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - First out is President, then Vice-President. Last out is the Scum, and second-to-last is the Vice-Scum. The Vice titles need 4+ players. Everyone else is a Citizen.
   - Next hand, the Scum automatically hands the President their 2 best cards, and the President chooses 2 to give back. With 4+ players, the Vice-Scum gives the Vice-President 1 best card and gets 1 back. The 2♣ leads the first hand; after that the Scum leads.
   - Points each hand: 1st gets (players − 1), down to 0 for the Scum. **Play to** 10, 20 or 30 (host picks in the lobby).
+- **Mexican Train** (dominoes): 2–8 players with a double-12 set.
+  - Each round starts from an engine double in the middle: 12-12 first, then 11-11, and so on. The host picks the length: 13 rounds (down to 0-0), 7 rounds (down to 6-6) or 4 rounds.
+  - Tiles each: 15 with 2–4 players, 12 with 5–6 players, 10 with 7–8 players. The rest is the boneyard.
+  - Everyone has their own train, and there's one shared Mexican Train. On your turn, play one matching tile on your own train, the Mexican Train, or any train with a 🚂 marker. Tap a tile, then tap the train. If it only fits one place, it goes there right away.
+  - Can't play? Draw one tile. If it still doesn't fit, pass. Your train then gets a 🚂 marker (open to everyone) until you play on it again.
+  - Play a double and you go again. A double must be covered before anyone plays anywhere else.
+  - The round ends when someone plays their last tile, or nobody can play and the boneyard is empty. The dots left in your hand are added to your score. Lowest total wins.
+  - Hard bots plan the longest chain they can build on their own train and spend their other tiles elsewhere.
 - **🤖 Bots (every game):** short of players? In the lobby the host can tap **+ Easy bot**, **+ Normal bot** or **+ Hard bot** to fill empty seats. To change a bot's level, remove it (✕) and add another.
   - *Easy* plays loosely, which is good for learning. *Normal* plays sensibly, like a casual player. *Hard* plays its best to win. For example:
     - Hard counts cards in Hearts, Spades and Oh Hell.
@@ -184,6 +192,7 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
 games/president.js President rules, swapping and scoring (summary at the top of the file)
 games/bots/        computer players for every game (Easy, Normal, Hard); Jacktionary's has a word-finder
 games/words/       the Jacktionary dictionary (ENABLE word list, compressed) and the blocked-word fingerprints

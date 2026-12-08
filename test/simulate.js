@@ -351,19 +351,13 @@ async function playOhHell(clients, options) {
     const cur = clients.find((c) => c.state.me === g.current);
     const cv = await waitFor(() => cur.state.game.myTurn && cur.state.game.current === cur.state.me && cur.state.game);
     if (cv.phase === 'bidding') {
-      if (cv.dealer === cur.state.me && !checkedHook) {
-        // Dealer may bid anything, even a bid that makes the total equal the hand size.
-        const others = cv.order.filter((id) => id !== cur.state.me).reduce((a, id) => a + (cv.bids[id] || 0), 0);
-        const hookBid = cv.handSize - others;
-        if (hookBid >= 0 && hookBid <= cv.handSize) {
-          const ok = await cur.emit('action', { type: 'bid', bid: hookBid });
-          assert.ok(ok.ok, 'dealer should be allowed to make bids add up: ' + ok.error);
-          checkedHook = true;
-          await waitFor(() => host.state.game !== g, 3000).catch(() => {});
-          continue;
-        }
+      if (cv.forbiddenBid !== null && !checkedHook) {
+        const bad = await cur.emit('action', { type: 'bid', bid: cv.forbiddenBid });
+        assert.ok(bad.error, 'hook rule should block dealer bid');
+        checkedHook = true;
       }
-      const bid = Math.floor(Math.random() * (cv.handSize + 1));
+      let bid;
+      do { bid = Math.floor(Math.random() * (cv.handSize + 1)); } while (bid === cv.forbiddenBid);
       const res = await cur.emit('action', { type: 'bid', bid });
       assert.ok(res.ok, res.error);
     } else if (cv.phase === 'playing') {
@@ -382,7 +376,7 @@ async function playOhHell(clients, options) {
   }
   const g = host.state.game;
   assert.strictEqual(g.history.length, g.rounds.length);
-  console.log(`✓ Oh Hell (${clients.length}p, ${options.mode}, max ${options.maxCards}): ${g.history.length} hands, ${tricks} cards played. Scores:`, g.order.map((id) => g.scores[id]).join(', '), `dealer free bid tested: ${checkedHook}`);
+  console.log(`✓ Oh Hell (${clients.length}p, ${options.mode}, max ${options.maxCards}): ${g.history.length} hands, ${tricks} cards played. Scores:`, g.order.map((id) => g.scores[id]).join(', '), `hook rule tested: ${checkedHook}`);
   await host.emit('endGame');
 }
 

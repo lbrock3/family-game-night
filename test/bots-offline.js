@@ -74,6 +74,7 @@ const plan = [
   ['jacktionary', 2, 8, { check: 'challenge' }],
   ['president', 4, 80, { target: 20 }],
   ['president', 5, 40, { target: 20 }],
+  ['mexicantrain', 4, 30, { rounds: 4 }],
 ];
 const t0 = Date.now();
 for (const [type, players, n0, options] of plan) {
