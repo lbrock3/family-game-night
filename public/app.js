@@ -837,10 +837,9 @@
       bidPanel = h('div', { class: 'bid-panel' },
         h('h3', null, 'How many tricks will you take?'),
         h('div', { class: 'bid-buttons' }, Array.from({ length: g.handSize + 1 }, (_, b) => h('button', {
-          class: 'btn primary', disabled: g.forbiddenBid === b, title: g.forbiddenBid === b ? "Dealer can't make the bids add up" : '',
+          class: 'btn primary',
           onclick: () => act({ type: 'bid', bid: b }),
-        }, String(b)))),
-        g.forbiddenBid !== null ? h('div', { class: 'bid-note' }, `You're the dealer, so you can't bid ${g.forbiddenBid} — the total can't equal ${g.handSize}.`) : null);
+        }, String(b)))));
     }
 
     // My hand
@@ -1367,7 +1366,7 @@
       ];
       case 'ohhell': return [
         ['Goal', ['Bid exactly how many tricks you’ll take each hand — no more, no less.']],
-        ['Each hand', ['The number of cards changes every hand.', 'The card turned up shows the trump suit — trump beats every other suit.', 'Everyone bids. The dealer bids last and can’t make the bids add up to the number of cards.']],
+        ['Each hand', ['The number of cards changes every hand.', 'The card turned up shows the trump suit — trump beats every other suit.', 'Everyone bids, starting left of the dealer. You can bid any number of tricks — even the dealer, who bids last.']],
         ['Playing', ['Follow the suit that was led if you can. Highest trump wins, otherwise the highest card of the suit led.']],
         ['Scoring', ['1 point for every trick you take, plus 10 if you take exactly what you bid.']],
       ];

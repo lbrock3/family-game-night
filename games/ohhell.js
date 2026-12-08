@@ -1,8 +1,8 @@
 // Oh Hell — server-authoritative rules (matching cardgames.io):
 // 3–7 players. Hands go down from the max to 1 and back up (or down only).
 // After the deal the next card is turned up for trump.
-// Bidding starts left of the dealer; the dealer may not make total bids equal the
-// number of tricks ("hook" rule). Must follow suit. 1 point per trick, +10 for an exact bid.
+// Bidding starts left of the dealer, who bids last. Anyone (dealer included) may bid
+// any number of tricks — no "hook" rule. Must follow suit. 1 point per trick, +10 for an exact bid.
 
 const SUITS = ['S', 'H', 'C', 'D'];
 const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
@@ -99,16 +99,6 @@ function beats(a, b, lead, trump) {
   return false;
 }
 
-function forbiddenBid(state) {
-  // Only the dealer (last bidder) is restricted.
-  const n = state.order.length;
-  const dealerId = state.order[state.dealer];
-  if (state.order[state.turn] !== dealerId) return null;
-  const others = state.order.filter((id) => id !== dealerId).reduce((a, id) => a + (state.bids[id] || 0), 0);
-  const f = state.handSize - others;
-  return f >= 0 && f <= state.handSize ? f : null;
-}
-
 function playable(state, pid) {
   const hand = state.hands[pid];
   if (state.phase !== 'playing' || state.order[state.turn] !== pid) return [];
@@ -127,7 +117,6 @@ function handle(state, pid, action) {
       if (state.order[state.turn] !== pid) return { error: "It's not your turn to bid." };
       const b = action.bid;
       if (!Number.isInteger(b) || b < 0 || b > state.handSize) return { error: 'Invalid bid.' };
-      if (forbiddenBid(state) === b) return { error: `As dealer you can't bid ${b} — the bids can't add up to ${state.handSize}.` };
       state.bids[pid] = b;
       if (state.turn === state.dealer) {
         state.phase = 'playing';
@@ -241,7 +230,7 @@ function view(state, pid) {
     hand: state.hands[pid] || null,
     handCounts,
     playable: state.hands[pid] ? playable(state, pid) : [],
-    forbiddenBid: isTurn && state.phase === 'bidding' ? forbiddenBid(state) : null,
+    forbiddenBid: null, // no bid restrictions (kept for older clients)
     finished: state.finished,
     aborted: !!state.aborted,
     winners,

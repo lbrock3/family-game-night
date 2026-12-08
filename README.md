@@ -4,7 +4,7 @@ Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **H
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
-- **Oh Hell**: 3–7 players. Same rules as cardgames.io: hands go 10 → 1 → 10 (or "down only" / "up only" for a shorter game). Trump is the card turned up after the deal. The dealer bids last and can't make the bids add up to the number of tricks. You must follow suit. You get 1 point per trick, plus 10 if you hit your bid exactly.
+- **Oh Hell**: 3–7 players. Same rules as cardgames.io: hands go 10 → 1 → 10 (or "down only" / "up only" for a shorter game). Trump is the card turned up after the deal. Everyone, including the dealer (who bids last), can bid any number of tricks. You must follow suit. You get 1 point per trick, plus 10 if you hit your bid exactly.
 - **Uno**: 2–10 players, standard 108-card deck, 7 cards each, with our house rules:
   - No stacking: a +2 or +4 makes the next player draw and lose their turn.
   - If you can't play (or don't want to), you draw until you get a card you can play. You can play that card or keep it and pass.
