@@ -94,12 +94,16 @@ async function waitFor(fn, ms = 5000) {
     await waitFor(() => guessersP[0].state.game.word === word);
     assert.strictEqual(guessersP[1].state.game.word, null, 'others still cannot see it');
     assert.ok(!JSON.stringify(guessersP[1].state.game.guesses).toLowerCase().includes(`"${word.toLowerCase()}"`), 'the right answer is not shown to others');
-    await guessersP[1].act({ type: 'guess', text: `the ${word}` });
+    // Bob says it out loud; the drawer gives him credit
+    assert.ok((await guessersP[0].act({ type: 'award', pid: guessersP[1].state.me })).error, 'only the drawer can give credit');
+    assert.ok((await drawer.act({ type: 'award', pid: drawer.state.me })).error, 'the drawer cannot credit themself');
+    await drawer.act({ type: 'award', pid: guessersP[1].state.me });
     await waitFor(() => g().phase === 'reveal');
+    assert.ok(g().guesses.some((x) => x.said && x.pid === guessersP[1].state.me));
     const sc = g().scores;
     assert.ok(sc[guessersP[0].state.me] >= sc[guessersP[1].state.me] && sc[guessersP[1].state.me] >= 50);
     assert.strictEqual(sc[drawer.state.me], 50);
-    console.log(`✓ Guessing: private "so close", right answers hidden from others, scores ${JSON.stringify(Object.values(sc))}`);
+    console.log(`✓ Guessing: private "so close", right answers hidden from others, drawer credits a spoken answer; scores ${JSON.stringify(Object.values(sc))}`);
 
     // remaining turns run out on the clock (choose times out, drawing times out)
     for (let k = 0; k < 6 && !g().finished; k++) {
@@ -130,10 +134,11 @@ async function waitFor(fn, ms = 5000) {
     await dr.act({ type: 'choose', word: w2 });
     await waitFor(() => tg().phase === 'drawing');
     assert.ok((await rival.act({ type: 'guess', text: w2 })).error, 'the other team cannot guess');
-    await mate.act({ type: 'guess', text: w2 });
+    assert.ok((await dr.act({ type: 'award', pid: rival.state.me })).error, 'cannot credit the other team');
+    await dr.act({ type: 'award', pid: mate.state.me });
     await waitFor(() => tg().phase === 'reveal');
     assert.strictEqual(tg().teamScores[team], 1);
-    console.log('✓ Teams: only the drawer’s team guesses; a right answer scores and ends the turn');
+    console.log('✓ Teams: only the drawer’s team guesses; a spoken answer the drawer confirms scores and ends the turn');
 
     assert.strictEqual(errors, '', errors);
     console.log('\nPictionary tests passed.');

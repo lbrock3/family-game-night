@@ -1065,3 +1065,6 @@ button.dom { cursor: pointer; }
   .fk-score { font-size: 1.1rem; }
   .fk-seat .seat-stats { font-size: 0.68rem; }
 }
+.pc-award { display: flex; flex-direction: column; align-items: center; gap: 8px; background: rgba(0,0,0,0.25); border: 2px solid #7CFC9A; border-radius: 14px; padding: 10px 14px; }
+.pc-award-names { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.pc-actions .btn.on { box-shadow: 0 0 0 3px #7CFC9A; }

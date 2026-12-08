@@ -65,7 +65,7 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
 - **Pictionary** (people only, 3–12 players): the host picks **Everyone guesses** or **Teams** (4+ players; only the drawer's team guesses).
   - The drawer picks one of three words (20 seconds, or one is picked for them) and draws it. There are 12 colours, an eraser, 3 brush sizes, Undo, Clear and Give up. A mouse, a finger or a pen all work.
   - Strokes stream live to everyone (the server's `draw:seg` relay). The server keeps the whole drawing, so anyone who joins or reconnects sees it all.
-  - Guessers see blanks for the letters, with one letter revealed halfway through. Typed guesses are checked automatically; a guess one letter off gets a private "so close!", and right answers aren't shown to the others.
+  - Guessers see blanks for the letters, with one letter revealed halfway through. Guesses can be typed (checked automatically) or said over voice chat; for a spoken answer the drawer taps "🗣️ Someone said it!" and picks who, and that player gets the same points. a guess one letter off gets a private "so close!", and right answers aren't shown to the others.
   - Points: Everyone mode gives 50–100 for a guess (sooner is more) and 25 to the drawer for each person who gets it. Teams mode gives +1 for the team and ends the turn.
   - Host options: words Easy / Mixed / Hard; 60–120 seconds to draw; everyone draws 1–3 times.
   - The 326 words are in `games/pictionary/words.txt`, under [easy], [medium] and [hard].

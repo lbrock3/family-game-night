@@ -7,7 +7,8 @@
 //      a right answer scores a point for the team and ends the turn.
 // The drawer picks one of three words. Guessers see blanks for the letters, and one letter is
 // revealed halfway through. Typed guesses ignore case, spaces, "a/an/the" and plurals; a guess
-// that's one letter off gets a private "so close!".
+// that's one letter off gets a private "so close!". Answers said out loud over voice chat count
+// too: the drawer taps "Someone said it!" and picks who.
 // Drawings stream live: the server relays each stroke segment to the room (see server.js
 // 'draw:seg') and keeps every stroke so anyone joining or reconnecting sees the whole picture.
 const fs = require('fs');
@@ -242,27 +243,20 @@ function handle(state, pid, action) {
       const text = String(typeof a.text === 'string' ? a.text : '').slice(0, 40).trim();
       if (!text) return { error: 'Type a guess.' };
       if (isMatch(text, state.word)) {
-        state.correct.push(pid);
-        state.guesses.push({ pid, right: true });
-        if (state.opts.mode === 'teams') {
-          state.teamScores[state.turnTeam] += 1;
-          say(state, `${nameOf(state, pid)} got it — “${state.word}”! +1 for the ${TEAM[state.turnTeam]} team.`);
-          endTurn(state, 'got');
-        } else {
-          const left = Math.max(0, endsAt(state) - Date.now());
-          const total = state.opts.seconds * secondMs();
-          const pts = 50 + Math.round((50 * left) / total / 5) * 5;
-          state.scores[pid] += pts;
-          state.scores[d] += 25;
-          if (guessers(state).every((id) => state.correct.includes(id))) {
-            say(state, `Everyone guessed “${state.word}”!`);
-            endTurn(state, 'all');
-          }
-        }
+        gotIt(state, pid, false);
       } else {
         state.guesses.push({ pid, text, close: isClose(text, state.word) });
       }
       if (state.guesses.length > 40) state.guesses.shift();
+      return { ok: true };
+    }
+    // The drawer heard someone say it out loud (voice chat) and gives them credit.
+    case 'award': {
+      if (state.phase !== 'drawing') return { error: 'No drawing going on.' };
+      if (pid !== d) return { error: 'Only the drawer can do that.' };
+      if (!guessers(state).includes(a.pid)) return { error: 'Pick someone who is guessing.' };
+      if (state.correct.includes(a.pid)) return { ok: true, quiet: true }; // already counted
+      gotIt(state, a.pid, true);
       return { ok: true };
     }
     case 'next': {
@@ -288,6 +282,28 @@ function handle(state, pid, action) {
     }
     default:
       return { error: 'Unknown action.' };
+  }
+}
+
+// Someone got the word — typed (said = false) or said out loud and confirmed by the drawer.
+function gotIt(state, pid, said) {
+  const d = drawer(state);
+  state.correct.push(pid);
+  state.guesses.push({ pid, right: true, said });
+  if (state.opts.mode === 'teams') {
+    state.teamScores[state.turnTeam] += 1;
+    say(state, `${nameOf(state, pid)} ${said ? 'said' : 'got'} it — “${state.word}”! +1 for the ${TEAM[state.turnTeam]} team.`);
+    endTurn(state, 'got');
+    return;
+  }
+  const left = Math.max(0, endsAt(state) - Date.now());
+  const total = state.opts.seconds * secondMs();
+  const pts = 50 + Math.round((50 * left) / total / 5) * 5;
+  state.scores[pid] += pts;
+  state.scores[d] += 25;
+  if (guessers(state).every((id) => state.correct.includes(id))) {
+    say(state, `Everyone guessed “${state.word}”!`);
+    endTurn(state, 'all');
   }
 }
 
@@ -392,6 +408,7 @@ function view(state, pid) {
     blanks,
     canGuess: state.phase === 'drawing' && !isDrawer && guessers(state).includes(pid) && !state.correct.includes(pid),
     correct: state.correct,
+    guessers: state.phase === 'drawing' ? guessers(state) : [],
     // Wrong guesses are shown to everyone; "so close!" only to the person who typed it.
     guesses: state.guesses.filter((g) => g.right || !g.close || g.pid === pid).slice(-12),
     scores: state.scores,

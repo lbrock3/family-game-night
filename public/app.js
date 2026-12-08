@@ -1506,7 +1506,7 @@
       case 'pictionary': return [
         ['Goal', [o.mode === 'teams' ? 'Get your team to guess what you’re drawing. A right answer is a point for your team. The team with more points wins.' : 'Guess other people’s drawings fast, and draw well so they guess yours. Most points wins.']],
         ['Drawing', ['When it’s your turn, pick one of three words. Then draw it! No letters, numbers or spelling it out.', 'Pick a color and a brush size. The eraser, Undo and Clear are there if you need them. A mouse, a finger or a pen all work.', 'Stuck? “Give up” ends your turn.']],
-        ['Guessing', [o.mode === 'teams' ? 'Only the drawer’s team guesses. Type your guess (or say it in voice chat).' : 'Everyone except the drawer guesses. Type your guess and press Enter — you can guess as many times as you like.', 'You’ll see blanks for the letters, and one letter shows up halfway through.', 'If a guess is just one letter off, you’ll get a private “So close!”.']],
+        ['Guessing', [o.mode === 'teams' ? 'Only the drawer’s team guesses. Type your guess, or say it in voice chat.' : 'Everyone except the drawer guesses. Type your guess and press Enter — or say it in voice chat. Guess as many times as you like.', 'Said it out loud? The drawer taps “🗣️ Someone said it!” and picks your name, and you get the same points as typing it.', 'You’ll see blanks for the letters, and one letter shows up halfway through.', 'If a guess is just one letter off, you’ll get a private “So close!”.']],
         ['Points', o.mode === 'teams' ? ['+1 for your team when a teammate guesses it.'] : ['Guessers: 50–100 points — the sooner you guess, the more you get.', 'The drawer gets 25 for each person who guesses it.']],
       ];
       case 'balderdash': return [
@@ -1965,6 +1965,7 @@
   let pcBuf = [];
   let pcInput = null;
   let pcCanDraw = false;
+  let pcAwardOpen = false;
 
   function pcClearCanvas() {
     pcCtx.fillStyle = '#ffffff';
@@ -2119,10 +2120,23 @@
         h('div', { class: 'pc-colors' }, PC_COLORS.map((c) => h('button', { class: `pc-color ${pcColor === c ? 'on' : ''} ${c === '#ffffff' ? 'eraser' : ''}`, style: { background: c }, title: c === '#ffffff' ? 'Eraser' : 'Color', onclick: () => { pcColor = c; render(); } }, c === '#ffffff' ? '🧽' : ''))),
         h('div', { class: 'pc-sizes' }, PC_SIZES.map((sz) => h('button', { class: `pc-size ${pcSize === sz ? 'on' : ''}`, onclick: () => { pcSize = sz; render(); }, title: `Brush ${sz}` }, h('span', { style: { width: `${Math.max(4, sz / 1.4)}px`, height: `${Math.max(4, sz / 1.4)}px`, background: pcColor === '#ffffff' ? '#999' : pcColor } })))),
         h('div', { class: 'pc-actions' },
+          h('button', { class: `btn small good ${pcAwardOpen ? 'on' : ''}`, onclick: () => { pcAwardOpen = !pcAwardOpen; render(); } }, '🗣️ Someone said it!'),
           h('button', { class: 'btn small quiet', onclick: () => act({ type: 'undo' }) }, '↶ Undo'),
           h('button', { class: 'btn small quiet', onclick: () => act({ type: 'clear' }) }, '🗑️ Clear'),
           h('button', { class: 'btn small danger', onclick: () => act({ type: 'giveup' }) }, 'Give up')));
     }
+
+    // The drawer gives credit for an answer said out loud
+    let awardBox = null;
+    if (pcCanDraw && pcAwardOpen) {
+      const left = g.guessers.filter((id) => !g.correct.includes(id));
+      awardBox = h('div', { class: 'pc-award' },
+        h('div', { class: 'bd-label' }, left.length ? 'Who said it? Tap their name:' : 'Everyone has already got it!'),
+        h('div', { class: 'pc-award-names' }, left.map((id) => h('button', { class: 'btn good', onclick: () => { pcAwardOpen = false; act({ type: 'award', pid: id }); } },
+          h('span', { class: 'dot', style: { background: player(id).color } }), ` ${nameOf(id)}`))),
+        h('button', { class: 'btn small quiet', onclick: () => { pcAwardOpen = false; render(); } }, 'Cancel'));
+    }
+    if (!pcCanDraw) pcAwardOpen = false;
 
     // Guessing
     let guessBox = null;
@@ -2135,7 +2149,7 @@
         h('button', { class: 'btn primary', onclick: () => { if (pcInput.value.trim()) { act({ type: 'guess', text: pcInput.value.trim() }); pcInput.value = ''; pcInput.focus(); } } }, 'Guess'));
     }
     const feed = g.guesses.length && g.phase === 'drawing' ? h('div', { class: 'pc-feed' }, g.guesses.slice(-8).map((x) => {
-      if (x.right) return h('span', { class: 'tb-g right' }, `${x.pid === me ? 'You' : nameOf(x.pid)} guessed it! ✅`);
+      if (x.right) return h('span', { class: 'tb-g right' }, `${x.pid === me ? 'You' : nameOf(x.pid)} ${x.said ? 'said' : 'guessed'} it! ✅`);
       if (x.close) return h('span', { class: 'tb-g close' }, `“${x.text}” is so close! 🔥`);
       return h('span', { class: 'tb-g' }, `${x.pid === me ? 'You' : nameOf(x.pid)}: ${x.text}`);
     })) : null;
@@ -2151,7 +2165,7 @@
     }
     const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-2).map((l) => h('div', null, l))) : null;
 
-    const table = h('div', { class: 'table pc-table' }, scoreBar, wordBar, boardWrap, tools, guessBox, feed, reveal, logBox);
+    const table = h('div', { class: 'table pc-table' }, scoreBar, wordBar, boardWrap, tools, awardBox, guessBox, feed, reveal, logBox);
     const wrap = h('div', { class: 'oh' }, info, table);
     if (g.finished) {
       let title; let rows;
