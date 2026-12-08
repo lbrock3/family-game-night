@@ -3158,6 +3158,17 @@
     const upper = []; for (const q of [...p].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop(); upper.push(q); }
     return lower.slice(0, -1).concat(upper.slice(0, -1));
   }
+  // A lighter or darker version of a continent's color for each of its territories
+  // (k is a shade level 0–3, picked so that neighbors look different)
+  const RK_LEVELS = [-0.26, -0.06, 0.14, 0.32];
+  function rkShade(hex, k) {
+    const v = parseInt(hex.slice(1), 16);
+    let r = (v >> 16) & 255; let gg = (v >> 8) & 255; let b = v & 255;
+    const f = RK_LEVELS[k % RK_LEVELS.length];
+    const mix = (c) => Math.round(f >= 0 ? c + (255 - c) * f : c * (1 + f));
+    r = mix(r); gg = mix(gg); b = mix(b);
+    return `rgb(${r},${gg},${b})`;
+  }
   function renderRisk() {
     const g = game;
     const M = g.map;
@@ -3211,6 +3222,69 @@
     };
 
     // ---- The map ----
+    // The Classic World map drawn from real coastlines (public/risk-geo.js)
+    function rkWorldMap(geo) {
+      const svgEl = S('svg', { viewBox: '0 0 1000 620', class: 'rk-map rk-world' });
+      svgEl.appendChild(S('rect', { x: 0, y: 0, width: 1000, height: 620, class: 'rk-ocean' }));
+      const at = (t) => geo.labels[T[t].name] || [T[t].x, T[t].y];
+      // Sea routes (drawn under the land, so they only show over water)
+      const links = S('g', { class: 'rk-links' });
+      for (const [a, b, kind] of M.edges) {
+        const [ax, ay] = at(a); const [bx, by] = at(b);
+        if (kind === 'wrap') {
+          const [l, r] = ax < bx ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
+          links.appendChild(S('path', { d: `M${l[0]},${l[1]} Q${l[0] - 10},${l[1] - 60} 0,${l[1] - 50}`, class: 'rk-link' }));
+          links.appendChild(S('path', { d: `M${r[0]},${r[1]} Q${r[0] + 10},${r[1] - 60} 1000,${r[1] - 50}`, class: 'rk-link' }));
+        } else links.appendChild(S('line', { x1: ax, y1: ay, x2: bx, y2: by, class: 'rk-link' }));
+      }
+      svgEl.appendChild(links);
+      const pts = (poly) => poly.map((p) => p.join(',')).join(' ');
+      const segPath = (segs) => segs.map(([a, b]) => `M${a[0]},${a[1]}L${b[0]},${b[1]}`).join('');
+      // Shade levels: each territory gets one its neighbors in the same continent don't have
+      const level = {};
+      M.continents.forEach((c) => c.members.forEach((t, k) => {
+        const used = new Set(M.neighbors[t].filter((n) => n in level && T[n].c === T[t].c).map((n) => level[n]));
+        let l = k % 4;
+        for (let tries = 0; tries < 4 && used.has(l); tries++) l = (l + 1) % 4;
+        level[t] = l;
+      }));
+      M.continents.forEach((c) => c.members.forEach((t) => {
+        const name = T[t].name;
+        const fill = rkShade(c.color, level[t]);
+        const cls = ['rk-terr', lit.has(t) ? 'lit' : '', rkSel === t ? 'sel' : '', rkTarget === t ? 'target' : ''].join(' ');
+        const gEl = S('g', { class: cls, onclick: () => tap(t) });
+        for (const poly of geo.shapes[name] || []) gEl.appendChild(S('polygon', { points: pts(poly), fill, stroke: fill }));
+        gEl.appendChild(S('path', { d: segPath(geo.outlines[name] || []), class: 'rk-border' }));
+        svgEl.appendChild(gEl);
+      }));
+      for (const lake of geo.lakes) svgEl.appendChild(S('polygon', { points: pts(lake), class: 'rk-lake' }));
+      // Highlights on top of the borders
+      T.forEach((tt, t) => {
+        if (!(lit.has(t) || rkSel === t || rkTarget === t)) return;
+        svgEl.appendChild(S('path', { d: segPath(geo.outlines[tt.name] || []), class: `rk-hl ${rkTarget === t ? 'target' : rkSel === t ? 'sel' : 'lit'}` }));
+      });
+      // Continent names
+      M.continents.forEach((c) => {
+        const ps = c.members.map(at);
+        const x = ps.reduce((s2, p) => s2 + p[0], 0) / ps.length;
+        const y = Math.max(...ps.map((p) => p[1])) + 34;
+        const owner = c.members.every((t) => g.owner[t] && g.owner[t] === g.owner[c.members[0]]) ? g.owner[c.members[0]] : null;
+        svgEl.appendChild(S('text', { class: 'rk-cont-label', x, y }, `${c.name} +${c.bonus}${owner ? ` · ${who(owner)}` : ''}`));
+      });
+      if (lb) { const [ax, ay] = at(lb.from); const [bx, by] = at(lb.to); svgEl.appendChild(S('line', { x1: ax, y1: ay, x2: bx, y2: by, class: 'rk-battle' })); }
+      if (rkSel !== null && rkTarget !== null) { const [ax, ay] = at(rkSel); const [bx, by] = at(rkTarget); svgEl.appendChild(S('line', { x1: ax, y1: ay, x2: bx, y2: by, class: g.phase === 'fortify' ? 'rk-fort' : 'rk-aim' })); }
+      // Armies and names
+      T.forEach((tt, t) => {
+        const [x, y] = at(t);
+        const gEl = S('g', { class: 'rk-badge', transform: `translate(${x},${y})`, onclick: () => tap(t) });
+        gEl.appendChild(S('text', { class: 'rk-wname', y: -15 }, tt.name));
+        gEl.appendChild(S('circle', { r: 11.5, fill: colorOf(g.owner[t]) }));
+        gEl.appendChild(S('text', { class: 'rk-wn', y: 4.5 }, g.owner[t] ? String(g.armies[t]) : ''));
+        if (caps.includes(t)) gEl.appendChild(S('text', { class: 'rk-cap', x: 11, y: -6 }, '🏰'));
+        svgEl.appendChild(gEl);
+      });
+      return svgEl;
+    }
     const NS = 'http://www.w3.org/2000/svg';
     const S = (tag, attrs, ...kids) => {
       const el = document.createElementNS(NS, tag);
@@ -3218,42 +3292,48 @@
       for (const c of kids.flat()) if (c != null) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
       return el;
     };
-    const svg = S('svg', { viewBox: '0 0 1000 620', class: `rk-map theme-${M.theme}` });
-    svg.appendChild(S('rect', { x: 0, y: 0, width: 1000, height: 620, class: 'rk-sea' }));
-    if (M.theme === 'space') for (let i = 0; i < 90; i++) svg.appendChild(S('circle', { cx: (i * 337) % 1000, cy: (i * 151) % 620, r: (i % 5) / 4 + 0.6, class: 'rk-star' }));
-    const contLayer = S('g', { class: 'rk-conts' });
-    M.continents.forEach((c) => {
-      const pts = rkHull(c.members.map((t) => [T[t].x, T[t].y]));
-      contLayer.appendChild(S('polygon', { points: pts.map((p) => p.join(',')).join(' '), class: 'rk-cont', fill: c.color, stroke: c.color }));
-    });
-    svg.appendChild(contLayer);
-    M.continents.forEach((c) => {
-      const xs = c.members.map((t) => T[t].x); const ys = c.members.map((t) => T[t].y);
-      const owner = c.members.every((t) => g.owner[t] && g.owner[t] === g.owner[c.members[0]]) ? g.owner[c.members[0]] : null;
-      svg.appendChild(S('text', { class: 'rk-cont-name', x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) - 30 }, `${c.name} +${c.bonus}${owner ? ` (${who(owner)})` : ''}`));
-    });
-    for (const [a, b, kind] of M.edges) {
-      if (kind === 'wrap') {
-        const [l, r] = T[a].x < T[b].x ? [a, b] : [b, a];
-        svg.appendChild(S('line', { x1: T[l].x, y1: T[l].y, x2: 0, y2: T[l].y - 10, class: 'rk-edge sea' }));
-        svg.appendChild(S('line', { x1: T[r].x, y1: T[r].y, x2: 1000, y2: T[r].y - 10, class: 'rk-edge sea' }));
-        continue;
-      }
-      svg.appendChild(S('line', { x1: T[a].x, y1: T[a].y, x2: T[b].x, y2: T[b].y, class: `rk-edge ${kind === 'sea' ? 'sea' : ''}` }));
-    }
-    const lb = g.lastBattle;
-    if (lb) svg.appendChild(S('line', { x1: T[lb.from].x, y1: T[lb.from].y, x2: T[lb.to].x, y2: T[lb.to].y, class: 'rk-battle' }));
-    if (rkSel !== null && rkTarget !== null) svg.appendChild(S('line', { x1: T[rkSel].x, y1: T[rkSel].y, x2: T[rkTarget].x, y2: T[rkTarget].y, class: g.phase === 'fortify' ? 'rk-fort' : 'rk-aim' }));
     const caps = g.capitals ? Object.values(g.capitals) : [];
-    T.forEach((tt, t) => {
-      const cls = ['rk-t', lit.has(t) ? 'lit' : '', rkSel === t ? 'sel' : '', rkTarget === t ? 'target' : ''].join(' ');
-      const gEl = S('g', { class: cls, transform: `translate(${tt.x},${tt.y})`, onclick: () => tap(t) });
-      gEl.appendChild(S('circle', { r: 19, fill: colorOf(g.owner[t]) }));
-      gEl.appendChild(S('text', { class: 'rk-n', y: 6 }, g.owner[t] ? String(g.armies[t]) : ''));
-      gEl.appendChild(S('text', { class: 'rk-name', y: 34 }, tt.name));
-      if (caps.includes(t)) gEl.appendChild(S('text', { class: 'rk-cap', x: 15, y: -12 }, '🏰'));
-      svg.appendChild(gEl);
-    });
+    const lb = g.lastBattle;
+    let svg;
+    const geo = M.id === 'classic' && window.RiskGeo ? window.RiskGeo.build() : null;
+    if (geo) svg = rkWorldMap(geo);
+    else {
+      svg = S('svg', { viewBox: '0 0 1000 620', class: `rk-map theme-${M.theme}` });
+      svg.appendChild(S('rect', { x: 0, y: 0, width: 1000, height: 620, class: 'rk-sea' }));
+      if (M.theme === 'space') for (let i = 0; i < 90; i++) svg.appendChild(S('circle', { cx: (i * 337) % 1000, cy: (i * 151) % 620, r: (i % 5) / 4 + 0.6, class: 'rk-star' }));
+      const contLayer = S('g', { class: 'rk-conts' });
+      M.continents.forEach((c) => {
+        const pts = rkHull(c.members.map((t) => [T[t].x, T[t].y]));
+        contLayer.appendChild(S('polygon', { points: pts.map((p) => p.join(',')).join(' '), class: 'rk-cont', fill: c.color, stroke: c.color }));
+      });
+      svg.appendChild(contLayer);
+      M.continents.forEach((c) => {
+        const xs = c.members.map((t) => T[t].x); const ys = c.members.map((t) => T[t].y);
+        const owner = c.members.every((t) => g.owner[t] && g.owner[t] === g.owner[c.members[0]]) ? g.owner[c.members[0]] : null;
+        svg.appendChild(S('text', { class: 'rk-cont-name', x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) - 30 }, `${c.name} +${c.bonus}${owner ? ` (${who(owner)})` : ''}`));
+      });
+      for (const [a, b, kind] of M.edges) {
+        if (kind === 'wrap') {
+          const [l, r] = T[a].x < T[b].x ? [a, b] : [b, a];
+          svg.appendChild(S('line', { x1: T[l].x, y1: T[l].y, x2: 0, y2: T[l].y - 10, class: 'rk-edge sea' }));
+          svg.appendChild(S('line', { x1: T[r].x, y1: T[r].y, x2: 1000, y2: T[r].y - 10, class: 'rk-edge sea' }));
+          continue;
+        }
+        svg.appendChild(S('line', { x1: T[a].x, y1: T[a].y, x2: T[b].x, y2: T[b].y, class: `rk-edge ${kind === 'sea' ? 'sea' : ''}` }));
+      }
+      if (lb) svg.appendChild(S('line', { x1: T[lb.from].x, y1: T[lb.from].y, x2: T[lb.to].x, y2: T[lb.to].y, class: 'rk-battle' }));
+      if (rkSel !== null && rkTarget !== null) svg.appendChild(S('line', { x1: T[rkSel].x, y1: T[rkSel].y, x2: T[rkTarget].x, y2: T[rkTarget].y, class: g.phase === 'fortify' ? 'rk-fort' : 'rk-aim' }));
+      T.forEach((tt, t) => {
+        const cls = ['rk-t', lit.has(t) ? 'lit' : '', rkSel === t ? 'sel' : '', rkTarget === t ? 'target' : ''].join(' ');
+        const gEl = S('g', { class: cls, transform: `translate(${tt.x},${tt.y})`, onclick: () => tap(t) });
+        gEl.appendChild(S('circle', { r: 19, fill: colorOf(g.owner[t]) }));
+        gEl.appendChild(S('text', { class: 'rk-n', y: 6 }, g.owner[t] ? String(g.armies[t]) : ''));
+        gEl.appendChild(S('text', { class: 'rk-name', y: 34 }, tt.name));
+        if (caps.includes(t)) gEl.appendChild(S('text', { class: 'rk-cap', x: 15, y: -12 }, '🏰'));
+        svg.appendChild(gEl);
+      });
+
+    }
     const mapEl = h('div', { class: `rk-mapwrap ${rkZoom ? 'zoom' : ''}` }, svg);
 
     // ---- List view ----

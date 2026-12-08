@@ -1295,3 +1295,21 @@ button.dom { cursor: pointer; }
   .rk-side:not(.rk-side2) { order: -1; }
   .rk-mapwrap { max-height: none; }
 }
+/* Risk: the Classic World map */
+.rk-ocean { fill: #a9cfe8; }
+.rk-world .rk-lake { fill: #a9cfe8; stroke: #5b4a3a; stroke-width: 0.8; pointer-events: none; }
+.rk-link { stroke: #eef3f7; stroke-width: 2.2; fill: none; opacity: 0.95; }
+.rk-terr { cursor: default; }
+.rk-terr polygon { stroke-width: 0.9; stroke-linejoin: round; }
+.rk-terr.lit, .rk-terr.sel, .rk-terr.target { cursor: pointer; }
+.rk-terr.lit polygon { filter: brightness(1.12); }
+.rk-border { fill: none; stroke: #3d2f22; stroke-width: 1; stroke-linejoin: round; pointer-events: none; }
+.rk-hl { fill: none; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.rk-hl.lit { stroke: #fff36b; stroke-width: 2.6; }
+.rk-hl.sel { stroke: #ff7a00; stroke-width: 3.6; }
+.rk-hl.target { stroke: #e8172c; stroke-width: 3.6; }
+.rk-badge { cursor: pointer; }
+.rk-badge circle { stroke: #fff; stroke-width: 2; }
+.rk-wn { fill: #fff; font-size: 12.5px; font-weight: 900; text-anchor: middle; paint-order: stroke; stroke: rgba(0,0,0,0.6); stroke-width: 2.5px; pointer-events: none; }
+.rk-wname { fill: #1d1d1d; font-size: 9.5px; font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: rgba(255,255,255,0.75); stroke-width: 2.5px; pointer-events: none; }
+.rk-cont-label { fill: #24324a; font-size: 15px; font-weight: 800; font-style: italic; font-family: Georgia, 'Times New Roman', serif; text-anchor: middle; paint-order: stroke; stroke: rgba(255,255,255,0.6); stroke-width: 3px; pointer-events: none; }
