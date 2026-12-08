@@ -15,6 +15,7 @@
     "test:taboo": "node test/taboo.js",
     "test:chess": "node test/chess.js",
     "test:boggle": "node test/boggle.js",
+    "test:wumpus": "node test/wumpus.js",
     "test:balderdash": "node test/balderdash.js",
     "test:pictionary": "node test/pictionary.js"
   },

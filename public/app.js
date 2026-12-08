@@ -123,6 +123,7 @@
     if (g.type === 'hearts' && g.phase === 'passing') return !!(g.myCards && !g.myPass);
     if (g.type === 'president' && g.phase === 'swapping') return !!g.mySwap;
     if (g.type === 'jacktionary' && g.phase === 'lastPlay') return !!(g.canChallenge && !g.accepts[me]);
+    if (g.type === 'wumpus') return !!g.myTurn && g.opts.turns === 'order';
     if (g.type === 'boggle') return g.phase === 'play' && !g.iAmDone;
     if (g.type === 'chess' && ((g.undoRequest && g.undoRequest.by !== me) || (g.drawOffer && g.drawOffer !== me))) return true;
     return !!g.myTurn;
@@ -270,6 +271,7 @@
     else if (game.type === 'mancala') main.appendChild(renderMancala());
     else if (game.type === 'chess') main.appendChild(renderChess());
     else if (game.type === 'boggle') main.appendChild(renderBoggle());
+    else if (game.type === 'wumpus') main.appendChild(renderWumpus());
   }
 
   function renderHome() {
@@ -438,6 +440,7 @@
 
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mancala', 'chess', 'mexicantrain']],
+    ['Team adventure', ['wumpus']],
     ['Word games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
@@ -452,6 +455,7 @@
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
+    wumpus: { emoji: '👹', title: 'Hunt the Wumpus', min: 1, max: 6, desc: 'Explore a dark cave together. Dodge pits and bats, follow the smell, and shoot the Wumpus before it gets you. Co-op: the whole team wins or loses. 1–6 players, bots welcome.' },
     boggle: { emoji: '🔠', title: 'Boggle', min: 1, max: 8, desc: 'Shake the letter dice and find as many words as you can before time runs out. Everyone plays at once. 1–8 players, bots welcome.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
     spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
@@ -584,6 +588,21 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
         h('div', { class: 'field' }, h('label', null, 'Writing time'), sSel),
         h('div', { class: 'wait-note' }, 'Everyone writes a fake definition for a strange real word, then votes for the real one. +2 for finding the real one, +1 for each vote your fake gets. People only — no bots.'));
+    }
+    if (room.gameType === 'wumpus') {
+      const o = room.options;
+      const set = (k) => (e) => send('setGame', { options: { [k]: e.target.value } });
+      const tSel = h('select', { disabled: !isHost, onchange: set('turns') }, h('option', { value: 'order' }, 'Take turns in order'), h('option', { value: 'together' }, 'Everyone at once'));
+      tSel.value = o.turns === 'together' ? 'together' : 'order';
+      const rSel = h('select', { disabled: !isHost, onchange: set('revive') }, h('option', { value: 'on' }, 'On — come back after a few moves'), h('option', { value: 'off' }, 'Off — out for the rest of the game'));
+      rSel.value = o.revive === 'off' ? 'off' : 'on';
+      const lSel = h('select', { disabled: !isHost, onchange: set('level') }, h('option', { value: 'easy' }, 'Easy — 1 pit, 1 bat swarm, 8 arrows'), h('option', { value: 'normal' }, 'Normal — the classic game'), h('option', { value: 'hard' }, 'Hard — the Wumpus wanders'));
+      lSel.value = ['easy', 'hard'].includes(o.level) ? o.level : 'normal';
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Turns'), tSel),
+        h('div', { class: 'field' }, h('label', null, 'Revive'), rSel),
+        h('div', { class: 'field' }, h('label', null, 'Level'), lSel),
+        h('div', { class: 'wait-note' }, 'Co-op: everyone is on the same team. Explore the 20-room cave, share what you sense on the team map, and shoot the Wumpus with the team’s arrows. 💨 = a pit next door · 🔊 = bats next door · 👃 = the Wumpus next door.'));
     }
     if (room.gameType === 'boggle') {
       const o = room.options;
@@ -803,6 +822,7 @@
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'wumpus' && game.order.includes(id)) score = id in game.out ? '💫 out' : `room ${game.pos[id]}`;
       if (game && game.type === 'boggle' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'chess') { const ci = game.order.indexOf(id); if (ci >= 0) score = ci === 0 ? '♔ White' : '♚ Black'; }
       if (game && game.type === 'mancala') { const sd = game.order.indexOf(id); if (sd >= 0) score = String(game.board[sd === 0 ? 6 : 13]); }
@@ -1564,6 +1584,14 @@
         ['Vote', ['All the fake definitions and the real one are shuffled together. Tap the one you think is real. (You can’t pick your own.)']],
         ['Points', ['+2 if you pick the real definition.', '+1 for every player who picks your fake.', '+3 if you accidentally write the real definition!']],
         ['Tips', ['Write like a dictionary: “A small…”, “To…”, “A person who…”.', 'Make yours sound boring and believable rather than funny — or go funny if you know your family!']],
+      ];
+      case 'wumpus': return [
+        ['Goal', ['Work together to shoot the Wumpus with the team’s arrows. Everyone wins or loses together.']],
+        ['The cave', ['20 rooms, each with tunnels to 3 others. Somewhere in the dark: the Wumpus 👹, bottomless pits 🕳️ and super bats 🦇. You can’t see them — but you can sense them from the room next door.', '👃 “I smell a Wumpus” — it’s in a room next to yours. 💨 “I feel a draft” — a pit is next door. 🔊 “I hear bats” — bats are next door.', 'Everything the team senses goes on the shared map. Tap any room to mark it 🕳️? 🦇? 👹? or ✅ safe.']],
+        ['On your turn', ['🚶 Move: go through a tunnel to a connected room (tap a glowing room or a button).', '🏹 Shoot: tap up to 5 rooms for the arrow to fly through. If a room isn’t connected to where the arrow is, it goes down a random tunnel instead. Hit the Wumpus to win!', o.turns === 'together' ? 'Everyone can move or shoot whenever they like — no waiting for turns.' : 'Players take turns in order.']],
+        ['Dangers', ['Walk into a pit and you fall in. Walk into the Wumpus and it usually runs away — but sometimes it eats you.', 'Bats grab you and drop you in a random room.', 'A missed arrow may wake the Wumpus, and it moves to a room next to it. Old smells on the map then fade out, because they might be wrong.', (o.level || 'normal') === 'easy' ? 'On Easy, arrows fly past teammates safely.' : 'Arrows hit anyone in their path — including teammates!']],
+        ['Knocked out', [o.revive === 'off' ? 'Revive is off: a knocked-out player is out for the rest of the game, but can still help with marks and advice.' : 'Revive is on: a knocked-out player comes back at the cave entrance 🚪 after the team makes a few more moves.', 'The team loses if everyone is knocked out at the same time, or the arrows run out.']],
+        ['Levels', ['Easy: 1 pit, 1 bat swarm, 8 arrows; the Wumpus always runs away when bumped. Normal: the classic game — 2 pits, 2 bat swarms, 5 arrows. Hard: like Normal, but the Wumpus also wanders every few moves.']],
       ];
       case 'boggle': return [
         ['Goal', ['Find more (and longer) words than everyone else. Everyone plays at the same time.']],
@@ -2921,6 +2949,160 @@
     }
     if (hadFocus || (playing && bgInput && !bgPath.length && !('ontouchstart' in window))) setTimeout(() => { if (bgInput && document.body.contains(bgInput) && document.activeElement !== bgInput && (hadFocus || !document.activeElement || document.activeElement === document.body)) bgInput.focus(); }, 0);
     return wrap;
+  }
+
+  // ---------- Hunt the Wumpus ----------
+  let wpMode = 'move'; // 'move' | 'shoot'
+  let wpPath = [];
+  let wpMarkRoom = null;
+  let wpKey = '';
+  const WP_ANG = { 1: -90, 2: -18, 3: 54, 4: 126, 5: 198, 8: -90, 10: -18, 12: 54, 14: 126, 6: 198, 7: 234, 9: 306, 11: 18, 13: 90, 15: 162, 17: 234, 18: 306, 19: 18, 20: 90, 16: 162 };
+  function wpXY(r) {
+    const rad = r <= 5 ? 240 : r <= 15 ? (r % 2 === 0 ? 168 : 146) : 76;
+    const a = (WP_ANG[r] * Math.PI) / 180;
+    return [300 + rad * Math.cos(a), 300 + rad * Math.sin(a)];
+  }
+  const WP_MARK = { pit: '🕳️?', bats: '🦇?', wumpus: '👹?', safe: '✅' };
+  function renderWumpus() {
+    const g = game;
+    const key = `${g.myRoom}|${g.arrows}|${g.finished}`;
+    if (key !== wpKey) { wpKey = key; wpPath = []; if (!g.myTurn) wpMode = 'move'; }
+    if (!g.myTurn && wpMode === 'shoot') wpMode = 'move';
+    const me_ = me;
+    const out = g.out || {};
+    const iAmOut = me_ in out;
+    const exits = g.myRoom && !iAmOut ? g.cave[g.myRoom] : [];
+    const NS = 'http://www.w3.org/2000/svg';
+    const S = (tag, attrs, ...kids) => {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs || {})) if (v != null) { if (k === 'onclick') el.addEventListener('click', v); else el.setAttribute(k, v); }
+      for (const c of kids.flat()) if (c != null) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      return el;
+    };
+    const svg = S('svg', { viewBox: '0 0 600 600', class: 'wp-map' });
+    // Tunnels
+    for (let r = 1; r <= 20; r++) for (const n of g.cave[r]) if (n > r) {
+      const [x1, y1] = wpXY(r); const [x2, y2] = wpXY(n);
+      const lit = g.myTurn && wpMode === 'move' && ((r === g.myRoom && exits.includes(n)) || (n === g.myRoom && exits.includes(r)));
+      svg.appendChild(S('line', { x1, y1, x2, y2, class: `wp-tunnel ${lit ? 'lit' : ''}` }));
+    }
+    // The arrow path being planned, and the last arrow shot
+    const drawPath = (from, list, cls) => {
+      if (!from || !list.length) return;
+      const pts = [from, ...list].map((r) => wpXY(r).join(',')).join(' ');
+      svg.appendChild(S('polyline', { points: pts, class: cls }));
+    };
+    if (g.lastShot) {
+      const startRoom = g.lastShot.from || null;
+      if (startRoom) drawPath(startRoom, g.lastShot.path, 'wp-shot');
+    }
+    if (wpMode === 'shoot') drawPath(g.myRoom, wpPath, 'wp-plan');
+    const playersIn = {};
+    for (const id of g.order) if (!(id in out) && g.pos[id]) (playersIn[g.pos[id]] = playersIn[g.pos[id]] || []).push(id);
+    const rv = g.reveal;
+    for (let r = 1; r <= 20; r++) {
+      const [x, y] = wpXY(r);
+      const s = g.sensed[r];
+      const isExit = exits.includes(r);
+      const canMove = g.myTurn && wpMode === 'move' && isExit;
+      const inPlan = wpMode === 'shoot' && wpPath.includes(r);
+      const cls = ['wp-room', s ? 'seen' : 'unseen', r === g.myRoom && !iAmOut ? 'me' : '', canMove ? 'exit' : '', inPlan ? 'plan' : '', wpMarkRoom === r ? 'marking' : ''].join(' ');
+      const click = () => {
+        if (g.finished) return;
+        if (wpMode === 'shoot' && g.myTurn) {
+          if (wpPath[wpPath.length - 1] === r) wpPath = wpPath.slice(0, -1);
+          else if (wpPath.length < 5 && r !== (wpPath.length >= 2 ? wpPath[wpPath.length - 2] : null)) wpPath = [...wpPath, r];
+          render();
+          return;
+        }
+        if (canMove) { wpMarkRoom = null; act({ type: 'move', to: r }); return; }
+        wpMarkRoom = wpMarkRoom === r ? null : r;
+        render();
+      };
+      const gEl = S('g', { class: cls, onclick: click, transform: `translate(${x},${y})` });
+      gEl.appendChild(S('circle', { r: 27 }));
+      gEl.appendChild(S('text', { class: 'wp-num', y: 5 }, String(r)));
+      const icons = [];
+      if (s) {
+        if (s.pit) icons.push('🕳️');
+        if (s.batsHere) icons.push('🦇');
+        if (s.draft) icons.push('💨');
+        if (s.bats) icons.push('🔊');
+        if (s.smell && !s.smellOld) icons.push('👃');
+      }
+      if (rv) {
+        if (rv.wumpus === r) icons.unshift('👹');
+        if (rv.pits.includes(r) && !icons.includes('🕳️')) icons.unshift('🕳️');
+        if (rv.bats.includes(r) && !icons.includes('🦇')) icons.unshift('🦇');
+      }
+      if (icons.length) gEl.appendChild(S('text', { class: 'wp-icons', y: -32 }, icons.join('')));
+      if (g.marks[r]) gEl.appendChild(S('text', { class: 'wp-mark', y: 46 }, WP_MARK[g.marks[r]]));
+      if (r === g.entrance) gEl.appendChild(S('text', { class: 'wp-door', x: 22, y: 26 }, '🚪'));
+      (playersIn[r] || []).forEach((id, k, arr) => {
+        const a = ((k / arr.length) * 2 * Math.PI) - Math.PI / 2;
+        gEl.appendChild(S('circle', { class: `wp-token ${id === me_ ? 'mine' : ''}`, r: 8, cx: 30 * Math.cos(a) * (arr.length > 1 ? 1 : 0) + (arr.length > 1 ? 0 : -22), cy: 30 * Math.sin(a) * (arr.length > 1 ? 1 : 0) + (arr.length > 1 ? 0 : 20), fill: player(id).color }));
+      });
+      svg.appendChild(gEl);
+    }
+
+    // What I sense
+    const senses = [];
+    if (g.here && !iAmOut) {
+      if (g.here.smell) senses.push(h('div', { class: 'wp-sense smell' }, '👃 I smell a Wumpus! (it’s in a room next to this one)'));
+      if (g.here.draft) senses.push(h('div', { class: 'wp-sense draft' }, '💨 I feel a draft… (a pit is next door)'));
+      if (g.here.bats) senses.push(h('div', { class: 'wp-sense bats' }, '🔊 I hear bats nearby…'));
+      if (!senses.length) senses.push(h('div', { class: 'wp-sense calm' }, '😌 Nothing unusual here. The rooms next door are safe.'));
+    }
+    let status;
+    if (g.finished) status = null;
+    else if (iAmOut) status = out[me_] < 0 ? 'You’re knocked out for the rest of the game. Help your team with the map and marks!' : `You’re knocked out. You’ll be back in ${out[me_]} team move${out[me_] === 1 ? '' : 's'}.`;
+    else if (g.myTurn) status = g.opts.turns === 'together' ? 'Move or shoot whenever you’re ready.' : 'Your turn!';
+    else status = g.current ? `${nameOf(g.current)}’s turn…` : '';
+
+    const modeBtns = g.myTurn ? h('div', { class: 'wp-modes' },
+      h('button', { class: `btn ${wpMode === 'move' ? 'primary' : ''}`, onclick: () => { wpMode = 'move'; wpPath = []; render(); } }, '🚶 Move'),
+      h('button', { class: `btn ${wpMode === 'shoot' ? 'primary' : ''}`, disabled: g.arrows <= 0, onclick: () => { wpMode = 'shoot'; wpPath = []; wpMarkRoom = null; render(); } }, '🏹 Shoot')) : null;
+    let actions = null;
+    if (g.myTurn && wpMode === 'move') {
+      actions = h('div', { class: 'wp-exits' }, h('span', { class: 'wait-note' }, 'Tunnels lead to:'),
+        exits.map((r) => h('button', { class: 'btn wp-exit', onclick: () => act({ type: 'move', to: r }) }, `Room ${r}${g.marks[r] ? ` ${WP_MARK[g.marks[r]]}` : ''}`)));
+    } else if (g.myTurn && wpMode === 'shoot') {
+      actions = h('div', { class: 'wp-shootbox' },
+        h('div', null, wpPath.length ? `Arrow path: ${[g.myRoom, ...wpPath].join(' → ')}` : `Tap up to 5 rooms on the map for the arrow to fly through, starting next to room ${g.myRoom}.`),
+        wpPath.length && !g.cave[g.myRoom].includes(wpPath[0]) ? h('div', { class: 'wp-warn' }, `⚠️ Room ${wpPath[0]} isn’t connected to your room — the arrow will go down a random tunnel instead.`) : null,
+        h('div', { class: 'wp-exits' },
+          exits.map((r) => h('button', { class: 'btn small', onclick: () => { wpPath = [r]; render(); } }, `Just room ${r}`)),
+          h('button', { class: 'btn primary', disabled: !wpPath.length, onclick: () => { const p = wpPath; wpPath = []; wpMode = 'move'; act({ type: 'shoot', path: p }); } }, `🏹 Shoot! (${g.arrows} left)`),
+          wpPath.length ? h('button', { class: 'btn small', onclick: () => { wpPath = []; render(); } }, 'Clear') : null),
+        g.level.friendlyFire ? h('div', { class: 'wait-note' }, 'Careful: an arrow that goes through a teammate’s room hits them.') : null);
+    }
+    const markBox = wpMarkRoom ? h('div', { class: 'wp-markbox' }, h('b', null, `Mark room ${wpMarkRoom}:`),
+      Object.entries({ pit: '🕳️ Pit?', bats: '🦇 Bats?', wumpus: '👹 Wumpus?', safe: '✅ Safe' }).map(([k, label]) =>
+        h('button', { class: `btn small ${g.marks[wpMarkRoom] === k ? 'primary' : ''}`, onclick: () => { const r = wpMarkRoom; wpMarkRoom = null; act({ type: 'mark', room: r, mark: g.marks[r] === k ? null : k }); } }, label)),
+      g.marks[wpMarkRoom] ? h('button', { class: 'btn small', onclick: () => { const r = wpMarkRoom; wpMarkRoom = null; act({ type: 'mark', room: r, mark: null }); } }, 'Clear') : null,
+      h('button', { class: 'btn small', onclick: () => { wpMarkRoom = null; render(); } }, '✕')) : null;
+
+    const team = h('div', { class: 'wp-team' }, g.order.map((id) => h('div', { class: `wp-mate ${g.current === id ? 'turn' : ''}` },
+      h('span', { class: 'dot', style: { background: player(id).color } }), id === me_ ? 'You' : nameOf(id),
+      h('span', { class: 'wait-note' }, id in out ? (out[id] < 0 ? ' — knocked out' : ` — knocked out (back in ${out[id]})`) : ` — room ${g.pos[id]}`))));
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, `🏹 ${g.arrows} arrow${g.arrows === 1 ? '' : 's'}`),
+      h('div', { class: 'info-pill' }, { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[g.opts.level]),
+      h('div', { class: 'info-pill' }, g.opts.turns === 'together' ? 'Everyone at once' : 'Taking turns'),
+      g.opts.revive === 'on' ? h('div', { class: 'info-pill' }, '✨ Revive on') : null,
+      g.nextWander ? h('div', { class: 'info-pill' }, `👣 Wumpus wanders in ${g.nextWander}`) : null,
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+    const legend = h('div', { class: 'wp-legend' }, '💨 draft (pit next door) · 🔊 bats next door · 👃 Wumpus next door · 🚪 entrance · tap any room to mark it');
+    const side = h('div', { class: 'wp-side' },
+      !iAmOut && g.myRoom && !g.finished ? h('div', { class: 'wp-here' }, h('div', { class: 'wp-room-title' }, `You’re in room ${g.myRoom}`), senses) : null,
+      status ? h('div', { class: 'table-msg wp-status' }, status) : null,
+      modeBtns, actions, markBox,
+      g.finished ? h('div', { class: `wp-result ${g.won ? 'won' : 'lost'}` }, h('h2', null, g.won ? '🏆 You got the Wumpus!' : '👹 The Wumpus wins'), h('p', null, g.result),
+        room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)) : null,
+    );
+    const sideBottom = h('div', { class: 'wp-side wp-side2' }, h('div', { class: 'wp-log' }, g.log.map((l) => h('div', null, l))), team);
+    return h('div', { class: 'oh' }, info, h('div', { class: 'wq-game' }, h('div', { class: 'wp-mapwrap' }, svg, legend), side, sideBottom));
   }
 
   let mcSeen = 0;

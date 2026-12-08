@@ -1174,3 +1174,56 @@ button.dom { cursor: pointer; }
   .hz-raise { gap: 6px; }
   .hz-slider { min-width: 100%; height: 24px; }
 }
+
+/* ---------- Hunt the Wumpus ---------- */
+.wq-game { display: grid; grid-template-columns: minmax(0, 600px) 340px; grid-template-rows: auto 1fr; column-gap: 20px; row-gap: 10px; justify-content: center; align-items: start; margin-top: 12px; }
+.wp-mapwrap { grid-row: 1 / 3; grid-column: 1; }
+.wp-side { grid-column: 2; }
+.wp-mapwrap { width: 100%; }
+.wp-map { width: 100%; height: auto; display: block; background: radial-gradient(circle at 50% 50%, #3a2f4a, #1b1526 70%); border-radius: 50%; box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 40px rgba(0,0,0,0.6); }
+.wp-tunnel { stroke: #5c4d73; stroke-width: 6; stroke-linecap: round; }
+.wp-tunnel.lit { stroke: #ffd43b; stroke-width: 8; }
+.wp-room { cursor: pointer; }
+.wp-room circle:first-child { fill: #2a2236; stroke: #6d5d85; stroke-width: 3; }
+.wp-room.seen circle:first-child { fill: #6b5a86; stroke: #b9a7d6; }
+.wp-room.me circle:first-child { stroke: #ffd43b; stroke-width: 6; }
+.wp-room.exit circle:first-child { fill: #8f7a2a; stroke: #ffd43b; stroke-width: 4; }
+.wp-room.exit:hover circle:first-child { fill: #b39a35; }
+.wp-room.plan circle:first-child { fill: #a33; stroke: #ff8787; }
+.wp-room.marking circle:first-child { stroke: #74c0fc; stroke-width: 5; }
+.wp-num { fill: #fff; font-size: 20px; font-weight: 800; text-anchor: middle; pointer-events: none; }
+.wp-room.unseen .wp-num { fill: #a99cbc; }
+.wp-icons { font-size: 17px; text-anchor: middle; pointer-events: none; }
+.wp-mark { font-size: 15px; text-anchor: middle; pointer-events: none; }
+.wp-door { font-size: 15px; text-anchor: middle; pointer-events: none; }
+.wp-token { stroke: #fff; stroke-width: 2; pointer-events: none; }
+.wp-token.mine { stroke: #ffd43b; stroke-width: 3; }
+.wp-plan { fill: none; stroke: #ff6b6b; stroke-width: 4; stroke-dasharray: 10 7; pointer-events: none; }
+.wp-shot { fill: none; stroke: rgba(255, 168, 168, 0.55); stroke-width: 3; stroke-dasharray: 4 6; pointer-events: none; }
+.wp-legend { margin-top: 8px; font-size: 0.85rem; opacity: 0.8; text-align: center; }
+.wp-side { display: flex; flex-direction: column; gap: 10px; }
+.wp-here { padding: 12px; border-radius: 12px; background: rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 6px; }
+.wp-room-title { font-weight: 800; font-size: 1.2rem; }
+.wp-sense { padding: 6px 10px; border-radius: 8px; font-weight: 700; }
+.wp-sense.smell { background: rgba(250, 82, 82, 0.22); color: #ffc9c9; }
+.wp-sense.draft { background: rgba(116, 192, 252, 0.2); color: #d0ebff; }
+.wp-sense.bats { background: rgba(190, 75, 219, 0.22); color: #eebefa; }
+.wp-sense.calm { background: rgba(64, 192, 87, 0.18); color: #b2f2bb; font-weight: 500; }
+.wp-status { font-size: 1.05rem; }
+.wp-modes, .wp-exits { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.wp-exit { font-weight: 700; }
+.wp-shootbox, .wp-markbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.06); }
+.wp-markbox { flex-direction: row; flex-wrap: wrap; align-items: center; background: rgba(116, 192, 252, 0.12); }
+.wp-warn { color: #ffd8a8; font-size: 0.9rem; }
+.wp-log { font-size: 0.9rem; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,0.2); }
+.wp-team { display: flex; flex-direction: column; gap: 4px; }
+.wp-mate { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; }
+.wp-mate.turn { background: rgba(255, 214, 10, 0.15); }
+.wp-result { padding: 14px; border-radius: 12px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.wp-result.won { background: rgba(64, 192, 87, 0.2); }
+.wp-result.lost { background: rgba(250, 82, 82, 0.18); }
+@media (max-width: 820px) {
+  .wq-game { grid-template-columns: minmax(0, 1fr); }
+  .wp-mapwrap, .wp-side { grid-column: 1; grid-row: auto; }
+  .wp-side:not(.wp-side2) { order: -1; }
+}

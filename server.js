@@ -31,6 +31,7 @@ const GAMES = {
   mancala: require('./games/mancala'),
   chess: require('./games/chess'),
   boggle: require('./games/boggle'),
+  wumpus: require('./games/wumpus'),
 };
 const MAX_ROOM = 10;
 

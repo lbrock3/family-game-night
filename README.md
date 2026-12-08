@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **Boggle**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Hunt the Wumpus** (co-op), **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **Boggle**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -107,6 +107,13 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Points: 3–4 letters 1, 5 letters 2, 6 letters 3, 7 letters 5, 8+ letters 11. While the round is on, you see only how many words the others have.
   - A round ends when the timer runs out (1–4 minutes) or everyone presses "I'm done". Then everyone sees all the words, with shared words crossed out (classic rule; the host can let everyone score instead), plus words nobody found. 1, 3 or 5 rounds; most points wins.
   - Bots spot part of the words and type them in over the round: Easy about 1 in 8 (mostly short), Normal about 1 in 4, Hard about half, including long ones.
+- **Hunt the Wumpus** (co-op, 1–6 players, people and bots on one team):
+  - The classic 20-room cave (each room has tunnels to 3 others), drawn as a map. Hidden in it: the Wumpus, bottomless pits and super bats. In a room next to one you sense it: 👃 smell (Wumpus), 💨 draft (pit), 🔊 bats.
+  - Everything the team senses goes on the shared map, and anyone can tap a room to mark it 🕳️? 🦇? 👹? or ✅ safe.
+  - On your turn, move through a tunnel or shoot one of the team's arrows through up to 5 rooms you tap. If a room isn't connected, the arrow goes down a random tunnel. Hit the Wumpus and everyone wins. A miss may wake it, and it moves.
+  - Pits and the Wumpus knock you out; bats drop you in a random room. The team loses if everyone is knocked out at once or the arrows run out.
+  - Host options: **Take turns in order** or **Everyone at once**; **Revive** on (back at the entrance after a few team moves) or off; **Easy** (1 pit, 1 bat swarm, 8 arrows, the Wumpus always runs when bumped, arrows fly past teammates), **Normal** (the classic game) or **Hard** (the Wumpus also wanders every few moves).
+  - Bot teammates use the shared map to work out which rooms are safe and where the Wumpus must be, then shoot when they've pinned it down.
 - **Chess** (2 players, or you against a bot):
   - Full rules: castling, en passant, promotion (pick queen, rook, bishop or knight), check and checkmate. Draws by stalemate, not enough pieces left, the same position three times, the 50-move rule, or agreement. Players can offer a draw or resign.
   - Colors are random; either player can press **Swap colors** before the first move. Black sees the board from Black's side.
@@ -252,6 +259,7 @@ games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the t
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
 games/mancala.js   Mancala rules (summary at the top of the file)
 games/boggle.js    Boggle rules, dice, word checking and the board solver (summary at the top of the file)
+games/wumpus.js    Hunt the Wumpus (co-op) rules, cave and options (summary at the top of the file)
 games/chess.js     Chess game: turns, undo, draws, resigning (summary at the top of the file)
 games/chess/engine.js  chess rules engine: legal moves, check, notation (checked against standard perft counts)
 games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
@@ -265,6 +273,7 @@ test/saves.js      saving, restarting, resuming and seat claims: npm run test:sa
 test/pictionary.js Pictionary end to end (live strokes, hidden word, both modes): npm run test:pictionary
 test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
 test/boggle.js     Boggle end to end (word checks, hidden words, shared words, timer): npm run test:boggle
+test/wumpus.js     Hunt the Wumpus rules, plus bot teams in hundreds of caves: npm run test:wumpus
 test/chess.js      Chess end to end (undo vs. bots and people, draws, resigning): npm run test:chess
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem
