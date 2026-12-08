@@ -123,6 +123,7 @@
     if (g.type === 'hearts' && g.phase === 'passing') return !!(g.myCards && !g.myPass);
     if (g.type === 'president' && g.phase === 'swapping') return !!g.mySwap;
     if (g.type === 'jacktionary' && g.phase === 'lastPlay') return !!(g.canChallenge && !g.accepts[me]);
+    if (g.type === 'boggle') return g.phase === 'play' && !g.iAmDone;
     if (g.type === 'chess' && ((g.undoRequest && g.undoRequest.by !== me) || (g.drawOffer && g.drawOffer !== me))) return true;
     return !!g.myTurn;
   }
@@ -152,6 +153,7 @@
     const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass'
       : g.type === 'president' && g.phase === 'swapping' ? 'Pick cards to give back'
       : g.type === 'pictionary' ? 'Pick a word to draw!'
+      : g.type === 'boggle' ? 'Go! Find words!'
       : g.type === 'chess' && g.undoRequest && g.undoRequest.by !== me ? 'Take-back request'
       : g.type === 'chess' && g.drawOffer && g.drawOffer !== me ? 'Draw offered'
       : g.type === 'balderdash' ? (g.phase === 'writing' ? 'Write a fake definition!' : 'Time to vote!') : 'Your turn!';
@@ -250,6 +252,7 @@
     else if (game.type === 'pictionary') main.appendChild(renderPictionary());
     else if (game.type === 'mancala') main.appendChild(renderMancala());
     else if (game.type === 'chess') main.appendChild(renderChess());
+    else if (game.type === 'boggle') main.appendChild(renderBoggle());
   }
 
   function renderHome() {
@@ -418,7 +421,7 @@
 
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mancala', 'chess', 'mexicantrain']],
-    ['Word games', ['jacktionary', 'taboo', 'balderdash', 'pictionary']],
+    ['Word games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
   const GAME_INFO = {
@@ -432,6 +435,7 @@
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
+    boggle: { emoji: '🔠', title: 'Boggle', min: 1, max: 8, desc: 'Shake the letter dice and find as many words as you can before time runs out. Everyone plays at once. 1–8 players, bots welcome.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
     spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
     holdem: { emoji: '♣️', title: 'Texas Hold ’Em', min: 2, max: 9, desc: 'Poker with pretend chips: two cards each, five shared cards, bet, bluff and take the pot. 2–9 players.' },
@@ -563,6 +567,24 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
         h('div', { class: 'field' }, h('label', null, 'Writing time'), sSel),
         h('div', { class: 'wait-note' }, 'Everyone writes a fake definition for a strange real word, then votes for the real one. +2 for finding the real one, +1 for each vote your fake gets. People only — no bots.'));
+    }
+    if (room.gameType === 'boggle') {
+      const o = room.options;
+      const set = (k, num) => (e) => send('setGame', { options: { [k]: num ? parseInt(e.target.value, 10) : e.target.value } });
+      const sz = h('select', { disabled: !isHost, onchange: set('size', true) }, h('option', { value: 4 }, '4 × 4 (classic)'), h('option', { value: 5 }, '5 × 5 (Big Boggle, 4+ letters)'));
+      sz.value = String(o.size || 4);
+      const tm = h('select', { disabled: !isHost, onchange: set('seconds', true) }, [60, 120, 180, 240].map((x) => h('option', { value: x }, `${x / 60} minute${x > 60 ? 's' : ''}${x === 180 ? ' (classic)' : ''}`)));
+      tm.value = String(o.seconds || 180);
+      const rd = h('select', { disabled: !isHost, onchange: set('rounds', true) }, [1, 3, 5].map((x) => h('option', { value: x }, `${x} round${x > 1 ? 's' : ''}`)));
+      rd.value = String(o.rounds || 3);
+      const dp = h('select', { disabled: !isHost, onchange: set('dupes', false) }, h('option', { value: 'cancel' }, 'Cancel out (classic)'), h('option', { value: 'keep' }, 'Everyone scores'));
+      dp.value = o.dupes === 'keep' ? 'keep' : 'cancel';
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Board'), sz),
+        h('div', { class: 'field' }, h('label', null, 'Timer'), tm),
+        h('div', { class: 'field' }, h('label', null, 'Rounds'), rd),
+        h('div', { class: 'field' }, h('label', null, 'Words more than one player found'), dp),
+        h('div', { class: 'wait-note' }, 'Chain letters that touch (even diagonally), each die once per word. Type words or tap the dice. Points: 3–4 letters 1 · 5 letters 2 · 6 letters 3 · 7 letters 5 · 8+ letters 11.'));
     }
     if (room.gameType === 'taboo') {
       const o = room.options;
@@ -764,6 +786,7 @@
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'boggle' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'chess') { const ci = game.order.indexOf(id); if (ci >= 0) score = ci === 0 ? '♔ White' : '♚ Black'; }
       if (game && game.type === 'mancala') { const sd = game.order.indexOf(id); if (sd >= 0) score = String(game.board[sd === 0 ? 6 : 13]); }
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
@@ -1524,6 +1547,12 @@
         ['Vote', ['All the fake definitions and the real one are shuffled together. Tap the one you think is real. (You can’t pick your own.)']],
         ['Points', ['+2 if you pick the real definition.', '+1 for every player who picks your fake.', '+3 if you accidentally write the real definition!']],
         ['Tips', ['Write like a dictionary: “A small…”, “To…”, “A person who…”.', 'Make yours sound boring and believable rather than funny — or go funny if you know your family!']],
+      ];
+      case 'boggle': return [
+        ['Goal', ['Find more (and longer) words than everyone else. Everyone plays at the same time.']],
+        ['Finding words', [`Chain letters that touch — up, down, sideways or diagonally. Each die can be used only once in a word. Words need at least ${(o.size || 4) === 5 ? 4 : 3} letters.`, 'Type a word and press Enter, or tap the dice in order and tap the last one again to send it. As you type, the letters light up on the board.', '“Qu” is one die. Plurals and other forms count (the dictionary is the same one Scrabble uses), but names don’t.']],
+        ['Points', ['3–4 letters: 1 · 5 letters: 2 · 6 letters: 3 · 7 letters: 5 · 8 or more: 11', (o.dupes === 'keep') ? 'Every word you find scores, even if someone else found it too.' : 'Classic rule: a word that more than one player found scores for nobody — so go for the words others will miss.']],
+        ['Each round', [`The round ends when the ${Math.round((o.seconds || 180) / 60)}-minute timer runs out, or when everyone presses “I’m done”. Then everyone sees all the words, plus some that nobody found. Press the button to shake the dice for the next round.`, `After ${o.rounds || 3} round${(o.rounds || 3) > 1 ? 's' : ''}, the most points wins.`]],
       ];
       case 'taboo': return [
         ['Goal', ['Get your team to say the word on the card — without saying any of the taboo words. The team with more points at the end wins.']],
@@ -2744,6 +2773,134 @@
         h('p', { class: 'tb-final' }, g.result || ''),
         h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
     }
+    return wrap;
+  }
+
+  // ---------- Boggle ----------
+  let bgPath = []; // dice tapped so far
+  let bgInput = null;
+  let bgFlash = null; // { text, ok, at }
+  let bgKey = '';
+  const bgAdj = (a, b, n) => a !== b && Math.abs(Math.floor(a / n) - Math.floor(b / n)) <= 1 && Math.abs((a % n) - (b % n)) <= 1;
+  function bgFind(board, n, word) {
+    const used = new Array(board.length).fill(false);
+    const path = [];
+    const go = (i, at) => {
+      if (!word.startsWith(board[i], at)) return false;
+      used[i] = true; path.push(i);
+      const next = at + board[i].length;
+      if (next === word.length) return true;
+      for (let j = 0; j < board.length; j++) if (!used[j] && bgAdj(i, j, n) && go(j, next)) return true;
+      used[i] = false; path.pop();
+      return false;
+    };
+    // A partial word: also accept a path that ends mid-"Qu"
+    for (let i = 0; i < board.length; i++) if (go(i, 0)) return path;
+    return null;
+  }
+  function bgSubmit(word) {
+    const w = String(word || '').toUpperCase().replace(/[^A-Z]/g, '');
+    bgPath = [];
+    if (bgInput) bgInput.value = '';
+    if (!w) { render(); return; }
+    socket.emit('action', { type: 'word', word: w }, (res) => {
+      bgFlash = res && res.ok ? { text: `✓ ${res.word} +${res.points}`, ok: true, at: Date.now() } : { text: (res && res.error) || 'Hmm, that didn’t work.', ok: false, at: Date.now() };
+      render();
+      setTimeout(() => { if (bgFlash && Date.now() - bgFlash.at >= 1900) { bgFlash = null; render(); } }, 2000);
+    });
+    render();
+  }
+  function renderBoggle() {
+    const g = game;
+    const n = g.size;
+    const key = `${g.round}|${g.board.join('')}`;
+    if (key !== bgKey) { bgKey = key; bgPath = []; bgFlash = null; if (bgInput) bgInput.value = ''; }
+    const playing = g.phase === 'play' && !g.finished;
+    const hadFocus = bgInput && document.activeElement === bgInput;
+
+    // What's highlighted: the dice tapped, or the path for what's typed
+    let lit = bgPath;
+    if (!bgPath.length && bgInput && bgInput.value) lit = bgFind(g.board, n, bgInput.value.toUpperCase().replace(/[^A-Z]/g, '')) || [];
+    const typedMissing = !bgPath.length && bgInput && bgInput.value.trim() && !lit.length;
+    const tapDie = (i) => {
+      if (!playing) return;
+      if (bgInput && bgInput.value && !bgPath.length) bgInput.value = '';
+      const at = bgPath.indexOf(i);
+      if (at === bgPath.length - 1 && at >= 0) { bgSubmit(bgPath.map((k) => g.board[k]).join('')); return; }
+      if (at >= 0) bgPath = bgPath.slice(0, at + 1);
+      else if (!bgPath.length || bgAdj(bgPath[bgPath.length - 1], i, n)) bgPath = [...bgPath, i];
+      else bgPath = [i];
+      render();
+    };
+    const dice = g.board.map((f, i) => {
+      const k = lit.indexOf(i);
+      return h('button', { class: `bg-die ${k >= 0 ? 'lit' : ''} ${k === lit.length - 1 && k >= 0 ? 'last' : ''}`, disabled: !playing, onclick: () => tapDie(i), 'aria-label': f },
+        h('span', { class: `bg-face ${f === 'QU' ? 'qu' : ''} ${'MWNZ'.includes(f) && f.length === 1 ? 'ul' : ''}` }, f === 'QU' ? 'Qu' : f));
+    });
+    const grid = h('div', { class: `bg-grid n${n}`, style: { gridTemplateColumns: `repeat(${n}, 1fr)` } }, dice);
+    const current = bgPath.length ? bgPath.map((k) => g.board[k]).join('') : '';
+
+    let entry = null;
+    if (playing) {
+      if (!bgInput) {
+        bgInput = h('input', { class: 'bg-input', type: 'text', maxlength: 25, placeholder: 'Type a word, press Enter', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+        bgInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') bgSubmit(bgInput.value); });
+        bgInput.addEventListener('input', () => { bgPath = []; render(); });
+      }
+      entry = h('div', { class: 'bg-entry' },
+        bgPath.length ? h('div', { class: 'bg-current' }, current, h('span', { class: 'wait-note' }, ' — tap the last letter again (or ✓) to send')) : bgInput,
+        h('button', { class: 'btn primary', onclick: () => bgSubmit(bgPath.length ? current : bgInput.value) }, '✓'),
+        h('button', { class: 'btn', onclick: () => { bgPath = []; bgInput.value = ''; render(); } }, '✕'));
+    }
+    const flash = bgFlash ? h('div', { class: `bg-flash ${bgFlash.ok ? 'ok' : 'bad'}` }, bgFlash.text)
+      : typedMissing ? h('div', { class: 'bg-flash bad soft' }, 'Not on the board') : null;
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, `Round ${g.round} of ${g.opts.rounds}`),
+      g.timeLeftMs != null ? h('div', { class: 'info-pill jk-timer', 'data-end': String(stateAt + g.timeLeftMs) }, '⏱', h('b', null, jkClock(stateAt + g.timeLeftMs))) : null,
+      h('div', { class: 'info-pill' }, `${g.minLen}+ letters${g.opts.dupes === 'cancel' ? ' · shared words cancel' : ''}`),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    const score = (id) => g.scores[id] || 0;
+    const standings = h('div', { class: 'bg-standings' }, [...g.order].sort((a, b) => score(b) - score(a)).map((id) =>
+      h('div', { class: 'bg-stand' }, h('span', { class: 'dot', style: { background: player(id).color } }), id === me ? 'You' : nameOf(id),
+        playing ? h('span', { class: 'wait-note' }, ` ${g.counts[id]} word${g.counts[id] === 1 ? '' : 's'}${g.done.includes(id) ? ' · done' : ''}`) : null,
+        h('b', null, String(score(id))))));
+
+    let side;
+    if (playing) {
+      const mine = [...g.myWords].reverse();
+      const pts = g.myWords.reduce((s, w) => s + w.points, 0);
+      side = h('div', { class: 'bg-side' },
+        h('div', { class: 'cs-head' }, `Your words (${g.myWords.length}) · up to ${pts} pts`),
+        h('div', { class: 'bg-words' }, mine.length ? mine.map((w) => h('span', { class: 'bg-word' }, w.word, h('small', null, `${w.points}`))) : h('span', { class: 'wait-note' }, 'None yet. Go!')),
+        g.order.includes(me) ? h('button', { class: 'btn', onclick: () => act({ type: g.iAmDone ? 'undone' : 'done' }) }, g.iAmDone ? '✋ Wait, keep playing' : '🏁 I’m done') : null,
+        g.iAmDone ? h('div', { class: 'wait-note' }, 'The round ends when everyone is done or time runs out.') : null,
+        standings);
+    } else {
+      const r = g.results || { players: {}, missed: [], total: 0 };
+      const cols = g.order.map((id) => {
+        const pr = r.players[id] || { words: [], points: 0 };
+        return h('div', { class: 'bg-col' },
+          h('div', { class: 'bg-col-head' }, h('span', { class: 'dot', style: { background: player(id).color } }), id === me ? 'You' : nameOf(id), h('b', null, `+${pr.points}`)),
+          h('div', { class: 'bg-col-words' }, pr.words.length ? pr.words.map((w) => h('div', { class: `bg-rw ${w.dup ? 'dup' : ''}`, title: w.dup ? 'Someone else found it too' : '' }, w.word, h('small', null, String(w.points)))) : h('span', { class: 'wait-note' }, 'No words')));
+      });
+      side = h('div', { class: 'bg-review' },
+        h('div', { class: 'cs-head' }, `Round ${g.round} results`),
+        h('div', { class: 'bg-cols' }, cols),
+        r.missed.length ? h('div', { class: 'bg-missed' }, h('div', { class: 'cs-head' }, `Words nobody found (${r.total} on the board in all):`), h('div', null, r.missed.join(' · '))) : null,
+        standings,
+        !g.finished ? h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, `Shake the dice — round ${g.round + 1} ▶`) : null);
+    }
+    const left = h('div', { class: 'bg-left' }, grid, entry, flash);
+    const wrap = h('div', { class: 'oh' }, info, h('div', { class: `bg ${playing ? '' : 'review'}` }, left, side));
+    if (g.finished) {
+      const names = (g.winners || []).map(nameOf);
+      const title = g.aborted ? 'Game ended' : names.length > 1 ? `It's a tie! ${names.join(' & ')}` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+      wrap.appendChild(h('div', { class: 'bg-final' }, h('h2', null, `🏆 ${title}`),
+        room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)));
+    }
+    if (hadFocus || (playing && bgInput && !bgPath.length && !('ontouchstart' in window))) setTimeout(() => { if (bgInput && document.body.contains(bgInput) && document.activeElement !== bgInput && (hadFocus || !document.activeElement || document.activeElement === document.body)) bgInput.focus(); }, 0);
     return wrap;
   }
 

@@ -30,6 +30,7 @@ const GAMES = {
   pictionary: require('./games/pictionary'),
   mancala: require('./games/mancala'),
   chess: require('./games/chess'),
+  boggle: require('./games/boggle'),
 };
 const MAX_ROOM = 10;
 
@@ -291,6 +292,8 @@ function findBotMove(room) {
   if (!g || isFinished(g) || !bots.supports(g.type) || !humanHere(room)) return null;
   const mod = GAMES[g.type];
   const seated = g.order.map((id) => room.players.find((p) => p.id === id));
+  // In games where everyone plays at once (Boggle), bots take turns at random
+  if (mod.meta.simultaneous) for (let i = seated.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [seated[i], seated[j]] = [seated[j], seated[i]]; }
   // Interruptions (catching a missing UNO, calling Rummy, challenging a word) come first;
   // otherwise whichever bot has a move. Quick follow-ups (holding dice, laying down a set
   // before discarding) happen faster than a full "thinking" pause.
@@ -303,8 +306,8 @@ function findBotMove(room) {
     if (!found) found = { pid: p.id, action };
   }
   if (found) {
-    const { _priority: priority, _fast: fast, ...action } = found.action;
-    const delay = fast ? Math.round(BOT_DELAY_MS * 0.35) : BOT_DELAY_MS + Math.floor(Math.random() * BOT_DELAY_MS * 0.5);
+    const { _priority: priority, _fast: fast, _wait: wait, ...action } = found.action;
+    const delay = wait > 0 ? Math.round(wait * BOT_DELAY_MS / 1100) : fast ? Math.round(BOT_DELAY_MS * 0.35) : BOT_DELAY_MS + Math.floor(Math.random() * BOT_DELAY_MS * 0.5);
     return { pid: found.pid, action, delay: priority ? Math.round(BOT_DELAY_MS * 0.8) : delay };
   }
   // Between hands, people press "Next hand". If only bots are playing (people watching), a bot does it.

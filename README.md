@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **Boggle**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -101,6 +101,12 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Last seed in your store: take another turn. Last seed in one of your own empty pits with seeds straight across: capture them all. When one side is empty, the game ends and the other player keeps what's left on their side. Most seeds wins.
   - On phones the board stands upright (your pits down the left, your store at the bottom) so the pits stay big enough to tap.
   - Bots: Easy mostly picks at random. Normal looks one move ahead for extra turns and captures. Hard thinks several moves ahead for both players (minimax) and is tough to beat.
+- **Boggle** (1–8 players, people and bots, everyone plays at once):
+  - The real letter dice are shaken into a 4×4 grid (or 5×5 Big Boggle, where words need 4+ letters). Chain dice that touch, even diagonally, using each die once per word. "Qu" is one die.
+  - Type a word and press Enter (the letters light up on the board as you type), or tap the dice in order and tap the last one again to send it. Each word is checked right away: on the board, long enough, and in the dictionary (the same word list as Scrabble).
+  - Points: 3–4 letters 1, 5 letters 2, 6 letters 3, 7 letters 5, 8+ letters 11. While the round is on, you see only how many words the others have.
+  - A round ends when the timer runs out (1–4 minutes) or everyone presses "I'm done". Then everyone sees all the words, with shared words crossed out (classic rule; the host can let everyone score instead), plus words nobody found. 1, 3 or 5 rounds; most points wins.
+  - Bots spot part of the words and type them in over the round: Easy about 1 in 8 (mostly short), Normal about 1 in 4, Hard about half, including long ones.
 - **Chess** (2 players, or you against a bot):
   - Full rules: castling, en passant, promotion (pick queen, rook, bishop or knight), check and checkmate. Draws by stalemate, not enough pieces left, the same position three times, the 50-move rule, or agreement. Players can offer a draw or resign.
   - Colors are random; either player can press **Swap colors** before the first move. Black sees the board from Black's side.
@@ -245,6 +251,7 @@ games/spite.js     Spite and Malice rules (summary at the top of the file)
 games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the top of the file)
 games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
 games/mancala.js   Mancala rules (summary at the top of the file)
+games/boggle.js    Boggle rules, dice, word checking and the board solver (summary at the top of the file)
 games/chess.js     Chess game: turns, undo, draws, resigning (summary at the top of the file)
 games/chess/engine.js  chess rules engine: legal moves, check, notation (checked against standard perft counts)
 games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
@@ -257,6 +264,7 @@ test/simulate.js   bots play full games against a running server: npm start, the
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
 test/pictionary.js Pictionary end to end (live strokes, hidden word, both modes): npm run test:pictionary
 test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
+test/boggle.js     Boggle end to end (word checks, hidden words, shared words, timer): npm run test:boggle
 test/chess.js      Chess end to end (undo vs. bots and people, draws, resigning): npm run test:chess
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem

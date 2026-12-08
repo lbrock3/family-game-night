@@ -15,6 +15,7 @@ const STRATEGIES = {
   spite: require('./spite'),
   mancala: require('./mancala'),
   chess: require('./chess'),
+  boggle: require('./boggle'),
 };
 
 const LEVELS = ['easy', 'normal', 'hard'];

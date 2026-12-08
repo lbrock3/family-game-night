@@ -66,8 +66,8 @@ async function waitFor(fn, ms = 5000) {
   const gameJunk = [null, 7, 'roll', [], { type: 'play' }, { type: 'play', tiles: [null, 5] }, { type: 'play', tiles: 'abc' },
     { type: 'play', card: {} }, { type: 'bid', bid: 'x' }, { type: 'pass', ids: 'q' }, { type: 'exchange', ids: [null] },
     { type: 'meld', ids: {} }, { type: 'move', marble: null }, { type: 'score', cat: '__proto__' }, { type: 'hold', index: -9 },
-    { type: 'challenge' }, { type: 'accept' }, { type: 'preview', tiles: [{ id: null, r: 'a', c: [] }] }, { type: 'constructor' }, { type: 'play', tile: {}, train: '__proto__' }, { type: 'play', tile: '1-2', train: ['x'] }, { type: 'draw' }, { type: 'raise', to: 'lots' }, { type: 'raise', to: -50 }, { type: 'raise', to: 1e12 }, { type: 'call' }, { type: 'fold' }, { type: 'play', from: { type: 'discard', pile: 99 }, to: 0 }, { type: 'play', from: 'x', to: 'y' }, { type: 'discard', id: null, pile: -1 }, { type: 'switch', pid: {} }, { type: 'guess', text: { toString: 1 } }, { type: 'guess', text: 'x'.repeat(5000) }, { type: 'begin' }, { type: 'start' }, { type: 'buzz' }, { type: 'got' }, { type: 'write', text: ['x'] }, { type: 'write', text: 'y'.repeat(9000) }, { type: 'vote', id: '__proto__' }, { type: 'next' }, { type: 'choose', word: {} }, { type: 'undo' }, { type: 'clear' }, { type: 'giveup' }, { type: 'sow', pit: 6 }, { type: 'sow', pit: '__proto__' }, { type: 'sow', pit: -1 }];
-  for (const gameType of ['yahtzee', 'ohhell', 'uno', 'wahoo', 'spades', 'hearts', 'rummy', 'jacktionary', 'president', 'mexicantrain', 'holdem', 'spite', 'taboo', 'balderdash', 'pictionary']) {
+    { type: 'challenge' }, { type: 'accept' }, { type: 'preview', tiles: [{ id: null, r: 'a', c: [] }] }, { type: 'constructor' }, { type: 'play', tile: {}, train: '__proto__' }, { type: 'play', tile: '1-2', train: ['x'] }, { type: 'draw' }, { type: 'raise', to: 'lots' }, { type: 'raise', to: -50 }, { type: 'raise', to: 1e12 }, { type: 'call' }, { type: 'fold' }, { type: 'play', from: { type: 'discard', pile: 99 }, to: 0 }, { type: 'play', from: 'x', to: 'y' }, { type: 'discard', id: null, pile: -1 }, { type: 'switch', pid: {} }, { type: 'guess', text: { toString: 1 } }, { type: 'guess', text: 'x'.repeat(5000) }, { type: 'begin' }, { type: 'start' }, { type: 'buzz' }, { type: 'got' }, { type: 'write', text: ['x'] }, { type: 'write', text: 'y'.repeat(9000) }, { type: 'vote', id: '__proto__' }, { type: 'next' }, { type: 'choose', word: {} }, { type: 'undo' }, { type: 'clear' }, { type: 'giveup' }, { type: 'sow', pit: 6 }, { type: 'sow', pit: '__proto__' }, { type: 'sow', pit: -1 }, { type: 'word', word: { length: 9 } }, { type: 'word', word: 'q'.repeat(9000) }, { type: 'word' }, { type: 'done' }, { type: 'next' }];
+  for (const gameType of ['yahtzee', 'ohhell', 'uno', 'wahoo', 'spades', 'hearts', 'rummy', 'jacktionary', 'president', 'mexicantrain', 'holdem', 'spite', 'taboo', 'balderdash', 'pictionary', 'boggle']) {
     assert.ok((await a.emit('setGame', { gameType })).ok);
     const st = await a.emit('start');
     assert.ok(st.ok, `${gameType}: ${st.error}`);
@@ -94,7 +94,7 @@ async function waitFor(fn, ms = 5000) {
   for (const ev of events) for (const j of junk) b.s.emit(ev, j);
   await sleep(500);
   assert.strictEqual(exited, null, `server crashed:\n${errors}`);
-  console.log('✓ Malformed game actions in all 17 games: server stays up');
+  console.log('✓ Malformed game actions in all 18 games: server stays up');
 
   // 3) still works normally
   const fresh = client('Fresh');
