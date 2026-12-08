@@ -75,8 +75,6 @@ const plan = [
   ['president', 4, 80, { target: 20 }],
   ['president', 5, 40, { target: 20 }],
   ['mexicantrain', 4, 30, { rounds: 4 }],
-  ['farkle', 2, 200, { target: 5000, opening: 500 }],
-  ['farkle', 4, 80, { target: 10000, opening: 500 }],
   ['spite', 2, 60, { payoff: 20 }],
   ['spite', 4, 20, { payoff: 13 }],
   ['holdem', 2, 30, { mode: 'tournament', chips: 1000, blindsUp: 10 }],

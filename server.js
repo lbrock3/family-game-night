@@ -28,7 +28,6 @@ const GAMES = {
   taboo: require('./games/taboo'),
   balderdash: require('./games/balderdash'),
   pictionary: require('./games/pictionary'),
-  farkle: require('./games/farkle'),
 };
 const MAX_ROOM = 10;
 
@@ -665,7 +664,7 @@ io.on('connection', (socket) => {
     const me = token ? publicId(token) : null;
     if (!me) return reply(ack, { ok: true, keepDays: saves.KEEP_DAYS, games: [] });
     try {
-      const list = (await saves.list(site)).filter((r) => r.summary.players.some((p) => p.id === me));
+      const list = (await saves.list(site)).filter((r) => GAMES[r.summary.gameType] && r.summary.players.some((p) => p.id === me)); // skip games that were removed
       reply(ack, {
         ok: true,
         keepDays: saves.KEEP_DAYS,

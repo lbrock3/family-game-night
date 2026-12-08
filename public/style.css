@@ -1036,37 +1036,3 @@ button.dom { cursor: pointer; }
 @media (max-width: 600px) { .pc-color { width: 28px; height: 28px; } .pc-blanks { font-size: 1.3rem; } }
 .tb-guess { min-width: 0; }
 
-/* ---------- Farkle ---------- */
-.fk-table { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.fk-seats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
-.fk-seat { background: rgba(0,0,0,0.2); border: 2px solid transparent; border-radius: 12px; padding: 6px 14px; text-align: center; min-width: 110px; }
-.fk-seat.turn { border-color: var(--accent); box-shadow: 0 0 14px rgba(255,179,71,0.45); }
-.fk-score { font-size: 1.35rem; font-weight: 900; }
-.fk-farkle { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-size: 2.2rem; font-weight: 800; color: #ff5c8a; text-align: center; animation: fkPop 0.45s ease-out; }
-.fk-farkle .sub { font-size: 1rem; color: #ffd6e0; font-weight: 600; }
-.fk-kept { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
-.fk-kept-label { color: var(--muted); font-weight: 700; }
-.fk-group { display: flex; gap: 4px; align-items: center; background: rgba(0,0,0,0.2); padding: 4px 8px; border-radius: 10px; }
-.fk-pts { font-weight: 800; color: #7CFC9A; margin-left: 4px; }
-.die.fk-small { width: 34px; height: 34px; padding: 5px; border-radius: 7px; box-shadow: 0 2px 0 #c9c3b4; }
-.die.fk-small .pip { width: 6px; height: 6px; }
-.die.fk-pick { transform: translateY(-8px); box-shadow: 0 0 0 4px #7CFC9A, 0 10px 16px rgba(0,0,0,0.4); }
-.die.fk-pick::after { content: 'KEEP'; position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 0.7rem; font-weight: 800; color: #7CFC9A; letter-spacing: 1px; }
-.fk-controls { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
-.fk-help { color: var(--muted); font-size: 0.9rem; max-width: 640px; text-align: center; }
-.fk-help summary { cursor: pointer; font-weight: 700; }
-.fk-final { background: rgba(255,92,138,0.25); }
-@media (max-width: 600px) { .fk-seat { min-width: 90px; padding: 4px 8px; } }
-@keyframes fkPop { 0% { transform: scale(0.3); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
-@media (max-width: 600px) {
-  .fk-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
-  .fk-seat { min-width: 0; padding: 4px 6px; }
-  .fk-seat .seat-name { font-size: 0.85rem; justify-content: center; }
-  .fk-score { font-size: 1.1rem; }
-  .fk-seat .seat-stats { font-size: 0.68rem; }
-}
-.pc-award { display: flex; flex-direction: column; align-items: center; gap: 8px; background: rgba(0,0,0,0.25); border: 2px solid #7CFC9A; border-radius: 14px; padding: 10px 14px; }
-.pc-award-names { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.pc-actions .btn.on { box-shadow: 0 0 0 3px #7CFC9A; }
-.die.fk-dead { opacity: 0.35; filter: grayscale(1); }
-.fk-why { color: #ffd27a; font-weight: 800; }
