@@ -249,8 +249,8 @@
     $('soundBtn').hidden = !inRoom;
     $('leaveBtn').hidden = !inRoom;
     const main = $('main');
-    main.replaceChildren();
     if (!inRoom) {
+      main.replaceChildren();
       $('brandIcon').textContent = '🎲';
       $('brandText').textContent = 'Family Game Night';
       document.querySelector('.brand').classList.remove('in-game');
@@ -265,6 +265,10 @@
     document.querySelector('.brand').classList.toggle('in-game', !!info);
     renderPlayers();
     renderVoiceButtons();
+    // Boggle during a round updates in place, so the typing box (and the phone's keyboard)
+    // stays put while words come in
+    if (game && game.type === 'boggle' && bgPatch()) return;
+    main.replaceChildren();
     if (game) main.appendChild(renderSeatNotices());
     try {
       if (!game) main.appendChild(renderLobby());
@@ -2907,26 +2911,25 @@
     });
     render();
   }
-  function renderBoggle() {
+  let bgDom = null; // the live Boggle screen during a round: { key, wrap, info, grid, flash, side }
+  function bgParts() {
     const g = game;
     const n = g.size;
-    const key = `${g.round}|${g.board.join('')}`;
-    if (key !== bgKey) { bgKey = key; bgPath = []; bgFlash = null; if (bgInput) bgInput.value = ''; }
     const playing = g.phase === 'play' && !g.finished;
-    const hadFocus = bgInput && document.activeElement === bgInput;
-
+    const word = bgInput ? bgInput.value.toUpperCase().replace(/[^A-Z]/g, '') : '';
     // What's highlighted: the dice tapped, or the path for what's typed
-    let lit = bgPath;
-    if (!bgPath.length && bgInput && bgInput.value) lit = bgFind(g.board, n, bgInput.value.toUpperCase().replace(/[^A-Z]/g, '')) || [];
-    const typedMissing = !bgPath.length && bgInput && bgInput.value.trim() && !lit.length;
+    const lit = bgPath.length ? bgPath : word ? bgFind(g.board, n, word) || [] : [];
+    const typedMissing = !bgPath.length && word && !lit.length;
     const tapDie = (i) => {
       if (!playing) return;
-      if (bgInput && bgInput.value && !bgPath.length) bgInput.value = '';
+      if (!bgPath.length && bgInput && bgInput.value) bgInput.value = '';
       const at = bgPath.indexOf(i);
       if (at === bgPath.length - 1 && at >= 0) { bgSubmit(bgPath.map((k) => g.board[k]).join('')); return; }
       if (at >= 0) bgPath = bgPath.slice(0, at + 1);
       else if (!bgPath.length || bgAdj(bgPath[bgPath.length - 1], i, n)) bgPath = [...bgPath, i];
       else bgPath = [i];
+      // Tapped letters show in the typing box
+      if (bgInput) bgInput.value = bgPath.map((k) => (g.board[k] === 'QU' ? 'Qu' : g.board[k])).join('');
       render();
     };
     const dice = g.board.map((f, i) => {
@@ -2935,21 +2938,9 @@
         h('span', { class: `bg-face ${f === 'QU' ? 'qu' : ''} ${'MWNZ'.includes(f) && f.length === 1 ? 'ul' : ''}` }, f === 'QU' ? 'Qu' : f));
     });
     const grid = h('div', { class: `bg-grid n${n}`, style: { gridTemplateColumns: `repeat(${n}, 1fr)` } }, dice);
-    const current = bgPath.length ? bgPath.map((k) => g.board[k]).join('') : '';
 
-    let entry = null;
-    if (playing) {
-      if (!bgInput) {
-        bgInput = h('input', { class: 'bg-input', type: 'text', maxlength: 25, placeholder: 'Type a word, press Enter', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
-        bgInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') bgSubmit(bgInput.value); });
-        bgInput.addEventListener('input', () => { bgPath = []; render(); });
-      }
-      entry = h('div', { class: 'bg-entry' },
-        bgPath.length ? h('div', { class: 'bg-current' }, current, h('span', { class: 'wait-note' }, ' — tap the last letter again (or ✓) to send')) : bgInput,
-        h('button', { class: 'btn primary', onclick: () => bgSubmit(bgPath.length ? current : bgInput.value) }, '✓'),
-        h('button', { class: 'btn', onclick: () => { bgPath = []; bgInput.value = ''; render(); } }, '✕'));
-    }
     const flash = bgFlash ? h('div', { class: `bg-flash ${bgFlash.ok ? 'ok' : 'bad'}` }, bgFlash.text)
+      : bgPath.length ? h('div', { class: 'bg-flash soft' }, 'Tap the last letter again (or ✓) to send it.')
       : typedMissing ? h('div', { class: 'bg-flash bad soft' }, 'Not on the board') : null;
 
     const info = h('div', { class: 'oh-info' },
@@ -2967,7 +2958,7 @@
     let side;
     if (playing) {
       const mine = [...g.myWords].reverse();
-      const pts = g.myWords.reduce((s, w) => s + w.points, 0);
+      const pts = g.myWords.reduce((s2, w) => s2 + w.points, 0);
       side = h('div', { class: 'bg-side' },
         h('div', { class: 'cs-head' }, `Your words (${g.myWords.length}) · up to ${pts} pts`),
         h('div', { class: 'bg-words' }, mine.length ? mine.map((w) => h('span', { class: 'bg-word' }, w.word, h('small', null, `${w.points}`))) : h('span', { class: 'wait-note' }, 'None yet. Go!')),
@@ -2989,17 +2980,49 @@
         standings,
         !g.finished ? h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, `Shake the dice — round ${g.round + 1} ▶`) : null);
     }
-    const left = h('div', { class: 'bg-left' }, grid, entry, flash);
-    const wrap = h('div', { class: 'oh' }, info, h('div', { class: `bg ${playing ? '' : 'review'}` }, left, side));
+    return { info, grid, flash, side, playing };
+  }
+  function bgEntry() {
+    if (!bgInput) {
+      bgInput = h('input', { class: 'bg-input', type: 'text', maxlength: 25, placeholder: 'Type a word, press Enter', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'send' });
+      bgInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bgSubmit(bgInput.value); } });
+      bgInput.addEventListener('input', () => { bgPath = []; render(); });
+    }
+    return h('div', { class: 'bg-entry' }, bgInput,
+      h('button', { class: 'btn primary', onmousedown: (e) => e.preventDefault(), onclick: () => bgSubmit(bgInput.value) }, '✓'),
+      h('button', { class: 'btn', onmousedown: (e) => e.preventDefault(), onclick: () => { bgPath = []; bgInput.value = ''; render(); } }, '✕'));
+  }
+  const bgKeyOf = (g) => `${g.round}|${g.board.join('')}`;
+  // Update the live screen in place; false if it has to be drawn from scratch
+  function bgPatch() {
+    const g = game;
+    const main = $('main');
+    if (!bgDom || !g || g.phase !== 'play' || g.finished || bgDom.key !== bgKeyOf(g) || !main.contains(bgDom.wrap)) return false;
+    const p = bgParts();
+    bgDom.info.replaceWith(p.info); bgDom.info = p.info;
+    bgDom.grid.replaceWith(p.grid); bgDom.grid = p.grid;
+    bgDom.flashBox.replaceChildren(...(p.flash ? [p.flash] : []));
+    bgDom.side.replaceWith(p.side); bgDom.side = p.side;
+    return true;
+  }
+  function renderBoggle() {
+    const g = game;
+    const key = bgKeyOf(g);
+    if (key !== bgKey) { bgKey = key; bgPath = []; bgFlash = null; if (bgInput) bgInput.value = ''; }
+    const p = bgParts();
+    const flashBox = h('div', null, p.flash);
+    const left = h('div', { class: 'bg-left' }, p.grid, p.playing ? bgEntry() : null, flashBox);
+    const wrap = h('div', { class: 'oh' }, p.info, h('div', { class: `bg ${p.playing ? '' : 'review'}` }, left, p.side));
     if (g.finished) {
       const names = (g.winners || []).map(nameOf);
       const title = g.aborted ? 'Game ended' : names.length > 1 ? `It's a tie! ${names.join(' & ')}` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
       wrap.appendChild(h('div', { class: 'bg-final' }, h('h2', null, `🏆 ${title}`),
         room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)));
     }
-    if (hadFocus || (playing && bgInput && !bgPath.length && !('ontouchstart' in window))) setTimeout(() => { if (bgInput && document.body.contains(bgInput) && document.activeElement !== bgInput && (hadFocus || !document.activeElement || document.activeElement === document.body)) bgInput.focus(); }, 0);
+    bgDom = p.playing ? { key, wrap, info: p.info, grid: p.grid, flashBox, side: p.side } : null;
     return wrap;
   }
+
 
   // ---------- Hunt the Wumpus ----------
   let wpMode = 'move'; // 'move' | 'shoot'
