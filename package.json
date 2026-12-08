@@ -10,7 +10,8 @@
     "test:saves": "node test/saves.js",
     "test:jacktionary": "node test/jacktionary.js",
     "test:robustness": "node test/robustness.js",
-    "test:bots": "node test/bots.js"
+    "test:bots": "node test/bots.js",
+    "test:holdem": "node test/holdem.js"
   },
   "engines": {
     "node": ">=18"

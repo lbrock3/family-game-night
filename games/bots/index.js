@@ -11,6 +11,7 @@ const STRATEGIES = {
   jacktionary: require('./jacktionary'),
   president: require('./president'),
   mexicantrain: require('./mexicantrain'),
+  holdem: require('./holdem'),
 };
 
 const LEVELS = ['easy', 'normal', 'hard'];

@@ -810,3 +810,53 @@ button.dom { cursor: pointer; }
   .mt-line { justify-content: flex-end; overflow: hidden; }
   .mt-line .mt-start, .mt-line .mt-more { display: none; }
 }
+
+/* ---------- Texas Hold 'Em ---------- */
+.hz-seats .hz-seat { min-width: 130px; position: relative; padding-bottom: 8px; }
+.hz-tag { display: inline-block; background: #ddd; color: #222; border-radius: 50%; min-width: 20px; height: 20px; line-height: 20px; font-size: 0.68rem; font-weight: 900; text-align: center; padding: 0 3px; }
+.hz-tag.d { background: #fff; box-shadow: 0 0 0 2px #ffb347; }
+.hz-backs { display: flex; justify-content: center; gap: 3px; margin: 4px 0; }
+.hz-back { width: 26px; height: 36px; border-radius: 4px; background: repeating-linear-gradient(45deg, #7a2732, #7a2732 3px, #9a3542 3px, #9a3542 6px); border: 1.5px solid #fff; }
+.hz-shown { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 4px 0; }
+.hz-shown .card.small { width: 40px; height: 57px; }
+.hz-shown .card.small .center { font-size: 1.2rem; }
+.hz-shown .card.small .corner .r { font-size: 0.85rem; }
+.hz-hand-name { width: 100%; font-size: 0.78rem; font-weight: 800; color: #ffe08a; }
+.hz-status { font-size: 0.82rem; font-weight: 800; color: #ffd27a; min-height: 1em; }
+.hz-bet { display: inline-block; margin-top: 2px; background: rgba(0,0,0,0.35); border-radius: 10px; padding: 1px 8px; font-weight: 800; font-size: 0.85rem; }
+.hz-won { box-shadow: 0 0 0 3px #7CFC9A, 0 0 16px rgba(124,252,154,0.5); }
+.hz-middle { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0; }
+.hz-board { display: flex; gap: 8px; justify-content: center; flex-wrap: nowrap; }
+.hz-slot { width: 70px; height: 100px; border-radius: 10px; border: 2px dashed rgba(255,255,255,0.25); }
+.hz-pot { font-size: 1.15rem; font-weight: 900; min-height: 1.4em; }
+.hz-results { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; margin-bottom: 8px; }
+.hz-result-line { font-size: 1.1rem; font-weight: 800; }
+.hz-with { color: #ffe08a; }
+.hz-actions { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.hz-raise { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 460px; }
+.hz-quick { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.hz-slider { width: 100%; accent-color: #ffb347; height: 28px; }
+.hz-mycards { display: flex; gap: 10px; justify-content: center; margin: 6px 0; }
+.hz-mycards.folded { opacity: 0.4; }
+@media (max-width: 600px) {
+  .hz-board { gap: 4px; }
+  .hz-board .card, .hz-slot { width: 56px; height: 80px; }
+  .hz-board .card .center { font-size: 1.6rem; }
+  .hz-seats .hz-seat { min-width: 0; }
+}
+.card.hz-best { box-shadow: 0 0 0 3px #7CFC9A, 0 0 14px rgba(124,252,154,0.7); }
+.card.hz-dim { opacity: 0.45; }
+@media (max-width: 600px) {
+  .hz-seats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .hz-seats .hz-seat { padding: 5px 4px 6px; font-size: 0.85rem; }
+  .hz-seats .seat-name { font-size: 0.82rem; gap: 3px; flex-wrap: wrap; }
+  .hz-seats .seat-stats, .hz-status { font-size: 0.75rem; }
+  .hz-back { width: 18px; height: 26px; }
+  .hz-shown .card.small { width: 32px; height: 46px; }
+  .hz-shown .card.small .center, .hz-shown .card.small .corner.br { display: none; }
+  .hz-shown .card.small .corner { top: 4px; left: 0; right: 0; }
+  .hz-shown .card.small .corner .r { font-size: 0.95rem; }
+  .hz-shown .card.small .corner .s { font-size: 0.95rem; }
+  .hz-hand-name { font-size: 0.68rem; }
+  .hz-tag { min-width: 16px; height: 16px; line-height: 16px; font-size: 0.58rem; }
+}

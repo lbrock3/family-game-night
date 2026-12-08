@@ -75,6 +75,8 @@ const plan = [
   ['president', 4, 80, { target: 20 }],
   ['president', 5, 40, { target: 20 }],
   ['mexicantrain', 4, 30, { rounds: 4 }],
+  ['holdem', 2, 30, { mode: 'tournament', chips: 1000, blindsUp: 10 }],
+  ['holdem', 4, 16, { mode: 'tournament', chips: 1000, blindsUp: 10 }],
 ];
 const t0 = Date.now();
 for (const [type, players, n0, options] of plan) {

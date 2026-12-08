@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary**, **President**, **Texas Hold 'Em** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -62,6 +62,13 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - First out is President, then Vice-President. Last out is the Scum, and second-to-last is the Vice-Scum. The Vice titles need 4+ players. Everyone else is a Citizen.
   - Next hand, the Scum automatically hands the President their 2 best cards, and the President chooses 2 to give back. With 4+ players, the Vice-Scum gives the Vice-President 1 best card and gets 1 back. The 2♣ leads the first hand; after that the Scum leads.
   - Points each hand: 1st gets (players − 1), down to 0 for the Scum. **Play to** 10, 20 or 30 (host picks in the lobby).
+- **Texas Hold 'Em** (pretend chips only): 2–9 players.
+  - Everyone gets 2 private cards. Five shared cards come out in the middle: the flop (3), the turn (1) and the river (1), with a round of betting before and after each. Your hand is the best 5 of your 2 cards and the 5 shared ones.
+  - The dealer button (D) moves each hand, and the next two players post the small and big blinds. With two players, the dealer is the small blind and acts first before the flop.
+  - On your turn: Fold, Check, Call, or Bet/Raise with the slider or the Min / ½ pot / Pot / All-in buttons. A raise must be at least as big as the last bet or raise, unless it's all-in. An all-in that's smaller than a full raise doesn't let earlier players raise again.
+  - Side pots are worked out automatically. A bet nobody calls is returned. At showdown, the winning 5 cards light up.
+  - Host options: **Tournament** (lose your chips and you're out; the last player with chips wins) or **Relaxed** (run out and you buy back in next hand; the final ranking counts rebuys). Starting chips 1,000 / 2,000 / 5,000, with blinds starting at 1/100 and 1/50 of that. Blinds go up every 5, 10 or 20 hands, or never.
+  - Bots estimate their chances by dealing out the rest of the cards hundreds of times. Easy calls too much, Normal plays solid hands and pot odds, and Hard also sizes its bets, shoves when short and bluffs now and then.
 - **Mexican Train** (dominoes): 2–8 players with a double-12 set.
   - Each round starts from an engine double in the middle: 12-12 first, then 11-11, and so on. The host picks the length: 13 rounds (down to 0-0), 7 rounds (down to 6-6) or 4 rounds.
   - Tiles each: 15 with 2–4 players, 12 with 5–6 players, 10 with 7–8 players. The rest is the boneyard.
@@ -192,6 +199,8 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/holdem.js    Texas Hold 'Em rules, betting and side pots (summary at the top of the file)
+games/pokerhands.js  poker hand ranking (best 5 of 7 cards)
 games/mexicantrain.js  Mexican Train rules and scoring (summary at the top of the file)
 games/president.js President rules, swapping and scoring (summary at the top of the file)
 games/bots/        computer players for every game (Easy, Normal, Hard); Jacktionary's has a word-finder
@@ -200,6 +209,7 @@ games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
+test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem
 test/jacktionary.js  bots play Jacktionary in every mode, with the timer and a restart: npm run test:jacktionary
 test/robustness.js   throws malformed messages at every event and game; the server must stay up: npm run test:robustness
 test/bots.js         people and bots play every game over the network; bots pause, survive a restart: npm run test:bots

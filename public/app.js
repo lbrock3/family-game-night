@@ -238,6 +238,7 @@
     else if (game.type === 'jacktionary') main.appendChild(renderJacktionary());
     else if (game.type === 'president') main.appendChild(renderPresident());
     else if (game.type === 'mexicantrain') main.appendChild(renderMexicanTrain());
+    else if (game.type === 'holdem') main.appendChild(renderHoldem());
   }
 
   function renderHome() {
@@ -296,6 +297,7 @@
         h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
         h('span', { class: 'chip' }, '👑 President · 3–7 players'),
         h('span', { class: 'chip' }, '🚂 Mexican Train · 2–8 players'),
+        h('span', { class: 'chip' }, '♣️ Texas Hold ’Em · 2–9 players'),
         h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
   }
 
@@ -401,7 +403,7 @@
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
     ['Word games', ['jacktionary']],
-    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president']],
+    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'holdem']],
   ];
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
@@ -412,6 +414,7 @@
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
+    holdem: { emoji: '♣️', title: 'Texas Hold ’Em', min: 2, max: 9, desc: 'Poker with pretend chips: two cards each, five shared cards, bet, bluff and take the pot. 2–9 players.' },
     mexicantrain: { emoji: '🚂', title: 'Mexican Train', min: 2, max: 8, desc: 'Dominoes! Build your own train from the engine double — and use the shared Mexican Train. Lowest score wins. 2–8 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
@@ -502,6 +505,27 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
         h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
+    }
+    if (room.gameType === 'holdem') {
+      const o = room.options;
+      const modeSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: e.target.value === 'rebuy' ? { mode: 'rebuy', blindsUp: 0 } : { mode: 'tournament', blindsUp: 10 } }) },
+        h('option', { value: 'tournament' }, 'Tournament — last player with chips wins'),
+        h('option', { value: 'rebuy' }, 'Relaxed — run out and you buy back in'));
+      modeSel.value = o.mode || 'tournament';
+      const chipSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { chips: parseInt(e.target.value, 10) } }) },
+        [1000, 2000, 5000].map((c) => h('option', { value: c }, `${c.toLocaleString()} chips (blinds ${c / 100}/${c / 50})`)));
+      chipSel.value = String(o.chips || 1000);
+      const upSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { blindsUp: parseInt(e.target.value, 10) } }) },
+        h('option', { value: 5 }, 'Every 5 hands (fast)'),
+        h('option', { value: 10 }, 'Every 10 hands'),
+        h('option', { value: 20 }, 'Every 20 hands (slow)'),
+        h('option', { value: 0 }, 'Never'));
+      upSel.value = String(o.blindsUp ?? 10);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Game'), modeSel),
+        h('div', { class: 'field' }, h('label', null, 'Starting chips'), chipSel),
+        h('div', { class: 'field' }, h('label', null, 'Blinds go up'), upSel),
+        h('div', { class: 'wait-note' }, 'Pretend chips only. Two cards each, five shared cards (flop, turn, river). Best 5-card hand wins — or be the last one who hasn’t folded.'));
     }
     if (room.gameType === 'mexicantrain') {
       const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: parseInt(e.target.value, 10) } }) },
@@ -639,6 +663,7 @@
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'holdem' && id in game.stacks) score = game.stacks[id] > 0 || game.opts.mode === 'rebuy' ? `${game.stacks[id].toLocaleString()} 🪙` : 'out';
       if (game && game.type === 'rummy' && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
       if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
@@ -1379,6 +1404,13 @@
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];
+      case 'holdem': return [
+        ['Goal', [o.mode === 'rebuy' ? 'Win chips! Run out and you buy back in at the next hand. When the host ends the game, whoever is furthest ahead wins.' : 'Win all the chips. Run out and you’re out; the last player with chips wins.', 'Pretend chips only.']],
+        ['A hand', ['Everyone gets 2 cards only they can see. The dealer button (D) moves one seat each hand, and the next two players put in the small and big blinds (SB, BB).', 'Betting goes around the table. Then 3 shared cards (the flop), more betting, 1 more card (the turn), betting, 1 last card (the river), and a final round of betting.', 'Your hand is the best 5 cards out of your 2 and the 5 shared cards.']],
+        ['On your turn', ['Fold: give up this hand. Check: pass, if nobody has bet. Call: match the bet. Bet / Raise: put in more — use the slider or the ½ pot / Pot / All-in buttons.', 'A raise has to be at least as big as the last bet or raise, unless you go all-in.', 'If you go all-in you can only win as much as you put in from each player; the rest goes to a side pot.']],
+        ['Hands, best to worst', ['Straight flush · Four of a kind · Full house · Flush · Straight · Three of a kind · Two pair · Pair · High card']],
+        o.blindsUp ? ['Blinds', [`The blinds go up every ${o.blindsUp} hands, so the game keeps moving.`]] : null,
+      ].filter(Boolean);
       case 'mexicantrain': return [
         ['Goal', [`Have the fewest dots left in your hand at the end of each round. After ${o.rounds || 13} rounds, the lowest total wins.`]],
         ['Setup', ['Each round starts from an engine double in the middle: 12-12 first, then 11-11, and so on.', 'Everyone has their own train, and there’s one shared Mexican Train. They all start from the engine’s number.']],
@@ -1782,6 +1814,133 @@
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- Texas Hold 'Em ----------
+  let hzRaise = null;
+  let hzRaiseKey = '';
+  const chipsTxt = (n) => (n || 0).toLocaleString();
+  function renderHoldem() {
+    const g = game;
+    const iPlay = g.order.includes(me);
+    const inHandIds = g.dealt;
+    const shown = g.shown || {};
+    const ended = g.phase !== 'betting';
+    const tag = (id) => [
+      g.button === id ? h('span', { class: 'hz-tag d' }, 'D') : null,
+      g.sbPid === id && !ended ? h('span', { class: 'hz-tag' }, 'SB') : null,
+      g.bbPid === id && !ended ? h('span', { class: 'hz-tag' }, 'BB') : null,
+    ];
+    const statusOf = (id) => {
+      if (!inHandIds.includes(id)) return g.stacks[id] > 0 ? 'Sitting out' : g.opts.mode === 'rebuy' ? 'Buys back in next hand' : 'Out';
+      if (g.folded[id]) return 'Folded';
+      if (g.allIn[id]) return 'ALL-IN';
+      if (g.lastAction && g.lastAction.pid === id && !ended) return g.lastAction.text;
+      return '';
+    };
+
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Hand', h('b', null, String(g.handNo))),
+      h('div', { class: 'info-pill' }, 'Blinds', h('b', null, `${chipsTxt(g.blinds.sb)}/${chipsTxt(g.blinds.bb)}`)),
+      g.nextLevelIn ? h('div', { class: 'info-pill' }, g.nextLevelIn === 1 ? `Blinds go up to ${chipsTxt(g.nextBlinds.sb)}/${chipsTxt(g.nextBlinds.bb)} next hand` : `Blinds up in ${g.nextLevelIn} hands`) : null,
+      h('div', { class: 'info-pill' }, g.opts.mode === 'rebuy' ? 'Relaxed (rebuys)' : 'Tournament'),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    // At showdown, light up the winning five cards.
+    const bestIds = new Set();
+    if (g.results && ended) for (const pt of g.results.pots) for (const w of pt.winners) if (shown[w]) shown[w].best.forEach((c) => bestIds.add(cid(c)));
+    const hi = (c) => (bestIds.size ? (bestIds.has(cid(c)) ? 'hz-best' : 'hz-dim') : '');
+    const start = Math.max(0, g.order.indexOf(me));
+    const around = g.order.map((_, k) => g.order[(start + k) % g.order.length]).filter((id) => id !== me);
+    const seats = h('div', { class: 'seats hz-seats' }, around.map((id) => {
+      const p = player(id);
+      const sh = shown[id];
+      const inH = inHandIds.includes(id) && !g.folded[id];
+      const won = g.results && g.results.pots.some((pt) => pt.winners.includes(id));
+      return h('div', { class: `seat hz-seat ${g.toAct === id ? 'turn' : ''} ${!inH ? 'faded' : ''} ${won ? 'hz-won' : ''}` },
+        h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: p.color } }), p.name, tag(id), !p.connected ? h('span', { class: 'tag' }, 'away') : null),
+        h('div', { class: 'seat-stats' }, `🪙 ${chipsTxt(g.stacks[id])}`, g.opts.mode === 'rebuy' && g.rebuys[id] ? ` · ${g.rebuys[id]} rebuy${g.rebuys[id] > 1 ? 's' : ''}` : ''),
+        sh ? h('div', { class: 'hz-shown' }, sh.cards.map((c) => cardEl(c, { small: true, cls: won ? hi(c) : '' })), h('div', { class: 'hz-hand-name' }, sh.name))
+          : inH ? h('div', { class: 'hz-backs' }, h('span', { class: 'hz-back' }), h('span', { class: 'hz-back' })) : null,
+        h('div', { class: 'hz-status' }, statusOf(id)),
+        g.bets[id] && !ended ? h('div', { class: 'hz-bet' }, `🪙 ${chipsTxt(g.bets[id])}`) : null);
+    }));
+
+    const board = h('div', { class: 'hz-board' },
+      Array.from({ length: 5 }, (_, i) => (g.board[i] ? cardEl(g.board[i], { cls: `hz-card ${hi(g.board[i])}` }) : h('div', { class: 'hz-slot' }))));
+    const potPill = h('div', { class: 'hz-pot' }, ended ? '' : `Pot: 🪙 ${chipsTxt(g.pot)}`);
+
+    let results = null;
+    if (g.results && ended) {
+      results = h('div', { class: 'hz-results' },
+        g.results.pots.map((pt, i) => h('div', { class: 'hz-result-line' },
+          `🏆 ${pt.winners.map((w) => (w === me ? 'You' : nameOf(w))).join(' & ')} ${pt.winners.length > 1 ? 'split' : pt.winners[0] === me ? 'win' : 'wins'} ${g.results.pots.length > 1 ? (i === 0 ? 'the main pot' : `side pot ${i}`) : 'the pot'} — 🪙 ${chipsTxt(pt.amount)}`,
+          pt.hand ? h('span', { class: 'hz-with' }, ` with ${pt.hand}`) : g.results.uncontested ? h('span', { class: 'hz-with' }, ' (everyone else folded)') : null)),
+        !g.finished ? h('div', { class: 'bid-buttons' }, h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next hand ▶')) : null);
+    }
+
+    let panel = null;
+    if (g.myTurn && g.actions) {
+      const a = g.actions;
+      const myBet = g.bets[me] || 0;
+      const current = myBet + a.toCall;
+      const key = `${g.handNo}:${g.street}:${current}`;
+      if (key !== hzRaiseKey || hzRaise === null) { hzRaise = a.minTo; hzRaiseKey = key; }
+      hzRaise = Math.max(a.minTo, Math.min(a.maxTo, hzRaise));
+      const setTo = (v) => { hzRaise = Math.max(a.minTo, Math.min(a.maxTo, Math.round(v))); render(); };
+      const potAfterCall = g.pot + a.toCall;
+      const verb = a.isBet ? 'Bet' : 'Raise to';
+      panel = h('div', { class: 'bid-panel hz-actions' },
+        h('div', { class: 'bid-buttons' },
+          a.toCall > 0 ? h('button', { class: 'btn danger', onclick: () => act({ type: 'fold' }) }, 'Fold') : null,
+          a.canCheck ? h('button', { class: 'btn', onclick: () => act({ type: 'check' }) }, 'Check')
+            : h('button', { class: 'btn good', onclick: () => act({ type: 'call' }) }, a.toCall >= g.stacks[me] ? `Call all-in 🪙 ${chipsTxt(a.toCall)}` : `Call 🪙 ${chipsTxt(a.toCall)}`)),
+        a.canRaise ? h('div', { class: 'hz-raise' },
+          h('div', { class: 'hz-quick' },
+            h('button', { class: 'btn small quiet', onclick: () => setTo(a.minTo) }, 'Min'),
+            h('button', { class: 'btn small quiet', onclick: () => setTo(current + potAfterCall / 2) }, '½ pot'),
+            h('button', { class: 'btn small quiet', onclick: () => setTo(current + potAfterCall) }, 'Pot'),
+            h('button', { class: 'btn small quiet', onclick: () => setTo(a.maxTo) }, 'All-in')),
+          a.maxTo > a.minTo ? h('input', { type: 'range', class: 'hz-slider', min: a.minTo, max: a.maxTo, step: Math.max(1, Math.round(g.blinds.bb / 2)), value: hzRaise,
+            oninput: (e) => { hzRaise = Number(e.target.value); const b = document.getElementById('hzRaiseBtn'); if (b) b.textContent = hzRaise >= a.maxTo ? `All-in 🪙 ${chipsTxt(a.maxTo)}` : `${verb} 🪙 ${chipsTxt(hzRaise)}`; } }) : null,
+          h('button', { id: 'hzRaiseBtn', class: 'btn primary', onclick: () => act({ type: 'raise', to: hzRaise }) },
+            hzRaise >= a.maxTo ? `All-in 🪙 ${chipsTxt(a.maxTo)}` : `${verb} 🪙 ${chipsTxt(hzRaise)}`)) : null);
+    }
+
+    let mine;
+    if (iPlay) {
+      const sh = shown[me];
+      const inH = inHandIds.includes(me);
+      let note = null;
+      if (!inH) note = g.stacks[me] > 0 ? 'You’ll be dealt in next hand.' : g.opts.mode === 'rebuy' ? 'You’re out of chips — you’ll buy back in next hand.' : 'You’re out of chips — you can watch the rest of the game.';
+      else if (g.folded[me] && !ended) note = 'You folded this hand.';
+      else if (g.phase === 'betting' && !g.myTurn) note = g.allIn[me] ? 'You’re all-in!' : `Waiting for ${nameOf(g.toAct)}…`;
+      mine = h('div', { class: 'hand-zone hz-mine' },
+        h('div', { class: 'my-stats' },
+          h('span', null, `🪙 ${chipsTxt(g.stacks[me])}`),
+          g.bets[me] && !ended ? h('span', null, `Bet: ${chipsTxt(g.bets[me])}`) : null,
+          tag(me),
+          sh ? h('span', { class: 'tag' }, sh.name) : null),
+        g.myCards ? h('div', { class: `hz-mycards ${g.folded[me] ? 'folded' : ''}` }, g.myCards.map((c) => cardEl(c, { cls: shown[me] && bestIds.size && g.results.pots.some((pt) => pt.winners.includes(me)) ? hi(c) : '' }))) : null,
+        note ? h('div', { class: 'bid-note' }, note) : null);
+    } else mine = h('div', { class: 'spectator-note' }, "You're watching this game.");
+
+    const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-2).map((l) => h('div', null, l))) : null;
+    const table = h('div', { class: 'table hz-table' }, seats, h('div', { class: 'hz-middle' }, board, potPill), results, logBox, mine, panel);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.finished) {
+      const net = (id) => g.stacks[id] - g.opts.chips * (1 + (g.rebuys[id] || 0));
+      const sorted = g.opts.mode === 'rebuy' ? [...g.order].sort((a, b) => net(b) - net(a)) : [...g.order].sort((a, b) => (g.stacks[b] - g.stacks[a]) || (g.out.indexOf(b) - g.out.indexOf(a)));
+      const names = (g.winners || []).map(nameOf);
+      const title = g.aborted ? 'Game ended' : names.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)),
+        h('table', { class: 'simple' }, h('tbody', null, sorted.map((id, i) => h('tr', null,
+          h('td', null, `${i + 1}.`), h('td', null, nameOf(id)),
+          h('td', null, g.opts.mode === 'rebuy' ? `${net(id) >= 0 ? '+' : ''}${chipsTxt(net(id))}` : `🪙 ${chipsTxt(g.stacks[id])}`))))),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    return wrap;
   }
 
   // ---------- Mexican Train ----------

@@ -23,6 +23,7 @@ const GAMES = {
   jacktionary: require('./games/jacktionary'),
   president: require('./games/president'),
   mexicantrain: require('./games/mexicantrain'),
+  holdem: require('./games/holdem'),
 };
 const MAX_ROOM = 10;
 
