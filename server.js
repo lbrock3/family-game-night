@@ -27,6 +27,7 @@ const GAMES = {
   spite: require('./games/spite'),
   taboo: require('./games/taboo'),
   balderdash: require('./games/balderdash'),
+  pictionary: require('./games/pictionary'),
 };
 const MAX_ROOM = 10;
 
@@ -720,6 +721,23 @@ io.on('connection', (socket) => {
     room.chat.push(msg);
     if (room.chat.length > 200) room.chat.shift();
     io.to(room.code).emit('chat', msg);
+  });
+
+  // ---- Live drawing (Pictionary): stroke pieces go straight to the room, not as a full state update ----
+  on('draw:seg', (seg) => {
+    const { room, player } = getCtx(socket);
+    if (!room || !room.game) return;
+    const mod = GAMES[room.game.type];
+    if (!mod.drawSegment) return;
+    const out = mod.drawSegment(room.game, player.id, seg);
+    if (!out) return;
+    socket.to(room.code).emit('draw:seg', out);
+    scheduleSave(room);
+  });
+  on('draw:sync', (_data, ack) => {
+    const { room } = getCtx(socket);
+    if (!room || !room.game || !GAMES[room.game.type].drawing) return reply(ack, { error: 'No drawing here.' });
+    reply(ack, { ok: true, ...GAMES[room.game.type].drawing(room.game) });
   });
 
   on('react', ({ emoji } = {}) => {

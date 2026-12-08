@@ -13,7 +13,8 @@
     "test:bots": "node test/bots.js",
     "test:holdem": "node test/holdem.js",
     "test:taboo": "node test/taboo.js",
-    "test:balderdash": "node test/balderdash.js"
+    "test:balderdash": "node test/balderdash.js",
+    "test:pictionary": "node test/pictionary.js"
   },
   "engines": {
     "node": ">=18"

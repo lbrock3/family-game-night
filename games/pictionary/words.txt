@@ -1,0 +1,334 @@
+# Pictionary words for Family Game Night (an original list).
+# Words go under [easy], [medium] or [hard]. One per line. Lines starting with # are ignored.
+
+[easy]
+apple
+banana
+cat
+dog
+fish
+house
+tree
+sun
+moon
+star
+car
+boat
+ball
+hat
+shoe
+cake
+pizza
+egg
+bird
+flower
+snowman
+fire
+cloud
+rainbow
+heart
+book
+cup
+key
+bed
+chair
+door
+eye
+hand
+nose
+ear
+smile
+duck
+pig
+cow
+frog
+snake
+spider
+bee
+butterfly
+turtle
+mouse
+bear
+lion
+elephant
+giraffe
+ice cream
+cookie
+carrot
+pear
+grapes
+cherry
+lemon
+umbrella
+kite
+balloon
+clock
+phone
+glasses
+sock
+shirt
+pants
+crown
+ring
+bell
+candle
+lamp
+window
+ladder
+bridge
+train
+bus
+airplane
+rocket
+bike
+truck
+ghost
+robot
+dragon
+monster
+pumpkin
+tooth
+leaf
+mountain
+island
+volcano
+beach
+snowflake
+lightning
+anchor
+drum
+guitar
+trophy
+cupcake
+donut
+hot dog
+popcorn
+spoon
+fork
+bowl
+camera
+scissors
+pencil
+envelope
+present
+whale
+octopus
+shark
+owl
+penguin
+snail
+worm
+bat
+horse
+rabbit
+corn
+mushroom
+cactus
+
+[medium]
+lighthouse
+skateboard
+waterfall
+treasure chest
+pirate ship
+castle
+tent
+campfire
+igloo
+windmill
+helicopter
+submarine
+hot air balloon
+roller coaster
+ferris wheel
+swing set
+slide
+sandcastle
+fishing pole
+toothbrush
+hairbrush
+backpack
+lunchbox
+mailbox
+trash can
+traffic light
+stop sign
+fire truck
+police car
+ambulance
+school bus
+tractor
+scarecrow
+haunted house
+spiderweb
+jack-o'-lantern
+witch
+wizard
+mermaid
+unicorn
+superhero
+princess
+knight
+cowboy
+astronaut
+alien
+zombie
+vampire
+mummy
+skeleton
+snow globe
+gingerbread man
+reindeer
+Christmas tree
+fireworks
+birthday party
+picnic
+barbecue
+bubble bath
+shower
+sleeping bag
+alarm clock
+television
+computer
+video game
+headphones
+microphone
+piano
+trumpet
+violin
+paintbrush
+basketball
+football
+baseball bat
+soccer goal
+bowling
+tennis racket
+golf
+swimming pool
+diving board
+trampoline
+jump rope
+yo-yo
+teddy bear
+dollhouse
+kangaroo
+peacock
+flamingo
+crocodile
+jellyfish
+starfish
+seahorse
+dinosaur
+caterpillar
+ladybug
+porcupine
+skunk
+raccoon
+squirrel
+hamburger
+spaghetti
+sandwich
+taco
+pancakes
+watermelon
+pineapple
+milkshake
+cheese
+sushi
+bacon and eggs
+hammer
+saw
+paper airplane
+magnet
+compass
+map
+telescope
+microscope
+light bulb
+battery
+toilet
+bathtub
+
+[hard]
+gravity
+music
+dream
+sneeze
+hiccup
+yawn
+shadow
+echo
+time
+wind
+electricity
+invisible
+upside down
+traffic jam
+sunburn
+brain freeze
+homework
+vacation
+birthday
+wedding
+graduation
+sleepwalking
+tickle
+hide and seek
+tug of war
+rock paper scissors
+thumb war
+selfie
+high five
+belly flop
+cannonball
+cartwheel
+juggling
+magic trick
+fortune teller
+haircut
+dentist
+lifeguard
+detective
+referee
+chef
+plumber
+mail carrier
+Statue of Liberty
+Eiffel Tower
+pyramid
+North Pole
+the Moon landing
+solar system
+black hole
+earthquake
+tornado
+avalanche
+quicksand
+time machine
+treasure map
+message in a bottle
+Bigfoot
+Loch Ness Monster
+leprechaun
+tooth fairy
+Easter Bunny
+Santa's sleigh
+snowball fight
+pillow fight
+food fight
+campfire story
+sunrise
+sunset
+full moon
+shooting star
+deserted island
+lost and found
+recycling
+garage sale
+lemonade stand
+drive-through
+escalator
+elevator
+revolving door
+WiFi
+password

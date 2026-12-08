@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -62,6 +62,13 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - First out is President, then Vice-President. Last out is the Scum, and second-to-last is the Vice-Scum. The Vice titles need 4+ players. Everyone else is a Citizen.
   - Next hand, the Scum automatically hands the President their 2 best cards, and the President chooses 2 to give back. With 4+ players, the Vice-Scum gives the Vice-President 1 best card and gets 1 back. The 2♣ leads the first hand; after that the Scum leads.
   - Points each hand: 1st gets (players − 1), down to 0 for the Scum. **Play to** 10, 20 or 30 (host picks in the lobby).
+- **Pictionary** (people only, 3–12 players): the host picks **Everyone guesses** or **Teams** (4+ players; only the drawer's team guesses).
+  - The drawer picks one of three words (20 seconds, or one is picked for them) and draws it. There are 12 colours, an eraser, 3 brush sizes, Undo, Clear and Give up. A mouse, a finger or a pen all work.
+  - Strokes stream live to everyone (the server's `draw:seg` relay). The server keeps the whole drawing, so anyone who joins or reconnects sees it all.
+  - Guessers see blanks for the letters, with one letter revealed halfway through. Typed guesses are checked automatically; a guess one letter off gets a private "so close!", and right answers aren't shown to the others.
+  - Points: Everyone mode gives 50–100 for a guess (sooner is more) and 25 to the drawer for each person who gets it. Teams mode gives +1 for the team and ends the turn.
+  - Host options: words Easy / Mixed / Hard; 60–120 seconds to draw; everyone draws 1–3 times.
+  - The 326 words are in `games/pictionary/words.txt`, under [easy], [medium] and [hard].
 - **Balderdash** (people only, 3–10 players):
   - Everyone sees the same strange but real word and secretly writes a believable fake definition. You can change it until everyone's done.
   - The fakes and the real definition are shuffled together (identical fakes are merged), and everyone taps the one they think is real. You can't pick your own, and nobody's browser is told who wrote what until the reveal.
@@ -220,6 +227,7 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Scrabble rules (the file keeps its old name so saved games still open) and scoring (summary at the top of the file)
+games/pictionary.js  Pictionary rules and the live drawing store; words in games/pictionary/words.txt
 games/balderdash.js  Balderdash rules (summary at the top of the file); words in games/balderdash/words.txt
 games/taboo.js     Taboo rules (summary at the top of the file); cards in games/taboo/cards.txt
 games/spite.js     Spite and Malice rules (summary at the top of the file)
@@ -233,6 +241,7 @@ games/rng.js       shared dice/shuffle randomness (cryptographic)
 public/            the web page (index.html, style.css, app.js)
 test/simulate.js   bots play full games against a running server: npm start, then npm test
 test/saves.js      saving, restarting, resuming and seat claims: npm run test:saves
+test/pictionary.js Pictionary end to end (live strokes, hidden word, both modes): npm run test:pictionary
 test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem

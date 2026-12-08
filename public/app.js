@@ -150,6 +150,7 @@
   function alertTurn(g) {
     const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass'
       : g.type === 'president' && g.phase === 'swapping' ? 'Pick cards to give back'
+      : g.type === 'pictionary' ? 'Pick a word to draw!'
       : g.type === 'balderdash' ? (g.phase === 'writing' ? 'Write a fake definition!' : 'Time to vote!') : 'Your turn!';
     const el = $('turnAlert');
     el.textContent = text;
@@ -243,6 +244,7 @@
     else if (game.type === 'spite') main.appendChild(renderSpite());
     else if (game.type === 'taboo') main.appendChild(renderTaboo());
     else if (game.type === 'balderdash') main.appendChild(renderBalderdash());
+    else if (game.type === 'pictionary') main.appendChild(renderPictionary());
   }
 
   function renderHome() {
@@ -305,6 +307,7 @@
         h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
         h('span', { class: 'chip' }, '🤐 Taboo · 4–12 players'),
         h('span', { class: 'chip' }, '📖 Balderdash · 3–10 players'),
+        h('span', { class: 'chip' }, '🎨 Pictionary · 3–12 players'),
         h('span', { class: 'chip' }, '🔤 Scrabble · 2–6 players')));
   }
 
@@ -409,7 +412,7 @@
 
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mexicantrain']],
-    ['Word games', ['jacktionary', 'taboo', 'balderdash']],
+    ['Word games', ['jacktionary', 'taboo', 'balderdash', 'pictionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
   const GAME_INFO = {
@@ -421,6 +424,7 @@
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     jacktionary: { emoji: '🔤', title: 'Scrabble', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles. 2–6 players.' },
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
+    pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
     spite: { emoji: '😈', title: 'Spite and Malice', min: 2, max: 4, desc: 'Race to empty your pay-off pile by building Ace to Queen in the middle. Kings are wild. 2–4 players.' },
@@ -515,6 +519,28 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
         h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
+    }
+    if (room.gameType === 'pictionary') {
+      const o = room.options;
+      const mSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { mode: e.target.value } }) },
+        h('option', { value: 'everyone' }, 'Everyone guesses (3+ players)'),
+        h('option', { value: 'teams' }, 'Teams — only the drawer’s team guesses (4+)'));
+      mSel.value = o.mode || 'everyone';
+      const wSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { words: e.target.value } }) },
+        h('option', { value: 'easy' }, 'Easy (good for kids)'), h('option', { value: 'mixed' }, 'Mixed'), h('option', { value: 'hard' }, 'Hard'));
+      wSel.value = o.words || 'mixed';
+      const sSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { seconds: parseInt(e.target.value, 10) } }) },
+        [60, 80, 100, 120].map((x) => h('option', { value: x }, `${x} seconds to draw`)));
+      sSel.value = String(o.seconds || 80);
+      const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: parseInt(e.target.value, 10) } }) },
+        [1, 2, 3].map((x) => h('option', { value: x }, `Everyone draws ${x === 1 ? 'once' : x === 2 ? 'twice' : '3 times'}`)));
+      rSel.value = String(o.rounds || 2);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'How to play'), mSel),
+        h('div', { class: 'field' }, h('label', null, 'Words'), wSel),
+        h('div', { class: 'field' }, h('label', null, 'Drawing time'), sSel),
+        h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
+        h('div', { class: 'wait-note' }, 'The drawer picks one of three words and draws it — no letters or numbers! Guessers type their guesses (or shout them in voice chat). People only — no bots.'));
     }
     if (room.gameType === 'balderdash') {
       const o = room.options;
@@ -714,6 +740,7 @@
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'pictionary') { if (game.opts.mode === 'teams') { const t = game.teams.A.includes(id) ? 'A' : game.teams.B.includes(id) ? 'B' : null; if (t) score = `${t === 'A' ? '🔵' : '🟠'} ${game.teamScores[t]}`; } else if (id in game.scores) score = String(game.scores[id]); }
       if (game && game.type === 'balderdash' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'taboo') { const t = game.teams.A.includes(id) ? 'A' : game.teams.B.includes(id) ? 'B' : null; if (t) score = `${t === 'A' ? '🔵' : '🟠'} ${game.scores[t]}`; }
       if (game && game.type === 'spite' && id in game.payoffCount) score = `${game.payoffCount[id]} left`;
@@ -1458,6 +1485,12 @@
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];
+      case 'pictionary': return [
+        ['Goal', [o.mode === 'teams' ? 'Get your team to guess what you’re drawing. A right answer is a point for your team. The team with more points wins.' : 'Guess other people’s drawings fast, and draw well so they guess yours. Most points wins.']],
+        ['Drawing', ['When it’s your turn, pick one of three words. Then draw it! No letters, numbers or spelling it out.', 'Pick a color and a brush size. The eraser, Undo and Clear are there if you need them. A mouse, a finger or a pen all work.', 'Stuck? “Give up” ends your turn.']],
+        ['Guessing', [o.mode === 'teams' ? 'Only the drawer’s team guesses. Type your guess (or say it in voice chat).' : 'Everyone except the drawer guesses. Type your guess and press Enter — you can guess as many times as you like.', 'You’ll see blanks for the letters, and one letter shows up halfway through.', 'If a guess is just one letter off, you’ll get a private “So close!”.']],
+        ['Points', o.mode === 'teams' ? ['+1 for your team when a teammate guesses it.'] : ['Guessers: 50–100 points — the sooner you guess, the more you get.', 'The drawer gets 25 for each person who guesses it.']],
+      ];
       case 'balderdash': return [
         ['Goal', ['Fool everyone with fake definitions — and spot the real one. Most points after the last word wins.']],
         ['Write', ['Everyone sees the same strange (but real) word. Write a definition that sounds like it could be real, then press Submit. You can change it until everyone’s done.' + (o.seconds ? ` You have ${o.seconds} seconds.` : '')]],
@@ -1889,6 +1922,230 @@
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- Pictionary ----------
+  const PC_W = 1000;
+  const PC_H = 700;
+  const PC_COLORS = ['#222222', '#7a7a7a', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#795548', '#00acc1', '#ffffff'];
+  const PC_SIZES = [4, 10, 24];
+  let pcCanvas = null;
+  let pcCtx = null;
+  let pcStrokes = [];
+  let pcDrawId = -1;
+  let pcVersion = -1;
+  let pcSyncing = false;
+  let pcColor = '#222222';
+  let pcSize = 10;
+  let pcCur = null; // the stroke being drawn by me
+  let pcBuf = [];
+  let pcInput = null;
+  let pcCanDraw = false;
+
+  function pcClearCanvas() {
+    pcCtx.fillStyle = '#ffffff';
+    pcCtx.fillRect(0, 0, PC_W, PC_H);
+  }
+  function pcLine(c, w, pts, fromX, fromY) {
+    const ctx = pcCtx;
+    ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    let sx = fromX; let sy = fromY;
+    if (sx == null) { sx = pts[0]; sy = pts[1]; }
+    ctx.moveTo(sx, sy);
+    for (let i = 0; i + 1 < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+    if (fromX == null && pts.length === 2) { ctx.arc(pts[0], pts[1], w / 2, 0, Math.PI * 2); ctx.fill(); }
+    else ctx.stroke();
+  }
+  function pcRedraw() {
+    if (!pcCtx) return;
+    pcClearCanvas();
+    for (const st of pcStrokes) pcLine(st.c, st.w, st.pts);
+  }
+  function pcAddSeg(seg) {
+    const last = pcStrokes[pcStrokes.length - 1];
+    if (last && last.id === seg.id) {
+      const lx = last.pts[last.pts.length - 2]; const ly = last.pts[last.pts.length - 1];
+      last.pts.push(...seg.pts);
+      pcLine(last.c, last.w, seg.pts, lx, ly);
+    } else {
+      pcStrokes.push({ id: seg.id, c: seg.c, w: seg.w, pts: [...seg.pts] });
+      pcLine(seg.c, seg.w, seg.pts);
+    }
+  }
+  socket.on('draw:seg', (seg) => {
+    if (!game || game.type !== 'pictionary' || !seg || seg.drawId !== pcDrawId || pcSyncing) return;
+    pcAddSeg(seg);
+  });
+  function pcSync(drawId, version) {
+    pcSyncing = true;
+    socket.emit('draw:sync', {}, (res) => {
+      pcSyncing = false;
+      if (!res || !res.ok) return;
+      pcDrawId = res.drawId; pcVersion = res.version;
+      pcStrokes = res.strokes.map((x) => ({ ...x, pts: [...x.pts] }));
+      pcRedraw();
+    });
+    pcDrawId = drawId; pcVersion = version;
+  }
+  function pcFlush() {
+    if (!pcCur || !pcBuf.length) return;
+    socket.emit('draw:seg', { id: pcCur.id, c: pcCur.c, w: pcCur.w, pts: pcBuf });
+    pcBuf = [];
+  }
+  setInterval(pcFlush, 50);
+  function pcPoint(e) {
+    const r = pcCanvas.getBoundingClientRect();
+    return [Math.round(((e.clientX - r.left) / r.width) * PC_W), Math.round(((e.clientY - r.top) / r.height) * PC_H)];
+  }
+  function pcSetup() {
+    pcCanvas = h('canvas', { class: 'pc-canvas', width: PC_W, height: PC_H });
+    pcCanvas.width = PC_W; pcCanvas.height = PC_H;
+    pcCtx = pcCanvas.getContext('2d');
+    pcClearCanvas();
+    pcCanvas.addEventListener('pointerdown', (e) => {
+      if (!pcCanDraw) return;
+      e.preventDefault();
+      pcCanvas.setPointerCapture(e.pointerId);
+      const [x, y] = pcPoint(e);
+      pcCur = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c: pcColor, w: pcSize, pts: [x, y] };
+      pcStrokes.push(pcCur);
+      pcLine(pcCur.c, pcCur.w, [x, y]);
+      pcBuf = [x, y];
+    });
+    pcCanvas.addEventListener('pointermove', (e) => {
+      if (!pcCur || !pcCanDraw) return;
+      e.preventDefault();
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ev of evs.length ? evs : [e]) {
+        const [x, y] = pcPoint(ev);
+        const lx = pcCur.pts[pcCur.pts.length - 2]; const ly = pcCur.pts[pcCur.pts.length - 1];
+        if (Math.abs(x - lx) + Math.abs(y - ly) < 2) continue;
+        pcCur.pts.push(x, y);
+        pcLine(pcCur.c, pcCur.w, [x, y], lx, ly);
+        pcBuf.push(x, y);
+      }
+    });
+    const end = () => { if (pcCur) { pcFlush(); pcCur = null; } };
+    pcCanvas.addEventListener('pointerup', end);
+    pcCanvas.addEventListener('pointercancel', end);
+  }
+
+  function renderPictionary() {
+    const g = game;
+    if (!pcCanvas) pcSetup();
+    if (g.drawId !== pcDrawId || g.strokeVersion !== pcVersion) {
+      if (g.drawId !== pcDrawId) { pcStrokes = []; pcRedraw(); }
+      pcSync(g.drawId, g.strokeVersion);
+    }
+    pcCanDraw = g.amDrawer && g.phase === 'drawing';
+    const hadFocus = pcInput && document.activeElement === pcInput;
+    const teams = g.opts.mode === 'teams';
+    const T = (t) => TB_TEAM[t];
+    const drawerName = g.drawer === me ? 'You' : nameOf(g.drawer);
+
+    const info = h('div', { class: 'oh-info' },
+      g.phase !== 'teams' ? h('div', { class: 'info-pill' }, 'Drawing', h('b', null, `${Math.min(g.turnsPlayed + 1, g.totalTurns)}/${g.totalTurns}`)) : null,
+      g.timeLeftMs != null ? h('div', { class: 'info-pill jk-timer', 'data-end': String(stateAt + g.timeLeftMs) }, '⏱', h('b', null, jkClock(stateAt + g.timeLeftMs))) : null,
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    // Scores
+    let scoreBar;
+    if (teams) {
+      scoreBar = h('div', { class: 'tb-scores' }, ['A', 'B'].map((t) => h('div', { class: `tb-team ${g.turnTeam === t && g.phase !== 'teams' ? 'up' : ''}`, style: { borderColor: T(t).color } },
+        h('div', { class: 'tb-team-name', style: { color: T(t).color } }, `${T(t).emoji} ${T(t).name} team`, g.phase !== 'teams' ? h('b', { class: 'pc-tscore' }, ` ${g.teamScores[t]}`) : null),
+        h('div', { class: 'tb-members' }, g.teams[t].map((id) => h('span', { class: `tb-member ${g.drawer === id && g.phase !== 'teams' ? 'giver' : ''}` },
+          id === me ? 'You' : nameOf(id),
+          g.phase === 'teams' ? h('button', { class: 'tb-move', title: 'Move to the other team', onclick: () => act({ type: 'switch', pid: id }) }, '⇄') : null))))));
+    } else {
+      scoreBar = h('div', { class: 'bd-scores' }, [...g.order].sort((a, b) => g.scores[b] - g.scores[a]).map((id) => h('div', { class: `bd-score ${g.correct.includes(id) ? 'done' : ''} ${g.drawer === id ? 'pc-drawing' : ''}` },
+        h('span', { class: 'dot', style: { background: player(id).color } }), id === me ? 'You' : nameOf(id), h('b', null, String(g.scores[id])),
+        g.drawer === id && g.phase !== 'reveal' ? h('span', null, '✏️') : g.correct.includes(id) ? h('span', null, '✅') : null)));
+    }
+
+    if (g.phase === 'teams') {
+      const box = h('div', { class: 'tb-center' },
+        h('h3', null, 'Set up the teams'),
+        h('p', { class: 'wait-note' }, 'Tap ⇄ to move someone to the other team. Each team needs at least 2 people. Anyone can do this.'),
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn', onclick: () => act({ type: 'shuffle' }) }, '🔀 Shuffle teams'),
+          h('button', { class: 'btn primary', disabled: g.teams.A.length < 2 || g.teams.B.length < 2, onclick: () => act({ type: 'begin' }) }, 'Teams are ready ▶')));
+      return h('div', { class: 'oh' }, info, h('div', { class: 'table tb-table' }, scoreBar, box));
+    }
+
+    // Word bar
+    let wordBar;
+    if (g.phase === 'choosing') wordBar = h('div', { class: 'pc-word' }, g.amDrawer ? 'Pick a word to draw:' : `${drawerName} is picking a word…`);
+    else if (g.phase === 'drawing') {
+      if (g.amDrawer) wordBar = h('div', { class: 'pc-word' }, 'Draw: ', h('b', null, g.word));
+      else if (g.word) wordBar = h('div', { class: 'pc-word got' }, '✅ You got it: ', h('b', null, g.word));
+      else wordBar = h('div', { class: 'pc-word' }, `${drawerName} is drawing${teams && g.myTeam !== g.turnTeam ? ' (the other team is guessing)' : ''}: `, h('span', { class: 'pc-blanks' }, (g.blanks || []).map((ch) => (ch === ' ' ? ' ' : ch)).join(' ')));
+    } else wordBar = h('div', { class: 'pc-word' }, 'The word was ', h('b', null, g.word));
+
+    // The board + tools
+    const boardWrap = h('div', { class: `pc-board ${pcCanDraw ? 'drawing' : ''}` }, pcCanvas);
+    if (g.phase === 'choosing') {
+      boardWrap.appendChild(h('div', { class: 'pc-cover' }, g.amDrawer
+        ? h('div', { class: 'pc-choices' }, g.choices.map((w) => h('button', { class: 'btn primary big', onclick: () => act({ type: 'choose', word: w }) }, w)))
+        : h('div', { class: 'pc-wait' }, `✏️ ${drawerName} is picking a word…`)));
+    }
+    let tools = null;
+    if (pcCanDraw) {
+      tools = h('div', { class: 'pc-tools' },
+        h('div', { class: 'pc-colors' }, PC_COLORS.map((c) => h('button', { class: `pc-color ${pcColor === c ? 'on' : ''} ${c === '#ffffff' ? 'eraser' : ''}`, style: { background: c }, title: c === '#ffffff' ? 'Eraser' : 'Color', onclick: () => { pcColor = c; render(); } }, c === '#ffffff' ? '🧽' : ''))),
+        h('div', { class: 'pc-sizes' }, PC_SIZES.map((sz) => h('button', { class: `pc-size ${pcSize === sz ? 'on' : ''}`, onclick: () => { pcSize = sz; render(); }, title: `Brush ${sz}` }, h('span', { style: { width: `${Math.max(4, sz / 1.4)}px`, height: `${Math.max(4, sz / 1.4)}px`, background: pcColor === '#ffffff' ? '#999' : pcColor } })))),
+        h('div', { class: 'pc-actions' },
+          h('button', { class: 'btn small quiet', onclick: () => act({ type: 'undo' }) }, '↶ Undo'),
+          h('button', { class: 'btn small quiet', onclick: () => act({ type: 'clear' }) }, '🗑️ Clear'),
+          h('button', { class: 'btn small danger', onclick: () => act({ type: 'giveup' }) }, 'Give up')));
+    }
+
+    // Guessing
+    let guessBox = null;
+    if (g.canGuess) {
+      if (!pcInput) {
+        pcInput = h('input', { class: 'tb-guess', type: 'text', maxlength: 40, placeholder: 'Type a guess and press Enter', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+        pcInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && pcInput.value.trim()) { act({ type: 'guess', text: pcInput.value.trim() }); pcInput.value = ''; } });
+      }
+      guessBox = h('div', { class: 'tb-guess-row' }, pcInput,
+        h('button', { class: 'btn primary', onclick: () => { if (pcInput.value.trim()) { act({ type: 'guess', text: pcInput.value.trim() }); pcInput.value = ''; pcInput.focus(); } } }, 'Guess'));
+    }
+    const feed = g.guesses.length && g.phase === 'drawing' ? h('div', { class: 'pc-feed' }, g.guesses.slice(-8).map((x) => {
+      if (x.right) return h('span', { class: 'tb-g right' }, `${x.pid === me ? 'You' : nameOf(x.pid)} guessed it! ✅`);
+      if (x.close) return h('span', { class: 'tb-g close' }, `“${x.text}” is so close! 🔥`);
+      return h('span', { class: 'tb-g' }, `${x.pid === me ? 'You' : nameOf(x.pid)}: ${x.text}`);
+    })) : null;
+
+    let reveal = null;
+    if (g.phase === 'reveal') {
+      const last = g.history[g.history.length - 1];
+      reveal = h('div', { class: 'tb-center' },
+        h('div', { class: 'pc-reveal' }, last.correct.length
+          ? `${last.correct.map((id) => (id === me ? 'You' : nameOf(id))).join(', ')} guessed it!`
+          : 'Nobody guessed it this time.'),
+        h('div', { class: 'bid-buttons' }, h('button', { class: 'btn primary big', onclick: () => act({ type: 'next' }) }, g.turnsPlayed + 1 >= g.totalTurns ? 'See the final scores ▶' : 'Next drawing ▶')));
+    }
+    const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-2).map((l) => h('div', null, l))) : null;
+
+    const table = h('div', { class: 'table pc-table' }, scoreBar, wordBar, boardWrap, tools, guessBox, feed, reveal, logBox);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.finished) {
+      let title; let rows;
+      if (teams) {
+        const w = g.winners || [];
+        title = g.aborted ? 'Game ended' : w.length > 1 ? 'It’s a tie!' : `${T(w[0]).emoji} The ${T(w[0]).name} team wins! 🎉`;
+        rows = h('p', { class: 'tb-final' }, `${T('A').emoji} ${g.teamScores.A}  —  ${g.teamScores.B} ${T('B').emoji}`);
+      } else {
+        const names = (g.winners || []).map(nameOf);
+        title = g.aborted ? 'Game ended' : names.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+        rows = h('table', { class: 'simple' }, h('tbody', null, [...g.order].sort((a, b) => g.scores[b] - g.scores[a]).map((id, i) => h('tr', null, h('td', null, `${i + 1}.`), h('td', null, nameOf(id)), h('td', null, h('b', null, String(g.scores[id])))))));
+      }
+      wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+        h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)), rows,
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`)))));
+    }
+    if (hadFocus) setTimeout(() => { if (pcInput && document.body.contains(pcInput)) pcInput.focus(); }, 0);
+    return wrap;
   }
 
   // ---------- Balderdash ----------
