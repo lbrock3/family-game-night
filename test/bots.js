@@ -8,7 +8,7 @@ const os = require('os');
 const assert = require('assert');
 const { io } = require('socket.io-client');
 const bots = require('../games/bots');
-const GAME_NAMES = { yahtzee: 'Yahtzee', ohhell: 'Oh Hell', uno: 'Uno', wahoo: 'Wahoo', rummy: 'Rummy', jacktionary: 'Jacktionary', spades: 'Spades', hearts: 'Hearts' };
+const GAME_NAMES = { yahtzee: 'Yahtzee', ohhell: 'Oh Hell', uno: 'Uno', wahoo: 'Wahoo', rummy: 'Rummy', jacktionary: 'Jacktionary', spades: 'Spades', hearts: 'Hearts', president: 'President' };
 
 const PORT = 8113;
 const URL = `http://localhost:${PORT}`;
@@ -170,7 +170,7 @@ async function playToEnd(people, type, { maxHands = 3, onHand } = {}) {
   // --- every other game: one person and bots of all three levels ---
   const others = [
     ['yahtzee', {}, 3], ['ohhell', { mode: 'down', maxCards: 4 }, 4], ['uno', {}, 4], ['wahoo', { passing: 'noPassOwn', marbles: 4 }, 4],
-    ['rummy', { length: 100, callRummy: true }, 4], ['jacktionary', { check: 'challenge', timer: 0 }, 3], ['jacktionary', { check: 'auto', timer: 0 }, 2],
+    ['rummy', { length: 100, callRummy: true }, 4], ['jacktionary', { check: 'challenge', timer: 0 }, 3], ['jacktionary', { check: 'auto', timer: 0 }, 2], ['president', { target: 10 }, 5],
   ];
   for (const [type, options, seats] of others) {
     for (const b of leon2.state.room.players.filter((p) => p.bot)) await leon2.emit('kick', { id: b.id });

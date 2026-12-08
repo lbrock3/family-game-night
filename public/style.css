@@ -756,3 +756,13 @@ main { container-type: inline-size; container-name: gamearea; }
 .tag.lvl-normal { background: rgba(242, 165, 65, 0.25); }
 .tag.lvl-hard { background: rgba(228, 87, 46, 0.3); }
 @media (max-width: 520px) { .bot-buttons { grid-template-columns: 1fr; } }
+
+/* ---------- President ---------- */
+.pres-pile { flex-wrap: wrap; }
+.pres-play { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pres-play.under { opacity: 0.45; transform: scale(0.85); }
+.pres-cards { display: flex; }
+.pres-cards .card + .card { margin-left: -34px; }
+.pres-log { text-align: center; color: var(--muted); font-size: 0.9rem; margin: 2px 0 6px; }
+.seat.faded { opacity: 0.55; }
+.pres-actions .btn[disabled] { opacity: 0.6; }

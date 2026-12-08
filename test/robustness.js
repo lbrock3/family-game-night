@@ -67,7 +67,7 @@ async function waitFor(fn, ms = 5000) {
     { type: 'play', card: {} }, { type: 'bid', bid: 'x' }, { type: 'pass', ids: 'q' }, { type: 'exchange', ids: [null] },
     { type: 'meld', ids: {} }, { type: 'move', marble: null }, { type: 'score', cat: '__proto__' }, { type: 'hold', index: -9 },
     { type: 'challenge' }, { type: 'accept' }, { type: 'preview', tiles: [{ id: null, r: 'a', c: [] }] }, { type: 'constructor' }];
-  for (const gameType of ['yahtzee', 'ohhell', 'uno', 'wahoo', 'spades', 'hearts', 'rummy', 'jacktionary']) {
+  for (const gameType of ['yahtzee', 'ohhell', 'uno', 'wahoo', 'spades', 'hearts', 'rummy', 'jacktionary', 'president']) {
     assert.ok((await a.emit('setGame', { gameType })).ok);
     const st = await a.emit('start');
     assert.ok(st.ok, `${gameType}: ${st.error}`);
@@ -81,7 +81,7 @@ async function waitFor(fn, ms = 5000) {
   for (const ev of events) for (const j of junk) b.s.emit(ev, j);
   await sleep(500);
   assert.strictEqual(exited, null, `server crashed:\n${errors}`);
-  console.log('✓ Malformed game actions in all 8 games: server stays up');
+  console.log('✓ Malformed game actions in all 9 games: server stays up');
 
   // 3) still works normally
   const fresh = client('Fresh');

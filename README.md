@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy** and **Jacktionary** for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Jacktionary** and **President** for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -55,10 +55,18 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
     - **Word checking:** *Automatic* (words not in the dictionary can't be played, and the preview warns you first), or *Challenges* (any word can be played; anyone can tap **Challenge** before the next player moves. A bad word comes off the board; a wrong challenge costs the challenger their next turn).
     - **Turn timer:** off, or 1, 2, 3 or 5 minutes per turn. When time runs out, the turn passes. The clock stops while nobody is in the room, so saved games don't time out.
   - The dictionary is ENABLE, a public-domain word list of about 168,000 words, plus QI, ZA, OK and EW. Slurs are removed. They're listed in `games/words/blocked.sha256` only as fingerprints, so the words themselves aren't stored in the project.
+- **President** (also called Scum or Bum): 3–7 players, all 52 cards dealt.
+  - Aces are highest and 2s are lowest. Suits don't matter.
+  - On your turn, play a single, a pair, three or four of a kind. It must be the same number of cards as the pile, and higher. Or pass, but then you sit out until the pile clears.
+  - When everyone else has passed, the last person who played clears the pile and leads anything.
+  - First out is President, then Vice-President. Last out is the Scum, and second-to-last is the Vice-Scum. The Vice titles need 4+ players. Everyone else is a Citizen.
+  - Next hand, the Scum automatically hands the President their 2 best cards, and the President chooses 2 to give back. With 4+ players, the Vice-Scum gives the Vice-President 1 best card and gets 1 back. The 2♣ leads the first hand; after that the Scum leads.
+  - Points each hand: 1st gets (players − 1), down to 0 for the Scum. **Play to** 10, 20 or 30 (host picks in the lobby).
 - **🤖 Bots (every game):** short of players? In the lobby the host can tap **+ Easy bot**, **+ Normal bot** or **+ Hard bot** to fill empty seats. To change a bot's level, remove it (✕) and add another.
   - *Easy* plays loosely, which is good for learning. *Normal* plays sensibly, like a casual player. *Hard* plays its best to win. For example:
     - Hard counts cards in Hearts, Spades and Oh Hell.
     - Hard simulates rerolls in Yahtzee and weighs the risk of capture in Wahoo.
+    - Hard saves its Aces and Kings in President until they'll win the pile.
     - Hard keeps useful cards in Rummy and holds back blanks and S tiles in Jacktionary.
   - Uno and Wahoo are mostly luck, so the levels are closer there.
   - Bots say UNO (Easy sometimes forgets) and catch people who don't. They call Rummy, and in challenge games they challenge made-up words. They never play made-up words themselves.
@@ -176,6 +184,7 @@ games/hearts.js    Hearts rules and scoring (summary at the top of the file)
 games/rummy.js     Rummy rules
 games/melds.js     set-checking logic for Rummy
 games/jacktionary.js  Jacktionary rules and scoring (summary at the top of the file)
+games/president.js President rules, swapping and scoring (summary at the top of the file)
 games/bots/        computer players for every game (Easy, Normal, Hard); Jacktionary's has a word-finder
 games/words/       the Jacktionary dictionary (ENABLE word list, compressed) and the blocked-word fingerprints
 games/rng.js       shared dice/shuffle randomness (cryptographic)

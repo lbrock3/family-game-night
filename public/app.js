@@ -121,6 +121,7 @@
   function needsMe(g) {
     if (!g || g.finished) return false;
     if (g.type === 'hearts' && g.phase === 'passing') return !!(g.myCards && !g.myPass);
+    if (g.type === 'president' && g.phase === 'swapping') return !!g.mySwap;
     if (g.type === 'jacktionary' && g.phase === 'lastPlay') return !!(g.canChallenge && !g.accepts[me]);
     return !!g.myTurn;
   }
@@ -147,7 +148,8 @@
   }
   let titleTimer = null;
   function alertTurn(g) {
-    const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass' : 'Your turn!';
+    const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass'
+      : g.type === 'president' && g.phase === 'swapping' ? 'Pick cards to give back' : 'Your turn!';
     const el = $('turnAlert');
     el.textContent = text;
     el.hidden = false;
@@ -234,6 +236,7 @@
     else if (game.type === 'hearts') main.appendChild(renderHearts());
     else if (game.type === 'rummy') main.appendChild(renderRummy());
     else if (game.type === 'jacktionary') main.appendChild(renderJacktionary());
+    else if (game.type === 'president') main.appendChild(renderPresident());
   }
 
   function renderHome() {
@@ -290,6 +293,7 @@
         h('span', { class: 'chip' }, '♠️ Spades · 4 players'),
         h('span', { class: 'chip' }, '♥️ Hearts · 4 players'),
         h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
+        h('span', { class: 'chip' }, '👑 President · 3–7 players'),
         h('span', { class: 'chip' }, '🔤 Jacktionary · 2–6 players')));
   }
 
@@ -395,7 +399,7 @@
   const GAME_GROUPS = [
     ['Dice & board games', ['yahtzee', 'wahoo']],
     ['Word games', ['jacktionary']],
-    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy']],
+    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president']],
   ];
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
@@ -405,6 +409,7 @@
     spades: { emoji: '♠️', title: 'Spades', min: 4, max: 4, desc: 'Partners bid together and spades are always trump. Exactly 4 players.' },
     wahoo: { emoji: '🔴', title: 'Wahoo', min: 2, max: 6, desc: 'Race your marbles around the board and home — and send everyone else\'s back to start. 2–6 players.' },
     jacktionary: { emoji: '🔤', title: 'Jacktionary', min: 2, max: 6, desc: 'Build crossing words on the board with letter tiles — named for Jackie. 2–6 players.' },
+    president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
 
@@ -494,6 +499,14 @@
         h('div', { class: 'field' }, h('label', null, 'Game length'), lenSel),
         h('div', { class: 'field' }, h('label', null, 'Calling Rummy'), callSel),
         h('div', { class: 'wait-note' }, 'Sets: 3–4 of the same number, or 3+ in a row in the same suit (aces low or high). Add cards to anyone’s sets. Going out scores the cards left in everyone else’s hands.'));
+    }
+    if (room.gameType === 'president') {
+      const tSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { target: parseInt(e.target.value, 10) } }) },
+        [10, 20, 30].map((t) => h('option', { value: t }, `${t} points`)));
+      tSel.value = String(room.options.target || 20);
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
+        h('div', { class: 'wait-note' }, 'Aces high, 2s low · play singles, pairs, triples or four of a kind, higher than the pile · pass and you’re out until the pile clears · the Scum gives the President their 2 best cards (Vice-Scum gives 1 with 4+ players) · points by finishing place each hand.'));
     }
     if (room.gameType === 'hearts') {
       options = h('div', { class: 'options-row' },
@@ -611,6 +624,7 @@
       if (game && game.type === 'uno' && id in game.wins) score = `${game.wins[id]} 🏆`;
       if (game && game.type === 'wahoo' && id in game.home) score = `🏠 ${game.home[id]}/${game.M}`;
       if (game && game.type === 'hearts' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'president' && id in game.scores) score = String(game.scores[id]);
       if (game && game.type === 'rummy' && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
       if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
       list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
@@ -1351,6 +1365,14 @@
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];
+      case 'president': return [
+        ['Goal', [`Get rid of all your cards before everyone else. Points each hand by finishing place; first to ${o.target || 20} wins.`]],
+        ['Card order', ['2 is lowest, then 3, 4 … Queen, King, and Ace is highest. Suits don’t matter.']],
+        ['Your turn', ['Tap cards of the same number to pick them, then press Play — a single, a pair, three or four of a kind.', 'You must play the same number of cards as the pile, and they must be higher.', 'Or press Pass — but then you’re out until the pile is cleared.', 'When everyone else has passed, the last person who played clears the pile and leads anything they like.']],
+        ['Titles', ['First out is President, then Vice-President. Last out is the Scum, second-to-last the Vice-Scum (Vice titles need 4+ players). Everyone else is a Citizen.']],
+        ['Swapping', ['At the start of the next hand the Scum hands the President their 2 best cards, and the President gives back any 2 cards they choose.', 'With 4+ players the Vice-Scum gives the Vice-President their best card and gets back 1.', 'The 2♣ leads the first hand; after that the Scum leads.']],
+        ['Points', ['Each hand: 1st gets (players − 1) points, 2nd one less, … the Scum gets 0.']],
+      ];
       case 'hearts': return [
         ['Goal', ['Take as few points as possible. When someone reaches 100, the lowest score wins.']],
         ['Passing', ['Before each hand, tap 3 cards to pass, then press Pass. Direction rotates: left, right, across, then no pass.']],
@@ -1737,6 +1759,193 @@
         h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' },
           h('thead', null, h('tr', null, h('th', null, 'Hand'), g.order.map((id) => h('th', { style: { color: player(id).color } }, nameOf(id))))),
           h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5 }, 'No hands finished yet.'))),
+          h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
+  }
+
+  // ---------- President ----------
+  let presSel = new Set();
+  let presKey = '';
+  const PLACE = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
+  const TITLE_EMOJI = { President: '👑', 'Vice-President': '🎩', Citizen: '🙂', 'Vice-Scum': '🧹', Scum: '🪣' };
+
+  function renderPresident() {
+    const g = game;
+    const playing = g.order.includes(me);
+    const key = `${g.hand}:${g.phase}:${g.current}:${(g.myCards || []).length}`;
+    if (key !== presKey) { presSel = new Set(); presKey = key; }
+    const titleTag = (id) => (g.titles && g.titles[id] ? h('span', { class: 'tag' }, `${TITLE_EMOJI[g.titles[id]]} ${g.titles[id]}`) : null);
+    const placeOf = (id) => g.places.indexOf(id);
+
+    const pileText = g.pile ? `${g.pile.count === 1 ? 'Single' : g.pile.count === 2 ? 'Pair' : g.pile.count === 3 ? 'Three of a kind' : 'Four of a kind'}` : 'Empty pile';
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Hand', h('b', null, String(g.hand))),
+      h('div', { class: 'info-pill' }, pileText),
+      h('div', { class: 'info-pill' }, 'Play to', h('b', null, String(g.opts.target))),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } },
+        h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, '📋 Scores'),
+        hostBar()));
+
+    const start = Math.max(0, g.order.indexOf(me));
+    const around = g.order.map((_, k) => g.order[(start + k) % g.order.length]).filter((id) => id !== me);
+    const seats = h('div', { class: 'seats' }, around.map((id) => {
+      const p = player(id);
+      const pl = placeOf(id);
+      let status = `${g.handCounts[id]} card${g.handCounts[id] === 1 ? '' : 's'} · ${g.scores[id]} pts`;
+      if (pl >= 0) status = `Out — ${PLACE[pl]} · ${g.scores[id]} pts`;
+      else if (g.phase === 'swapping' && g.swapsWaiting.includes(id)) status = 'Choosing cards to give back…';
+      else if (g.passed[id]) status += ' · passed';
+      return h('div', { class: `seat ${g.current === id ? 'turn' : ''} ${g.passed[id] || pl >= 0 ? 'faded' : ''}` },
+        h('div', { class: 'seat-name' }, h('span', { class: 'dot', style: { background: p.color } }), p.name, titleTag(id),
+          !p.connected ? h('span', { class: 'tag' }, 'away') : null),
+        h('div', { class: 'seat-stats' }, status),
+        h('div', { class: 'mini-backs' }, Array.from({ length: Math.min(g.handCounts[id], 13) }, () => h('span', { class: 'mini-back' }))));
+    }));
+
+    let msg = null;
+    if (g.phase === 'swapping') {
+      if (g.mySwap) msg = `Pick ${g.mySwap.count} card${g.mySwap.count === 1 ? '' : 's'} to give back to ${nameOf(g.mySwap.to)}.`;
+      else msg = `Waiting for ${g.swapsWaiting.map(nameOf).join(' and ')} to give cards back…`;
+    } else if (g.phase === 'trickEnd') msg = `Everyone passed — ${nameOf(g.lastPlayer)} ${g.lastPlayer === me ? 'clear' : 'clears'} the pile.`;
+    else if (g.phase === 'playing' && !g.pile) msg = g.myTurn ? 'Your lead — play any single, pair, three or four of a kind.' : `${nameOf(g.current)} to lead…`;
+    else if (g.phase === 'playing') {
+      const need = g.pile.count === 1 ? 'a higher single' : `${g.pile.count} of a kind, higher`;
+      msg = g.myTurn ? `Your turn — play ${need}, or pass.` : `${nameOf(g.current)}'s turn`;
+    }
+
+    const plays = g.trickPlays || [];
+    const pileArea = h('div', { class: 'trick-area pres-pile' },
+      plays.slice(-4).map((t, i, arr) => h('div', { class: `played pres-play ${i === arr.length - 1 ? 'winner' : 'under'}` },
+        h('div', { class: 'pres-cards' }, t.cards.map((c) => cardEl(c))),
+        h('span', { class: 'by', style: { color: player(t.pid).color } }, nameOf(t.pid)))),
+      plays.length === 0 && msg ? h('div', { class: 'table-msg' }, msg) : null);
+    const pileMsg = plays.length && msg ? h('div', { class: 'table-msg', style: { fontSize: g.phase === 'trickEnd' ? '1.2rem' : '1rem' } }, msg) : null;
+    const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-3).map((l) => h('div', null, l))) : null;
+
+    // What the current selection would do.
+    const mine = g.myCards || [];
+    const picked = mine.filter((c) => presSel.has(cid(c)));
+    let playErr = null;
+    if (g.phase === 'playing' && g.myTurn) {
+      if (!picked.length) playErr = 'Tap cards to pick them';
+      else if (!picked.every((c) => c.r === picked[0].r)) playErr = 'Pick cards of the same number';
+      else if (g.pile && picked.length !== g.pile.count) playErr = `Pick ${g.pile.count}`;
+      else if (g.pile && picked[0].r <= g.pile.rank) playErr = 'Too low';
+    }
+
+    let panel = null;
+    if (playing && g.phase === 'swapping' && g.mySwap) {
+      panel = h('div', { class: 'bid-panel' },
+        h('h3', null, `${g.titles[me] === 'President' ? '👑 You’re President!' : '🎩 You’re Vice-President!'} Give ${g.mySwap.count} card${g.mySwap.count === 1 ? '' : 's'} back to ${nameOf(g.mySwap.to)} (${presSel.size}/${g.mySwap.count})`),
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn primary', disabled: presSel.size !== g.mySwap.count, onclick: () => act({ type: 'give', cards: [...presSel] }) }, `Give ${g.mySwap.count === 1 ? 'this card' : 'these cards'} ▶`)),
+        h('div', { class: 'bid-note' }, 'Cards marked NEW are the ones you just got. Tip: give back your lowest cards.'));
+    } else if (playing && g.phase === 'playing' && g.myTurn) {
+      panel = h('div', { class: 'bid-panel pres-actions' },
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn primary', disabled: !!playErr, onclick: () => act({ type: 'play', cards: [...presSel] }) },
+            playErr || `Play ${picked.length === 1 ? 'card' : `${picked.length} cards`} ▶`),
+          g.canPass ? h('button', { class: 'btn', onclick: () => act({ type: 'pass' }) }, 'Pass') : null),
+        g.canPass ? h('div', { class: 'bid-note' }, 'If you pass, you sit out until the pile is cleared.') : null);
+    }
+
+    let handZone;
+    if (playing && g.myCards) {
+      const myPlace = placeOf(me);
+      const giving = g.phase === 'swapping' && g.mySwap;
+      const active = (g.phase === 'playing' && g.myTurn) || giving;
+      const got = new Set(g.received || []);
+      const limit = giving ? g.mySwap.count : 4;
+      handZone = h('div', { class: 'hand-zone' },
+        h('div', { class: 'my-stats' },
+          h('span', null, myPlace >= 0 ? `You’re out — ${PLACE[myPlace]}!` : `${mine.length} cards`),
+          h('span', null, `Score: ${g.scores[me]}`),
+          titleTag(me),
+          got.size ? h('span', { class: 'tag' }, 'NEW = cards you got this hand') : null),
+        mine.length ? h('div', { class: `hand ${active ? 'active' : ''}` }, mine.map((c) => {
+          const id = cid(c);
+          let cls = '';
+          let onclick;
+          if (active) {
+            cls = presSel.has(id) ? 'ok picked' : 'ok';
+            onclick = () => {
+              if (presSel.has(id)) presSel.delete(id);
+              else {
+                // While playing, tapping a different number starts a new pick.
+                if (!giving && [...presSel].some((x) => parseInt(x, 10) !== c.r)) presSel = new Set();
+                if (presSel.size < limit) presSel.add(id);
+              }
+              render();
+            };
+          }
+          if (got.has(id)) cls += ' received';
+          return cardEl(c, { cls, onclick });
+        })) : null);
+    } else {
+      handZone = h('div', { class: 'spectator-note' }, "You're watching this game.");
+    }
+
+    const table = h('div', { class: 'table' }, seats, pileArea, pileMsg, logBox, panel, handZone);
+    const wrap = h('div', { class: 'oh' }, info, table);
+    if (g.phase === 'roundEnd') wrap.appendChild(presHandModal(false));
+    if (g.finished) {
+      if (g.aborted) wrap.appendChild(h('div', { class: 'overlay' }, h('div', { class: 'modal' }, h('h2', null, 'Game ended'),
+        h('p', null, 'Too many players left, so the game had to stop.'),
+        h('div', { class: 'modal-actions' }, room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : null))));
+      else wrap.appendChild(presHandModal(true));
+    } else if (showScores) wrap.appendChild(presScores());
+    return wrap;
+  }
+
+  function presTitles(places) {
+    const n = places.length;
+    return places.map((id, i) => (i === 0 ? 'President' : i === n - 1 ? 'Scum' : n >= 4 && i === 1 ? 'Vice-President' : n >= 4 && i === n - 2 ? 'Vice-Scum' : 'Citizen'));
+  }
+
+  function presHandModal(final) {
+    const g = game;
+    const last = g.history[g.history.length - 1];
+    let title;
+    if (final) {
+      const names = g.winners.map(nameOf);
+      title = g.winners.length > 1 ? `Tie! ${names.join(' & ')} win` : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
+    } else title = `Hand ${last.hand} results`;
+    const titles = presTitles(last.places);
+    return h('div', { class: 'overlay' }, h('div', { class: 'modal' },
+      final ? h('div', { class: 'winner-box' }, h('div', { class: 'trophy' }, '🏆'), h('h2', null, title)) : h('h2', null, title),
+      h('table', { class: 'simple' },
+        h('thead', null, h('tr', null, ['Place', 'Player', 'New title', 'This hand', 'Total'].map((x) => h('th', null, x)))),
+        h('tbody', null, last.places.map((id, i) => h('tr', null,
+          h('td', null, PLACE[i]),
+          h('td', null, nameOf(id)),
+          h('td', null, `${TITLE_EMOJI[titles[i]]} ${titles[i]}`),
+          h('td', { class: last.pts[id] > 0 ? 'made-cell' : 'miss-cell' }, `+${last.pts[id]}`),
+          h('td', null, h('b', null, String(g.scores[id] ?? ''))))))),
+      h('div', { class: 'modal-actions' },
+        final
+          ? (room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`))
+          : [
+            h('span', { class: 'wait-note', style: { marginRight: 'auto' } }, 'Next hand: the Scum gives the President their best cards. Anyone can deal.'),
+            h('button', { class: 'btn', onclick: () => { showScores = true; render(); } }, 'Full scoreboard'),
+            endGameBtn(),
+            h('button', { class: 'btn primary', onclick: () => act({ type: 'next' }) }, 'Deal next hand ▶')])));
+  }
+
+  function presScores() {
+    const g = game;
+    const running = Object.fromEntries(g.order.map((id) => [id, 0]));
+    const rows = g.history.map((hh) => {
+      for (const id of g.order) running[id] += hh.pts[id] || 0;
+      return h('tr', null, h('td', null, String(hh.hand)),
+        g.order.map((id) => { const pl = hh.places.indexOf(id); return h('td', { class: pl === 0 ? 'made-cell' : '' }, pl < 0 ? '—' : `${PLACE[pl]} +${hh.pts[id]} = ${running[id]}`); }));
+    });
+    return h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) { showScores = false; render(); } } },
+      h('div', { class: 'modal' },
+        h('h2', null, '📋 Scoreboard'),
+        h('p', { class: 'wait-note' }, `First to ${g.opts.target} points wins.`),
+        h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'simple' },
+          h('thead', null, h('tr', null, h('th', null, 'Hand'), g.order.map((id) => h('th', { style: { color: player(id).color } }, nameOf(id))))),
+          h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: g.order.length + 1 }, 'No hands finished yet.'))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), g.order.map((id) => h('td', null, String(g.scores[id]))))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary', onclick: () => { showScores = false; render(); } }, 'Close'))));
   }

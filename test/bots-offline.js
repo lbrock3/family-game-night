@@ -72,6 +72,8 @@ const plan = [
   ['rummy', 4, 40, { length: 100, callRummy: true }],
   ['jacktionary', 2, 16, { check: 'auto' }],
   ['jacktionary', 2, 8, { check: 'challenge' }],
+  ['president', 4, 80, { target: 20 }],
+  ['president', 5, 40, { target: 20 }],
 ];
 const t0 = Date.now();
 for (const [type, players, n0, options] of plan) {
