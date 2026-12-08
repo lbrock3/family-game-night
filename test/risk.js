@@ -15,25 +15,28 @@ for (const m of Object.values(MAPS)) {
 assert.strictEqual(MAPS.classic.territories.length, 42);
 assert.strictEqual(MAPS.classic.edges.length, 83);
 assert.deepStrictEqual(MAPS.classic.continents.map((c) => [c.members.length, c.bonus]), [[9, 5], [4, 2], [7, 5], [6, 3], [12, 7], [4, 2]]);
-// The drawn world map (public/risk-geo.js) must match the rules: every territory has a shape,
-// and territories that border each other in the rules touch on the drawing (except the two
-// crossings drawn as lines: Central America–Venezuela and Egypt–Middle East).
+// The drawn maps (public/risk-geo.js) must match the rules: every territory has a shape, and
+// territories that border each other over land in the rules touch on the drawing (except two
+// crossings on the Classic World map that are drawn as lines).
 {
-  const G = require('../public/risk-geo.js').build();
-  const names = MAPS.classic.territories.map((t) => t.name);
-  assert.deepStrictEqual(names.filter((n) => !G.shapes[n]), [], 'every territory has a shape');
-  assert.deepStrictEqual(G.unplacedSites, [], 'every site is on land');
-  const segDist = (p, a, b) => { const dx = b[0] - a[0]; const dy = b[1] - a[1]; const L = dx * dx + dy * dy || 1; let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
-  const touches = (A, B) => { let hits = 0; for (const pa of A) for (const p of pa) if (B.some((pb) => pb.some((q, i) => segDist(p, q, pb[(i + 1) % pb.length]) < 0.6))) hits++; return hits >= 2; };
-  const lines = new Set(['Central America|Venezuela', 'Egypt|Middle East']);
-  for (const [a, b, kind] of MAPS.classic.edges) {
-    if (kind) continue;
-    const pair = `${names[a]}|${names[b]}`;
-    if (lines.has(pair)) continue;
-    assert.ok(touches(G.shapes[names[a]], G.shapes[names[b]]), `${pair} should touch on the map`);
+  const Geo = require('../public/risk-geo.js');
+  const skip = new Set(['Central America|Venezuela', 'Egypt|Middle East']);
+  for (const id of Geo.ids) {
+    const G = Geo.build(id);
+    const m = MAPS[id];
+    const names = m.territories.map((t) => t.name);
+    assert.deepStrictEqual(names.filter((n) => !G.shapes[n]), [], `${id}: every territory has a shape`);
+    assert.deepStrictEqual(Object.keys(G.shapes).filter((n) => !names.includes(n)), [], `${id}: no extra shapes`);
+    assert.deepStrictEqual(G.unplacedSites, [], `${id}: every site is on land`);
+    const touch = new Set(Geo.touching(id).flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
+    for (const [a, b, kind] of m.edges) {
+      const pair = `${names[a]}|${names[b]}`;
+      if (kind || skip.has(pair)) continue;
+      assert.ok(touch.has(pair), `${id}: ${pair} should touch on the map`);
+    }
   }
 }
-console.log('✓ Maps: Classic World has 42 territories, 83 borders and the usual continent bonuses; every map is connected; the drawn world map matches the borders');
+console.log('✓ Maps: Classic World has 42 territories, 83 borders and the usual continent bonuses; every map is connected; the drawn maps (World, United States, Europe, Duel Island) match the borders');
 
 // Card sets and values
 const c = (kind) => ({ kind });
@@ -161,5 +164,5 @@ for (const mapId of Object.keys(MAPS)) for (const goal of ['classic', 'missions'
     games++;
   }
 }
-console.log(`✓ Bots finished ${games} games across 3 maps × 4 ways to win × 2 setups, every move legal`);
+console.log(`✓ Bots finished ${games} games across ${Object.keys(MAPS).length} maps × 4 ways to win × 2 setups, every move legal`);
 console.log('\nRisk tests passed.');

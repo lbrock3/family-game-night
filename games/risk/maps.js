@@ -157,5 +157,60 @@ const galaxy = build({
   ],
 });
 
-const MAPS = { classic, islands, galaxy };
+// United States, Europe and Duel Island: generated from the drawings in public/risk-geo.js
+// (territories that touch there are neighbors here), plus sea crossings.
+
+const usa = build({
+  id: 'usa',
+  name: "United States",
+  desc: "42 states and regions, with Alaska and Hawaii across the sea.",
+  continents: [
+    { name: "Pacific", bonus: 3, color: '#5d8fd6', territories: [["Alaska", 98, 489], ["Hawaii", 292, 569], ["Washington", 85, 63], ["Oregon", 85, 134], ["California", 100, 275]] },
+    { name: "Mountain West", bonus: 5, color: '#d99a4a', territories: [["Idaho", 188, 142], ["Montana", 269, 71], ["Wyoming", 304, 155], ["Nevada", 144, 229], ["Utah", 235, 233], ["Colorado", 338, 239], ["Arizona", 233, 338], ["New Mexico", 330, 336]] },
+    { name: "Great Plains", bonus: 3, color: '#e0c84a', territories: [["North Dakota", 422, 61], ["South Dakota", 426, 126], ["Nebraska", 434, 187], ["Kansas", 458, 250], ["Oklahoma", 477, 313]] },
+    { name: "Midwest", bonus: 5, color: '#6cab5a', territories: [["Minnesota", 527, 86], ["Iowa", 541, 176], ["Missouri", 558, 252], ["Wisconsin", 603, 121], ["Illinois", 613, 218], ["Michigan", 690, 149], ["Indiana", 664, 218], ["Ohio", 723, 212]] },
+    { name: "South", bonus: 6, color: '#d9714a', territories: [["Texas", 448, 401], ["Arkansas", 559, 325], ["Louisiana", 561, 407], ["Mississippi", 605, 371], ["Alabama", 654, 371], ["Tennessee", 661, 306], ["Kentucky", 679, 271], ["Georgia", 711, 371], ["Florida", 742, 464]] },
+    { name: "Northeast", bonus: 4, color: '#9d6cc9', territories: [["Carolinas", 781, 321], ["Virginias", 782, 266], ["Mid-Atlantic", 833, 235], ["Pennsylvania", 810, 197], ["New York", 845, 157], ["Southern New England", 904, 174], ["Northern New England", 933, 117]] },
+  ],
+  edges: [
+    ["Washington", "Oregon"], ["Washington", "Idaho"], ["Oregon", "California"], ["Oregon", "Nevada"], ["Oregon", "Idaho"], ["California", "Nevada"], ["California", "Arizona"], ["Nevada", "Idaho"], ["Nevada", "Utah"], ["Nevada", "Arizona"], ["Idaho", "Montana"], ["Idaho", "Wyoming"], ["Idaho", "Utah"], ["Montana", "Wyoming"], ["Montana", "North Dakota"], ["Montana", "South Dakota"], ["Wyoming", "Utah"], ["Wyoming", "Colorado"], ["Wyoming", "South Dakota"], ["Wyoming", "Nebraska"], ["Utah", "Colorado"], ["Utah", "Arizona"], ["Colorado", "New Mexico"], ["Colorado", "Nebraska"], ["Colorado", "Kansas"], ["Colorado", "Oklahoma"], ["Arizona", "New Mexico"], ["New Mexico", "Oklahoma"], ["New Mexico", "Texas"], ["North Dakota", "South Dakota"], ["North Dakota", "Minnesota"], ["South Dakota", "Nebraska"], ["South Dakota", "Minnesota"], ["South Dakota", "Iowa"], ["Nebraska", "Kansas"], ["Nebraska", "Iowa"], ["Nebraska", "Missouri"], ["Kansas", "Oklahoma"], ["Kansas", "Missouri"], ["Oklahoma", "Texas"], ["Oklahoma", "Missouri"], ["Oklahoma", "Arkansas"], ["Texas", "Arkansas"], ["Texas", "Louisiana"], ["Minnesota", "Iowa"], ["Minnesota", "Wisconsin"], ["Iowa", "Missouri"], ["Iowa", "Wisconsin"], ["Iowa", "Illinois"], ["Missouri", "Illinois"], ["Missouri", "Kentucky"], ["Missouri", "Tennessee"], ["Missouri", "Arkansas"], ["Wisconsin", "Michigan"], ["Wisconsin", "Illinois"], ["Michigan", "Indiana"], ["Michigan", "Ohio"], ["Illinois", "Indiana"], ["Illinois", "Kentucky"], ["Indiana", "Ohio"], ["Indiana", "Kentucky"], ["Ohio", "Kentucky"], ["Ohio", "Virginias"], ["Ohio", "Pennsylvania"], ["Kentucky", "Tennessee"], ["Kentucky", "Virginias"], ["Tennessee", "Arkansas"], ["Tennessee", "Mississippi"], ["Tennessee", "Alabama"], ["Tennessee", "Georgia"], ["Tennessee", "Carolinas"], ["Tennessee", "Virginias"], ["Arkansas", "Louisiana"], ["Arkansas", "Mississippi"], ["Louisiana", "Mississippi"], ["Mississippi", "Alabama"], ["Alabama", "Georgia"], ["Alabama", "Florida"], ["Georgia", "Florida"], ["Georgia", "Carolinas"], ["Carolinas", "Virginias"], ["Virginias", "Mid-Atlantic"], ["Virginias", "Pennsylvania"], ["Mid-Atlantic", "Pennsylvania"], ["Mid-Atlantic", "New York"], ["Pennsylvania", "New York"], ["New York", "Southern New England"], ["New York", "Northern New England"], ["Southern New England", "Northern New England"],
+    ["Alaska", "Washington", 'sea'], ["Hawaii", "California", 'sea'], ["Alaska", "Hawaii", 'sea'],
+  ],
+});
+
+const europe = build({
+  id: 'europe',
+  name: "Europe",
+  desc: "32 countries and regions from Iceland to the Urals.",
+  continents: [
+    { name: "British Isles", bonus: 2, color: '#4fb59a', territories: [["Ireland", 253, 303], ["Scotland", 293, 242], ["England", 326, 326]] },
+    { name: "Nordic", bonus: 3, color: '#5d8fd6', territories: [["Iceland", 144, 119], ["Norway", 414, 182], ["Sweden", 479, 208], ["Finland", 604, 67], ["Denmark", 426, 263]] },
+    { name: "Western Europe", bonus: 3, color: '#e0b84a', territories: [["Portugal", 256, 523], ["Spain", 325, 491], ["France", 352, 405], ["Benelux", 381, 357], ["Switzerland", 406, 413]] },
+    { name: "Central Europe", bonus: 4, color: '#6cab5a', territories: [["Germany", 430, 344], ["Poland", 553, 349], ["Czechia", 480, 362], ["Austria", 441, 407], ["Hungary", 527, 414]] },
+    { name: "Southern Europe", bonus: 4, color: '#d9714a', territories: [["Italy", 410, 441], ["Croatia", 493, 430], ["Bosnia", 512, 450], ["Serbia", 544, 450], ["Greece", 548, 528], ["Bulgaria", 617, 475], ["Romania", 617, 408]] },
+    { name: "Eastern Europe", bonus: 4, color: '#9d6cc9', territories: [["Baltic States", 565, 281], ["Belarus", 628, 271], ["Ukraine", 683, 451], ["St. Petersburg", 685, 111], ["Moscow", 893, 214], ["Southern Russia", 798, 460], ["Turkey", 732, 532]] },
+  ],
+  edges: [
+    ["Norway", "Sweden"], ["Norway", "Finland"], ["Sweden", "Finland"], ["Finland", "St. Petersburg"], ["Denmark", "Germany"], ["Portugal", "Spain"], ["Spain", "France"], ["France", "Benelux"], ["France", "Switzerland"], ["France", "Germany"], ["France", "Italy"], ["Benelux", "Germany"], ["Switzerland", "Germany"], ["Switzerland", "Austria"], ["Switzerland", "Italy"], ["Germany", "Poland"], ["Germany", "Czechia"], ["Germany", "Austria"], ["Poland", "Czechia"], ["Poland", "Baltic States"], ["Poland", "Belarus"], ["Poland", "Ukraine"], ["Czechia", "Austria"], ["Czechia", "Hungary"], ["Austria", "Hungary"], ["Austria", "Italy"], ["Austria", "Croatia"], ["Hungary", "Croatia"], ["Hungary", "Bosnia"], ["Hungary", "Serbia"], ["Hungary", "Romania"], ["Hungary", "Ukraine"], ["Italy", "Croatia"], ["Croatia", "Bosnia"], ["Bosnia", "Serbia"], ["Serbia", "Greece"], ["Serbia", "Bulgaria"], ["Serbia", "Romania"], ["Greece", "Bulgaria"], ["Greece", "Turkey"], ["Bulgaria", "Romania"], ["Bulgaria", "Turkey"], ["Romania", "Ukraine"], ["Baltic States", "Belarus"], ["Baltic States", "St. Petersburg"], ["Belarus", "Ukraine"], ["Belarus", "St. Petersburg"], ["Belarus", "Moscow"], ["Ukraine", "Moscow"], ["Ukraine", "Southern Russia"], ["St. Petersburg", "Moscow"], ["Moscow", "Southern Russia"], ["Southern Russia", "Turkey"], ["Scotland", "England"],
+    ["Iceland", "Norway", 'sea'], ["Iceland", "Scotland", 'sea'], ["Ireland", "Scotland", 'sea'], ["Ireland", "England", 'sea'], ["Scotland", "Norway", 'sea'], ["England", "France", 'sea'], ["England", "Benelux", 'sea'], ["Denmark", "Norway", 'sea'], ["Denmark", "Sweden", 'sea'], ["Finland", "Baltic States", 'sea'], ["Sweden", "Baltic States", 'sea'], ["Italy", "Greece", 'sea'], ["Turkey", "Ukraine", 'sea'],
+  ],
+});
+
+const duel = build({
+  id: 'duel',
+  name: "Duel Island",
+  desc: "16 territories on one island — a quick map for 2 players.",
+  continents: [
+    { name: "Northwood", bonus: 2, color: '#6cab5a', territories: [["Pinehold", 340, 108], ["Frostgate", 497, 86], ["Elkridge", 598, 115], ["Timberfall", 501, 225]] },
+    { name: "Eastmarsh", bonus: 2, color: '#4fb59a', territories: [["Reedwater", 733, 223], ["Fenbridge", 896, 330], ["Mirewatch", 824, 458], ["Heronmoor", 644, 304]] },
+    { name: "Southdunes", bonus: 2, color: '#e0b84a', territories: [["Sandport", 706, 497], ["Dunecrest", 567, 491], ["Oasis", 436, 386], ["Sunreach", 352, 478]] },
+    { name: "Westcliff", bonus: 2, color: '#9d8fc9', territories: [["Gullrock", 170, 190], ["Cliffhaven", 178, 279], ["Stormpoint", 198, 420], ["Saltmarsh", 346, 319]] },
+  ],
+  edges: [
+    ["Pinehold", "Frostgate"], ["Pinehold", "Timberfall"], ["Pinehold", "Gullrock"], ["Pinehold", "Saltmarsh"], ["Frostgate", "Elkridge"], ["Frostgate", "Timberfall"], ["Elkridge", "Timberfall"], ["Elkridge", "Reedwater"], ["Elkridge", "Heronmoor"], ["Timberfall", "Heronmoor"], ["Timberfall", "Saltmarsh"], ["Reedwater", "Fenbridge"], ["Reedwater", "Heronmoor"], ["Fenbridge", "Mirewatch"], ["Fenbridge", "Heronmoor"], ["Mirewatch", "Heronmoor"], ["Mirewatch", "Sandport"], ["Heronmoor", "Sandport"], ["Heronmoor", "Oasis"], ["Sandport", "Dunecrest"], ["Sandport", "Oasis"], ["Dunecrest", "Oasis"], ["Dunecrest", "Sunreach"], ["Oasis", "Sunreach"], ["Oasis", "Saltmarsh"], ["Sunreach", "Stormpoint"], ["Sunreach", "Saltmarsh"], ["Gullrock", "Cliffhaven"], ["Gullrock", "Saltmarsh"], ["Cliffhaven", "Stormpoint"], ["Cliffhaven", "Saltmarsh"], ["Stormpoint", "Saltmarsh"],
+    ["Timberfall", "Oasis", 'sea'], ["Saltmarsh", "Heronmoor", 'sea'],
+  ],
+});
+
+const MAPS = { classic, usa, europe, islands, galaxy, duel };
 module.exports = { MAPS };

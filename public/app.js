@@ -459,7 +459,7 @@
     president: { emoji: '👑', title: 'President', min: 3, max: 7, desc: 'Get rid of your cards first to become President — last one out is the Scum. 3–7 players.' },
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
-    risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 3 maps. 2–6 players, bots welcome.' },
+    risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 6 maps. 2–6 players, bots welcome.' },
     wumpus: { emoji: '👹', title: 'Hunt the Wumpus', min: 1, max: 6, desc: 'Explore a dark cave together. Dodge pits and bats, follow the smell, and shoot the Wumpus before it gets you. Co-op: the whole team wins or loses. 1–6 players, bots welcome.' },
     boggle: { emoji: '🔠', title: 'Boggle', min: 1, max: 8, desc: 'Shake the letter dice and find as many words as you can before time runs out. Everyone plays at once. 1–8 players, bots welcome.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
@@ -597,7 +597,7 @@
     if (room.gameType === 'risk') {
       const o = room.options;
       const set = (k, num) => (e) => send('setGame', { options: { [k]: num ? parseInt(e.target.value, 10) : e.target.value } });
-      const mSel = h('select', { disabled: !isHost, onchange: set('map') }, h('option', { value: 'classic' }, 'Classic World — 42 territories'), h('option', { value: 'islands' }, 'Island Kingdoms — 25 territories'), h('option', { value: 'galaxy' }, 'Galaxy — 28 planets'));
+      const mSel = h('select', { disabled: !isHost, onchange: set('map') }, h('option', { value: 'classic' }, 'Classic World — 42 territories'), h('option', { value: 'usa' }, 'United States — 42 territories'), h('option', { value: 'europe' }, 'Europe — 32 territories'), h('option', { value: 'islands' }, 'Island Kingdoms — 25 territories'), h('option', { value: 'galaxy' }, 'Galaxy — 28 planets'), h('option', { value: 'duel' }, 'Duel Island — 16 territories (quick, 2 players)'));
       mSel.value = o.map || 'classic';
       const sSel = h('select', { disabled: !isHost, onchange: set('setup') }, h('option', { value: 'random' }, 'Deal territories at random'), h('option', { value: 'pick' }, 'Take turns picking territories'));
       sSel.value = o.setup === 'pick' ? 'pick' : 'random';
@@ -3240,6 +3240,21 @@
       svgEl.appendChild(links);
       const pts = (poly) => poly.map((p) => p.join(',')).join(' ');
       const segPath = (segs) => segs.map(([a, b]) => `M${a[0]},${a[1]}L${b[0]},${b[1]}`).join('');
+      // Land that belongs to nobody, and inset boxes (Alaska, Hawaii)
+      for (const d of geo.decor) svgEl.appendChild(S('polygon', { points: pts(d), class: 'rk-decor' }));
+      for (const [fx, fy, fw, fh] of geo.frames) svgEl.appendChild(S('rect', { x: fx, y: fy, width: fw, height: fh, rx: 6, class: 'rk-frame' }));
+      // Territories drawn as state-like polygons are trimmed to the coastline
+      let clipped = null;
+      if (geo.clipNames.length) {
+        const cid = `rkclip-${M.id}`;
+        const defs = S('defs');
+        const cp = S('clipPath', { id: cid });
+        for (const l of geo.land) cp.appendChild(S('polygon', { points: pts(l) }));
+        defs.appendChild(cp);
+        svgEl.appendChild(defs);
+        clipped = S('g', { 'clip-path': `url(#${cid})` });
+        svgEl.appendChild(clipped);
+      }
       // Shade levels: each territory gets one its neighbors in the same continent don't have
       const level = {};
       M.continents.forEach((c) => c.members.forEach((t, k) => {
@@ -3255,21 +3270,26 @@
         const gEl = S('g', { class: cls, onclick: () => tap(t) });
         for (const poly of geo.shapes[name] || []) gEl.appendChild(S('polygon', { points: pts(poly), fill, stroke: fill }));
         gEl.appendChild(S('path', { d: segPath(geo.outlines[name] || []), class: 'rk-border' }));
-        svgEl.appendChild(gEl);
+        (clipped && geo.clipNames.includes(name) ? clipped : svgEl).appendChild(gEl);
       }));
+      if (clipped) for (const l of geo.land) svgEl.appendChild(S('polygon', { points: pts(l), class: 'rk-coast' }));
       for (const lake of geo.lakes) svgEl.appendChild(S('polygon', { points: pts(lake), class: 'rk-lake' }));
+      // Crossings over a lake (Duel Island) go on top of the water
+      if (M.id === 'duel') for (const [a, b, kind] of M.edges) if (kind === 'sea') { const [ax, ay] = at(a); const [bx, by] = at(b); svgEl.appendChild(S('line', { x1: ax, y1: ay, x2: bx, y2: by, class: 'rk-link over' })); }
       // Highlights on top of the borders
       T.forEach((tt, t) => {
         if (!(lit.has(t) || rkSel === t || rkTarget === t)) return;
-        svgEl.appendChild(S('path', { d: segPath(geo.outlines[tt.name] || []), class: `rk-hl ${rkTarget === t ? 'target' : rkSel === t ? 'sel' : 'lit'}` }));
+        const hl = S('path', { d: segPath(geo.outlines[tt.name] || []), class: `rk-hl ${rkTarget === t ? 'target' : rkSel === t ? 'sel' : 'lit'}` });
+        if (clipped && geo.clipNames.includes(tt.name)) hl.setAttribute('clip-path', `url(#rkclip-${M.id})`);
+        svgEl.appendChild(hl);
       });
-      // Continent names
-      M.continents.forEach((c) => {
+      // Continent names (on the Classic World map; the others have a legend under the map)
+      if (M.id === 'classic') M.continents.forEach((c) => {
         const ps = c.members.map(at);
         const x = ps.reduce((s2, p) => s2 + p[0], 0) / ps.length;
         const y = Math.max(...ps.map((p) => p[1])) + 34;
         const owner = c.members.every((t) => g.owner[t] && g.owner[t] === g.owner[c.members[0]]) ? g.owner[c.members[0]] : null;
-        svgEl.appendChild(S('text', { class: 'rk-cont-label', x, y }, `${c.name} +${c.bonus}${owner ? ` · ${who(owner)}` : ''}`));
+        svgEl.appendChild(S('text', { class: 'rk-cont-label', x, y: Math.min(y, 610) }, `${c.name} +${c.bonus}${owner ? ` · ${who(owner)}` : ''}`));
       });
       if (lb) { const [ax, ay] = at(lb.from); const [bx, by] = at(lb.to); svgEl.appendChild(S('line', { x1: ax, y1: ay, x2: bx, y2: by, class: 'rk-battle' })); }
       if (rkSel !== null && rkTarget !== null) { const [ax, ay] = at(rkSel); const [bx, by] = at(rkTarget); svgEl.appendChild(S('line', { x1: ax, y1: ay, x2: bx, y2: by, class: g.phase === 'fortify' ? 'rk-fort' : 'rk-aim' })); }
@@ -3295,7 +3315,7 @@
     const caps = g.capitals ? Object.values(g.capitals) : [];
     const lb = g.lastBattle;
     let svg;
-    const geo = M.id === 'classic' && window.RiskGeo ? window.RiskGeo.build() : null;
+    const geo = window.RiskGeo && window.RiskGeo.ids.includes(M.id) ? window.RiskGeo.build(M.id) : null;
     if (geo) svg = rkWorldMap(geo);
     else {
       svg = S('svg', { viewBox: '0 0 1000 620', class: `rk-map theme-${M.theme}` });
@@ -3334,7 +3354,11 @@
       });
 
     }
-    const mapEl = h('div', { class: `rk-mapwrap ${rkZoom ? 'zoom' : ''}` }, svg);
+    const legend = M.id !== 'classic' ? h('div', { class: 'rk-legend' }, M.continents.map((c) => {
+      const owner = c.members.every((t) => g.owner[t] && g.owner[t] === g.owner[c.members[0]]) ? g.owner[c.members[0]] : null;
+      return h('span', { class: 'rk-leg' }, h('span', { class: 'rk-leg-chip', style: { background: c.color } }), `${c.name} +${c.bonus}`, owner ? h('b', null, ` · ${who(owner)}`) : null);
+    })) : null;
+    const mapEl = h('div', null, h('div', { class: `rk-mapwrap ${rkZoom ? 'zoom' : ''}` }, svg), legend);
 
     // ---- List view ----
     const listEl = h('div', { class: 'rk-list' }, M.continents.map((c) => h('div', { class: 'rk-group' },
