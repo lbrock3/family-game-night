@@ -1331,3 +1331,80 @@ button.dom { cursor: pointer; }
 .saved-turn { font-weight: 700; margin-top: 2px; opacity: 0.85; }
 .saved-turn.mine { color: #ffd43b; opacity: 1; }
 .saved-left { font-weight: 400; }
+
+/* Mancala: sowing by hand, collecting captures, preview */
+.mc-pit.next, .mc-store.next { box-shadow: inset 0 6px 12px rgba(0,0,0,0.55), 0 0 0 4px #ffd43b, 0 0 22px rgba(255, 212, 59, 0.85); animation: mc-glow 0.9s ease-in-out infinite alternate; cursor: pointer; }
+.mc-pit.collect { box-shadow: inset 0 6px 12px rgba(0,0,0,0.55), 0 0 0 4px #ff6b6b, 0 0 22px rgba(255, 107, 107, 0.9); animation: mc-glow 0.7s ease-in-out infinite alternate; cursor: pointer; }
+.mc-store.collect-to { box-shadow: inset 0 6px 12px rgba(0,0,0,0.55), 0 0 0 3px rgba(255, 107, 107, 0.6); }
+.mc-pit.land, .mc-store.land { box-shadow: inset 0 6px 12px rgba(0,0,0,0.55), 0 0 0 4px #74c0fc, 0 0 18px rgba(116, 192, 252, 0.9); }
+.mc-pit.previewing { box-shadow: inset 0 6px 12px rgba(0,0,0,0.55), 0 0 0 4px #ffffff; }
+button.mc-store { cursor: pointer; }
+@keyframes mc-glow { from { filter: brightness(1); } to { filter: brightness(1.25); } }
+.mc-handbar { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+.mc-quick { display: block; text-align: center; margin-top: 8px; font-size: 0.9rem; opacity: 0.8; cursor: pointer; }
+.mc-note { text-align: center; color: #ffd8a8; font-size: 0.95rem; }
+.mc-preview { text-align: center; color: #a5d8ff; font-size: 0.95rem; }
+
+/* ---------- The Oregon Trail (Apple II look) ---------- */
+.ot { display: grid; grid-template-columns: minmax(0, 620px) 300px; gap: 18px; justify-content: center; align-items: start; margin-top: 12px; }
+.ot-screen { background: #000; color: #fff; border: 10px solid #2b2b2b; border-radius: 14px; box-shadow: inset 0 0 40px rgba(255,255,255,0.06), 0 6px 24px rgba(0,0,0,0.4); padding: 10px; font-family: "Courier New", Courier, monospace; font-weight: 700; font-size: 1.02rem; letter-spacing: 0.02em; }
+.ot-pic { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; margin-bottom: 8px; touch-action: manipulation; }
+.ot-hunt { cursor: crosshair; touch-action: none; }
+.ot-status { display: grid; gap: 2px; padding: 6px 4px; }
+.ot-status .k { display: inline-block; min-width: 9.5em; text-align: right; color: #fff; }
+.ot-text p { margin: 6px 4px; line-height: 1.4; }
+.ot-title { text-align: center; color: #fff; }
+.ot-msg { text-align: center; font-size: 1.08rem; margin: 14px 4px !important; }
+.ot-advice { color: #9fe58f; font-weight: 400; }
+.ot-choices { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
+.ot-choice { text-align: left; background: none; border: 0; color: #fff; font: inherit; padding: 5px 8px; border-radius: 4px; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ot-choice:hover:not(:disabled) { background: #1d1d1d; }
+.ot-choice.mine { background: #fff; color: #000; }
+.ot-choice:disabled { color: #777; cursor: default; }
+.ot-why { color: #f27a24; font-size: 0.9em; }
+.ot-votes { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.ot-voter { color: #fff; font-family: system-ui, sans-serif; font-weight: 600; font-size: 0.72rem; padding: 1px 6px; border-radius: 9px; }
+.ot-wait { color: #9a9a9a; font-weight: 400; margin: 6px 4px; font-size: 0.92rem; }
+.ot-btn { background: #000; color: #fff; border: 2px solid #fff; font: inherit; padding: 5px 10px; cursor: pointer; border-radius: 2px; }
+.ot-btn:hover:not(:disabled) { background: #fff; color: #000; }
+.ot-btn.on { background: #3fc42a; border-color: #3fc42a; color: #000; }
+.ot-btn:disabled { opacity: 0.4; cursor: default; }
+.ot-btn.wide { display: block; width: 100%; margin: 8px 0; }
+.ot-btn.small { font-size: 0.8rem; padding: 3px 8px; }
+.ot-space { animation: ot-blink 1.4s steps(2, start) infinite; }
+@keyframes ot-blink { 50% { border-color: #555; } }
+.ot-link { background: none; border: 0; color: #2a9df4; font: inherit; text-decoration: underline; cursor: pointer; padding: 2px 8px; }
+.ot-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 2px dashed #333; }
+.ot-tools .ot-btn { font-size: 0.85rem; }
+.ot-panel { margin-top: 10px; padding: 10px; border: 2px solid #444; }
+.ot-panel select { font: inherit; background: #000; color: #fff; border: 2px solid #fff; padding: 4px; max-width: 100%; }
+.ot-wagon + .ot-wagon { margin-top: 12px; padding-top: 10px; border-top: 2px dashed #333; }
+.ot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; font-weight: 400; margin: 6px 0; }
+.ot-people { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 400; font-size: 0.92em; }
+.ot-people .sick { color: #f27a24; }
+.ot-people .dead { color: #777; text-decoration: line-through; }
+.ot-store { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.ot-store td { padding: 5px 4px; border-bottom: 1px dashed #333; vertical-align: middle; }
+.ot-unit { font-weight: 400; font-size: 0.8em; color: #aaa; }
+.ot-qty { white-space: nowrap; }
+.ot-qty span { display: inline-block; min-width: 6.5em; text-align: center; }
+.ot-qty .ot-btn { padding: 2px 9px; }
+.ot-r { text-align: right; white-space: nowrap; }
+.ot-bill { text-align: right; margin: 6px 4px; }
+.ot-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ot-row .ot-btn.wide { flex: 1 1 200px; width: auto; }
+.ot-buy { display: grid; gap: 6px; margin-top: 8px; }
+.ot-buy > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ot-buy > div > span { min-width: 8em; }
+.ot-buy .ot-btn { font-size: 0.82rem; padding: 3px 7px; }
+.ot-side { display: flex; flex-direction: column; gap: 10px; }
+.ot-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ot-crew { padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,0.2); font-size: 0.92rem; }
+.ot-crew .ot-people .sick { color: #f2a24f; }
+.ot-crew .ot-people .dead { color: var(--muted, #888); }
+@media (max-width: 960px) {
+  .ot { grid-template-columns: minmax(0, 1fr); }
+  .ot-screen { border-width: 6px; padding: 6px; font-size: 0.95rem; }
+  .ot-status .k { min-width: 8.5em; }
+}
+.ot-choice.mine, .ot-choice.mine:hover:not(:disabled) { background: #fff; color: #000; }

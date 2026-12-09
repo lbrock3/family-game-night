@@ -12,12 +12,14 @@
 //
 // Board indexes: 0–5 are the first player's pits (left to right from their side), 6 is their
 // store; 7–12 are the second player's pits, 13 is their store.
+// (Sowing by hand, collecting captures and the move preview happen on the player's screen;
+// the finished move is sent here as one 'sow' action.)
 const meta = {
   id: 'mancala',
   name: 'Mancala',
   minPlayers: 2,
   maxPlayers: 2,
-  defaultOptions: { seeds: 4 },
+  defaultOptions: { seeds: 4, preview: 'off' },
 };
 const SEEDS = [3, 4, 5, 6];
 const STORE = [6, 13];
@@ -33,7 +35,7 @@ function create(playerIds, options = {}) {
   return {
     type: 'mancala',
     order: [...playerIds],
-    opts: { seeds },
+    opts: { seeds, preview: options.preview === 'on' ? 'on' : 'off' },
     board,
     turn: 0,
     moveNo: 0,

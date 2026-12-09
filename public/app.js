@@ -136,6 +136,7 @@
     if (g.type === 'jacktionary' && g.phase === 'lastPlay') return !!(g.canChallenge && !g.accepts[me]);
     if (g.type === 'risk') return !!g.myTurn;
     if (g.type === 'wumpus') return !!g.myTurn && g.opts.turns === 'order';
+    if (g.type === 'oregon') return g.phase !== 'event' && g.waiting.includes(me);
     if (g.type === 'boggle') return g.phase === 'play' && !g.iAmDone;
     if (g.type === 'chess' && ((g.undoRequest && g.undoRequest.by !== me) || (g.drawOffer && g.drawOffer !== me))) return true;
     return !!g.myTurn;
@@ -161,6 +162,39 @@
       });
     } catch { /* sound is optional */ }
   }
+  // Mancala sounds: a wooden click for each seed, a thunk in the store, a clatter for a
+  // capture, a rising note for a free turn. Phones that can buzz (not iPhones) buzz too.
+  // All of it follows the Sound on/off button.
+  function mcSound(kind, quiet) {
+    if (!soundOn) return;
+    try {
+      if (!quiet && navigator.vibrate) navigator.vibrate(kind === 'capture' ? [25, 40, 25, 40, 25] : kind === 'free' ? [15, 30, 40] : kind === 'store' ? 18 : 8);
+    } catch { /* ignore */ }
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = audioCtx || new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      const vol = quiet ? 0.5 : 1;
+      const click = (at, freq, len, gain, type = 'triangle') => {
+        const o = audioCtx.createOscillator();
+        const gn = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t0 + at);
+        o.frequency.exponentialRampToValueAtTime(freq * 0.55, t0 + at + len);
+        gn.gain.setValueAtTime(0.0001, t0 + at);
+        gn.gain.exponentialRampToValueAtTime(gain * vol, t0 + at + 0.004);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+        o.connect(gn).connect(audioCtx.destination);
+        o.start(t0 + at);
+        o.stop(t0 + at + len + 0.02);
+      };
+      if (kind === 'seed') click(0, 900 + Math.random() * 500, 0.07, 0.22);
+      else if (kind === 'store') { click(0, 260, 0.16, 0.3, 'sine'); click(0.01, 700, 0.06, 0.12); }
+      else if (kind === 'capture') for (let k = 0; k < 7; k++) click(k * 0.045 + Math.random() * 0.02, 700 + Math.random() * 900, 0.06, 0.18);
+      else if (kind === 'free') [[523, 0], [659, 0.1], [784, 0.2]].forEach(([f, d]) => click(d, f, 0.22, 0.2, 'sine'));
+    } catch { /* sound is optional */ }
+  }
   let titleTimer = null;
   function alertTurn(g) {
     const text = g.type === 'hearts' && g.phase === 'passing' ? 'Pick 3 cards to pass'
@@ -171,7 +205,8 @@
       : g.type === 'risk' && g.phase === 'setupPlace' ? 'Place your armies!'
       : g.type === 'chess' && g.undoRequest && g.undoRequest.by !== me ? 'Take-back request'
       : g.type === 'chess' && g.drawOffer && g.drawOffer !== me ? 'Draw offered'
-      : g.type === 'balderdash' ? (g.phase === 'writing' ? 'Write a fake definition!' : 'Time to vote!') : 'Your turn!';
+      : g.type === 'balderdash' ? (g.phase === 'writing' ? 'Write a fake definition!' : 'Time to vote!')
+      : g.type === 'oregon' ? (g.phase === 'store' ? 'Time to shop!' : g.phase === 'setup' ? 'Time to choose!' : g.phase === 'river' && !g.vote ? 'Cross the river!' : 'Time to vote!') : 'Your turn!';
     const el = $('turnAlert');
     el.textContent = text;
     el.hidden = false;
@@ -292,6 +327,7 @@
       else if (game.type === 'boggle') main.appendChild(renderBoggle());
       else if (game.type === 'wumpus') main.appendChild(renderWumpus());
       else if (game.type === 'risk') main.appendChild(renderRisk());
+      else if (game.type === 'oregon') main.appendChild(renderOregon());
     } catch (e) {
       reportError(e, `drawing ${game ? game.type : 'lobby'}`);
       main.appendChild(h('div', { class: 'draw-error' }, h('h3', null, '😬 This screen hit a problem'),
@@ -488,7 +524,7 @@
 
   const GAME_GROUPS = [
     ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mancala', 'chess', 'risk', 'mexicantrain']],
-    ['Team adventure', ['wumpus']],
+    ['Team adventure', ['oregon', 'wumpus']],
     ['Word games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
     ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
   ];
@@ -504,6 +540,7 @@
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
     risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 4 maps. 2–6 players, bots welcome.' },
+    oregon: { emoji: '🐂', title: 'The Oregon Trail', min: 1, max: 6, desc: 'Lead a wagon from Missouri to Oregon in 1848, Apple II style. Buy supplies, ford rivers, hunt, and keep your family healthy. Co-op: share one wagon or travel as a wagon train. 1–6 players, bots welcome.' },
     wumpus: { emoji: '👹', title: 'Hunt the Wumpus', min: 1, max: 6, desc: 'Explore a dark cave together. Dodge pits and bats, follow the smell, and shoot the Wumpus before it gets you. Co-op: the whole team wins or loses. 1–6 players, bots welcome.' },
     boggle: { emoji: '🔠', title: 'Boggle', min: 1, max: 8, desc: 'Shake the letter dice and find as many words as you can before time runs out. Everyone plays at once. 1–8 players, bots welcome.' },
     taboo: { emoji: '🤐', title: 'Taboo', min: 4, max: 12, desc: 'Get your team to say the word without saying any of the taboo words. Teams of 2 or more — people only, best with voice chat.' },
@@ -680,6 +717,18 @@
         corrFields(o, isHost),
         h('div', { class: 'wait-note' }, 'Each turn: place new armies, attack with dice as much as you like, then move armies once. Hold whole continents for bonus armies; conquer a territory to earn a card. With 2 players, a Neutral army also holds territories.'));
     }
+    if (room.gameType === 'oregon') {
+      const o = room.options;
+      const set = (k) => (e) => send('setGame', { options: { [k]: e.target.value } });
+      const mSel = h('select', { disabled: !isHost, onchange: set('mode') }, h('option', { value: 'family' }, 'One wagon — a shared family, vote on choices'), h('option', { value: 'train' }, 'Wagon train — everyone has a wagon'));
+      mSel.value = o.mode === 'train' ? 'train' : 'family';
+      const lSel = h('select', { disabled: !isHost, onchange: set('level') }, h('option', { value: 'easy' }, 'Easy — fewer troubles'), h('option', { value: 'normal' }, 'Normal'), h('option', { value: 'hard' }, 'Hard — more troubles, less money'));
+      lSel.value = ['easy', 'hard'].includes(o.level) ? o.level : 'normal';
+      options = h('div', { class: 'options-row' },
+        h('div', { class: 'field' }, h('label', null, 'How to travel'), mSel),
+        h('div', { class: 'field' }, h('label', null, 'Level'), lSel),
+        h('div', { class: 'wait-note' }, o.mode === 'train' ? 'Wagon train: each player leads their own wagon and family with their own money and supplies. The wagons travel together — vote on the pace, resting and hunting — and you can share supplies with wagons in trouble.' : 'One wagon: everyone is part of the same pioneer family and shares one wagon. Big choices are put to a vote. Bots go along with the people.'));
+    }
     if (room.gameType === 'wumpus') {
       const o = room.options;
       const set = (k) => (e) => send('setGame', { options: { [k]: e.target.value } });
@@ -778,6 +827,12 @@
       sSel.value = String(room.options.seeds || 4);
       options = h('div', { class: 'options-row' },
         h('div', { class: 'field' }, h('label', null, 'Starting seeds'), sSel),
+        (() => {
+          const pv = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { preview: e.target.value } }) },
+            h('option', { value: 'off' }, 'Off'), h('option', { value: 'on' }, 'On — show where the last seed lands'));
+          pv.value = room.options.preview === 'on' ? 'on' : 'off';
+          return h('div', { class: 'field' }, h('label', null, 'Move preview (helper)'), pv);
+        })(),
         h('div', { class: 'wait-note' }, 'Pick up a pit and sow its seeds counterclockwise, one per pit. Land in your store: go again. Land in your own empty pit: capture the seeds across from it. Most seeds in your store at the end wins.'));
     }
     if (room.gameType === 'mexicantrain') {
@@ -917,6 +972,7 @@
       if (game && game.type === 'risk' && game.stats[id]) score = game.out.includes(id) ? 'out' : `${game.stats[id].territories} 🗺️`;
       if (game && game.type === 'wumpus' && game.order.includes(id)) score = id in game.out ? '💫 out' : `room ${game.pos[id]}`;
       if (game && game.type === 'boggle' && id in game.scores) score = String(game.scores[id]);
+      if (game && game.type === 'oregon' && game.order.includes(id)) { const ow = game.wagons.find((w) => w.owners.includes(id)); if (ow) score = ow.health; }
       if (game && game.type === 'chess') { const ci = game.order.indexOf(id); if (ci >= 0) score = ci === 0 ? '♔ White' : '♚ Black'; }
       if (game && game.type === 'mancala') { const sd = game.order.indexOf(id); if (sd >= 0) score = String(game.board[sd === 0 ? 6 : 13]); }
       if (game && game.type === 'mexicantrain' && id in game.scores) score = String(game.scores[id]);
@@ -1687,6 +1743,15 @@
         ['Screen', ['🗺️ Map or 📋 List view (the list is easier on a phone). Glowing territories are the ones you can tap right now.']],
         ['Correspondence', ['Pick “Correspondence” in the lobby to play over days instead of all at once. Take your turn whenever you like, then close the page — the game is saved.', 'The home page lists “Your games” and shows 📬 Your turn! when it’s your move. Bots still take their turns while nobody is on the page.', 'The host can set a time limit for each turn (1 day, 3 days or 1 week). If you run out of time, your turn is finished for you: your armies are placed and play moves on.']],
       ];
+      case 'oregon': return [
+        ['Goal', ['Get your party from Independence, Missouri to the Willamette Valley in Oregon — about 2,000 miles — before winter, with as many people alive as you can. Everyone wins or loses together.']],
+        ['Getting ready', ['Choose your occupation: a banker has the most money, a farmer the least — but a farmer scores three times as many points, a carpenter twice as many.', 'Choose the month to leave. April and May are best.', 'Buy supplies at the store: oxen to pull the wagon (a yoke is 2 oxen), food, clothing for the cold, bullets for hunting, and spare parts.']],
+        ['On the trail', ['The wagon rolls on by itself, one day at a time. Anyone can press SPACE BAR (or tap) to stop and size up the situation.', 'Pace: steady, strenuous or grueling. Faster is harder on your health.', 'Rations: filling, meager or bare bones. Smaller meals save food but wear people down.', 'Rest to get healthier. Hunt for food. Trade with other travelers. At forts you can buy supplies (prices go up the farther west you go). Talk to people at landmarks for advice.']],
+        ['Rivers', ['Ford (walk the oxen across) — fine in shallow water, dangerous over 3 feet. Caulk the wagon and float it — works in deep water but can tip. Take a ferry — safest, costs money. Or wait a day for the river to go down.']],
+        ['Votes', [o.mode === 'train' ? 'The wagons travel together, so everyone votes on going on, the pace, resting, hunting and which way to go. Each wagon sets its own rations, does its own shopping, picks how to cross each river, and can share supplies with other wagons.' : 'You share one wagon, so everyone votes on what to do. When there’s a tie, the first player’s choice wins. Bots go along with the people.']],
+        ['Hunting', ['Animals run across the field. Tap one to shoot it — each shot uses a bullet. Everyone hunts on the same field. Each hunter can carry about 100 pounds of meat back.']],
+        ['Dangers', ['Illness (dysentery, cholera, measles…), injuries, broken wagon parts, thieves, bad water, lost trails, storms and snow. Keep your health up with good food, a sensible pace and rest.']],
+      ];
       case 'wumpus': return [
         ['Goal', ['Work together to shoot the Wumpus with the team’s arrows. Everyone wins or loses together.']],
         ['The cave', ['20 rooms, each with tunnels to 3 others. Somewhere in the dark: the Wumpus 👹, bottomless pits 🕳️ and super bats 🦇. You can’t see them — but you can sense them from the room next door.', '👃 “I smell a Wumpus” — it’s in a room next to yours. 💨 “I feel a draft” — a pit is next door. 🔊 “I hear bats” — bats are next door.', 'Everything the team senses goes on the shared map. Tap any room to mark it 🕳️? 🦇? 👹? or ✅ safe.']],
@@ -1734,9 +1799,10 @@
       case 'mancala': return [
         ['Goal', ['Have the most seeds in your store (the big pit on your right) when the game ends.']],
         ['The board', [`Each player has the 6 pits on their side (yours are along the bottom) and a store. Every pit starts with ${o.seeds || 4} seeds.`]],
-        ['Your turn', ['Tap one of your pits that has seeds. They’re picked up and dropped one at a time into the next pits, going counterclockwise (to the right along your side, then around).', 'You drop seeds into your own store, but you skip your opponent’s store.']],
+        ['Your turn', ['Tap one of your pits that has seeds to pick them all up. Then sow them yourself: tap the glowing pit to drop one seed, and keep going — counterclockwise (to the right along your side, then around).', 'You drop seeds into your own store, but you skip your opponent’s store.', '⏩ Finish for me drops the rest. Tick “Quick sow” to have every move sown for you. Before you drop a seed, ↩️ Put them back lets you choose a different pit.']],
         ['Extra turn', ['If your last seed lands in your store, take another turn!']],
-        ['Capture', ['If your last seed lands in one of YOUR empty pits, and the pit straight across has seeds, you capture them all — plus your last seed — into your store.']],
+        ['Capture', ['If your last seed lands in one of YOUR empty pits, and the pit straight across has seeds, you capture them all — plus your last seed. The two pits glow red: tap them to sweep the seeds into your store.']],
+        o.preview === 'on' ? ['Move preview', ['The host turned on the preview: point at one of your pits (on a phone, tap it once) to see where the last seed would land — and whether it earns a free turn or a capture. Tap again to pick it up.']] : null,
         ['Game over', ['When either player’s six pits are all empty, the game ends. The other player adds whatever is left on their side to their store. Most seeds wins.']],
       ];
       case 'mexicantrain': return [
@@ -1803,7 +1869,7 @@
     const modal = h('div', { class: 'overlay rules-overlay', onclick: (e) => { if (e.target === e.currentTarget) close(); } },
       h('div', { class: 'modal rules-modal', role: 'dialog', 'aria-label': `How to play ${info.title}` },
         h('h2', null, `${info.emoji} How to play ${info.title}`),
-        sections.map(([head, items]) => h('section', { class: 'rules-section' },
+        sections.filter(Boolean).map(([head, items]) => h('section', { class: 'rules-section' },
           h('h3', null, head),
           h('ul', null, items.map((t) => h('li', null, t))))),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn primary big', onclick: close }, 'Got it'))));
@@ -3227,6 +3293,411 @@
     return h('div', { class: 'oh' }, info, h('div', { class: 'wq-game' }, h('div', { class: 'wp-mapwrap' }, svg, legend), side, sideBottom));
   }
 
+  // ---------- The Oregon Trail ----------
+  // An Apple II-style screen: a picture on top (canvas, chunky pixels) and plain text below.
+  const OA = window.OregonArt;
+  let otPanel = null; // 'supplies' | 'map' | 'talk' | 'buy' | 'trade' | 'give' | 'rations'
+  let otTalk = 0;
+  let otOffset = 0; // server clock - our clock
+  let otRaf = null;
+  let otCanvas = null;
+  let otHuntCanvas = null;
+  let otLocalShots = [];
+  let otLastMsgs = '';
+  let otAdvice = null;
+  let otGive = { to: null, item: 'food', qty: 50 };
+  const OT_ITEMS = [
+    ['oxen', 'Oxen', 2, 'yoke (2 oxen)'], ['food', 'Food', 50, 'lb'], ['clothing', 'Clothing', 1, 'set'], ['ammo', 'Bullets', 20, 'box of 20'],
+    ['wheel', 'Wagon wheels', 1, ''], ['axle', 'Wagon axles', 1, ''], ['tongue', 'Wagon tongues', 1, ''],
+  ];
+  const OT_MONTHS = [['mar', 'March'], ['apr', 'April'], ['may', 'May'], ['jun', 'June'], ['jul', 'July']];
+  const money2 = (n) => `$${Number(n).toFixed(2)}`;
+  const otWagon = (g, id) => g.wagons.find((w) => w.id === (id || g.myWagon)) || g.wagons[0];
+  const otLead = (w) => (w.owners.length ? player(w.owners[0]).name : `${(w.people.find((p) => p.alive) || w.people[0]).name}`);
+
+  function otSound(kind) {
+    if (!soundOn) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = audioCtx || new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      const tone = (f, at, dur, vol = 0.07, type = 'square') => {
+        const o = audioCtx.createOscillator();
+        const gn = audioCtx.createGain();
+        o.type = type;
+        o.frequency.value = f;
+        gn.gain.setValueAtTime(vol, t0 + at);
+        gn.gain.setValueAtTime(0.0001, t0 + at + dur);
+        o.connect(gn).connect(audioCtx.destination);
+        o.start(t0 + at);
+        o.stop(t0 + at + dur + 0.02);
+      };
+      if (kind === 'msg') tone(988, 0, 0.07);
+      else if (kind === 'shot') { tone(180, 0, 0.04, 0.12, 'sawtooth'); tone(90, 0.04, 0.06, 0.08, 'sawtooth'); }
+      else if (kind === 'hit') { tone(660, 0, 0.05); tone(880, 0.06, 0.08); }
+      else if (kind === 'die') [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.28, 0.25, 0.06));
+      else if (kind === 'tune') {
+        // "Oh! Susanna" (Stephen Foster, 1848 — the year of this journey)
+        const C = 523, D = 587, E = 659, G = 784, A = 880;
+        const notes = [[C, 1], [D, 1], [E, 2], [G, 2], [G, 1.5], [A, 0.5], [G, 2], [E, 2], [C, 1.5], [D, 0.5], [E, 2], [E, 2], [D, 2], [C, 2], [D, 4]];
+        let at = 0;
+        for (const [f, d] of notes) { tone(f, at, d * 0.13 - 0.02, 0.05); at += d * 0.13; }
+      }
+    } catch { /* sound is optional */ }
+  }
+
+  function otCanvasFor(cw, ch) {
+    const c = h('canvas', { width: cw, height: ch, class: 'ot-pic' });
+    c.getContext('2d').imageSmoothingEnabled = false;
+    return c;
+  }
+  function otAnimalX(a, t) {
+    const s = (t - a.t0) / 1000;
+    if (s < 0) return null;
+    const x = a.dir > 0 ? -24 + a.speed * s : 280 + 24 - a.speed * s;
+    return x < -30 || x > 310 ? null : x;
+  }
+  function otDraw() {
+    const g = game;
+    if (!g || g.type !== 'oregon') { otRaf = null; return; }
+    const t = Date.now();
+    if (otCanvas && otCanvas.isConnected) {
+      const ctx = otCanvas.getContext('2d');
+      const m = g.msg;
+      const atScene = g.scene || 'pass';
+      if (g.phase === 'travel') OA.travel(ctx, g, t, true);
+      else if (g.phase === 'setup' || g.phase === 'store') OA.place(ctx, 'town', t);
+      else if (g.phase === 'river') OA.river(ctx, t, 0.02);
+      else if (g.phase === 'finished') { if (g.won) OA.place(ctx, 'valley', t); else OA.tomb(ctx); }
+      else if (g.phase === 'event' && m) {
+        if (m.tomb) OA.tomb(ctx);
+        else if (m.arrive) OA.place(ctx, m.scene || atScene, t, g.rain);
+        else if (m.river) OA.river(ctx, t, 0.5, /tipped|swamped|rock/.test(m.text));
+        else if (m.ferry) OA.river(ctx, t, ((t % 4000) / 4000));
+        else if (m.hunt) OA.huntField(ctx, true, t);
+        else if (g.at) OA.place(ctx, atScene, t, g.rain);
+        else OA.travel(ctx, g, t, false);
+      } else if (g.at) OA.place(ctx, atScene, t, g.rain);
+      else OA.travel(ctx, g, t, false);
+    }
+    if (otHuntCanvas && otHuntCanvas.isConnected && g.hunt) otDrawHunt(otHuntCanvas.getContext('2d'), g, t);
+    otRaf = requestAnimationFrame(otDraw);
+  }
+  function otHunterXY(g, pid) { const i = g.order.indexOf(pid); return [Math.round(((i + 1) * 280) / (g.order.length + 1)), 174]; }
+  function otDrawHunt(ctx, g, now) {
+    const H = g.hunt;
+    const t = now + otOffset - H.startAt;
+    OA.huntField(ctx, H.plains, now);
+    for (const a of H.animals) {
+      const x = a.dead ? a.dead.x : otAnimalX(a, t);
+      if (x == null) continue;
+      OA.animal(ctx, a, x, now);
+    }
+    const cols = ['W', 'O', 'B', 'V', 'G', 'W'];
+    g.order.forEach((p, i) => { const [x, y] = otHunterXY(g, p); OA.hunter(ctx, x, y, H.done[p] ? '#555' : cols[i % 6]); });
+    const shots = [...H.shots.map((s) => ({ ...s, at: s.at })), ...otLocalShots.map((s) => ({ ...s, at: s.at - H.startAt }))];
+    for (const s of shots) {
+      const age = t - s.at;
+      if (age < 0 || age > 250) continue;
+      const [hx, hy] = otHunterXY(g, s.by);
+      const n = 24;
+      for (let i = 0; i < n; i += 2) OA.px(ctx, hx + ((s.x - hx) * i) / n, hy + ((s.y - hy) * i) / n, 1, 1, 'W');
+      OA.px(ctx, s.x - 2, s.y - 2, 5, 5, s.hit != null ? 'O' : 'W');
+    }
+    otLocalShots = otLocalShots.filter((s) => now + otOffset - s.at < 400);
+    // A countdown before the animals come out
+    if (t < 0) {
+      const n = Math.ceil(-t / 1000);
+      ctx.fillStyle = '#000'; ctx.fillRect(110, 80, 60, 24);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.fillText(String(n), 140, 98);
+    }
+  }
+  function otStartLoop() { if (!otRaf) otRaf = requestAnimationFrame(otDraw); }
+
+  // Space bar / Enter / number keys, like the original
+  document.addEventListener('keydown', (e) => {
+    if (!game || game.type !== 'oregon' || game.finished) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (game.phase === 'event') { e.preventDefault(); act({ type: 'continue', n: game.msgCount }); }
+      else if (game.phase === 'travel' && game.order.includes(me)) { e.preventDefault(); act({ type: 'stop' }); }
+      return;
+    }
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 9 && game.vote) {
+      const o = game.vote.options[n - 1];
+      if (o && !o.disabled) { e.preventDefault(); act({ type: 'vote', key: o.key }); }
+    }
+  });
+
+  function otStatus(g) {
+    const w = otWagon(g);
+    const lines = [
+      ['Date', g.dateText],
+      ['Weather', `${g.weather}${g.rain && g.rain !== 'none' ? ` (${g.rain === 'heavy' ? 'heavy rain' : g.rain === 'light' ? 'rain' : g.rain})` : ''}`],
+      ['Health', w.health + (g.opts.mode === 'train' ? ' (your wagon)' : '')],
+      ['Food', `${w.food.toLocaleString('en-US')} pounds`],
+      g.next ? ['Next landmark', `${g.toNext} miles`] : null,
+      ['Miles traveled', `${g.miles.toLocaleString('en-US')} miles`],
+    ].filter(Boolean);
+    return h('div', { class: 'ot-status' }, lines.map(([k, val]) => h('div', null, h('span', { class: 'k' }, `${k}:`), ` ${val}`)));
+  }
+  function otChoices(g, options, onPick, picks, mine) {
+    return h('div', { class: 'ot-choices' }, options.map((o, i) => {
+      const who = picks ? Object.entries(picks).filter(([, k]) => k === o.key).map(([p]) => p) : [];
+      return h('button', { class: `ot-choice ${mine === o.key ? 'mine' : ''}`, disabled: !!o.disabled || !g.order.includes(me), onclick: () => onPick(o.key) },
+        h('span', null, `${i + 1}. ${o.label}`),
+        o.disabled ? h('span', { class: 'ot-why' }, ` — ${o.disabled}`) : null,
+        who.length ? h('span', { class: 'ot-votes' }, who.map((p) => h('span', { class: 'ot-voter', style: { background: player(p).color } }, nameOf(p)))) : null);
+    }));
+  }
+  function otWaiting(g) {
+    const names = g.waiting.filter((p) => p !== me).map(nameOf);
+    if (!names.length) return null;
+    return h('div', { class: 'ot-wait' }, `Waiting for ${names.join(', ')}…`);
+  }
+
+  function otSetup(g) {
+    const s = g.mySetup || {};
+    const family = g.opts.mode === 'family';
+    const picks = (k) => Object.fromEntries(Object.entries(g.setup).filter(([, v]) => v && v[k]).map(([p, v]) => [p, v[k]]));
+    const occ = Object.entries(g.occupations).map(([k, o]) => ({ key: k, label: `Be ${o.name} ($${o.money})` }));
+    const months = OT_MONTHS.map(([k, n]) => ({ key: k, label: n }));
+    return h('div', { class: 'ot-text' },
+      h('p', null, 'Many kinds of people made the trip to Oregon.'),
+      h('p', null, family ? 'Your family must decide: you will be…' : 'What will you be? (Each wagon picks for itself.)'),
+      otChoices(g, occ, (k) => act({ type: 'setup', occ: k }), family ? picks('occ') : (s.occ ? { [me]: s.occ } : {}), s.occ),
+      h('button', { class: 'ot-link', onclick: () => { otAdvice = otAdvice === 'occ' ? null : 'occ'; render(); } }, 'What is the difference?'),
+      otAdvice === 'occ' ? h('p', { class: 'ot-advice' }, 'Traveling to Oregon isn’t easy! The more money you have, the better supplies you can buy. But a farmer gets three times the points for reaching Oregon, a carpenter twice as many, and a banker none extra. (Farmers and carpenters also tend to be good at fixing things.)') : null,
+      h('p', { style: { marginTop: '14px' } }, 'It is 1848. Your jumping-off place for Oregon is Independence, Missouri. Which month will you leave?'),
+      otChoices(g, months, (k) => act({ type: 'setup', month: k }), picks('month'), s.month),
+      h('button', { class: 'ot-link', onclick: () => { otAdvice = otAdvice === 'month' ? null : 'month'; render(); } }, 'Ask for advice'),
+      otAdvice === 'month' ? h('p', { class: 'ot-advice' }, 'Leave too early and there won’t be enough grass for your oxen, and the rivers will be high with spring rain. Leave too late and you may be caught in the snow in the mountains before you reach Oregon. Most wagons left in April or May.') : null,
+      otWaiting(g));
+  }
+
+  function otStore(g) {
+    const w = otWagon(g);
+    const left = w.money - w.cartCost;
+    const rows = OT_ITEMS.map(([k, label, step, unit]) => {
+      const q = w.cart[k];
+      const price = g.prices[k] * (k === 'oxen' ? 2 : k === 'ammo' ? 20 : 1);
+      const shown = k === 'oxen' ? `${q / 2} yoke` : k === 'ammo' ? `${q} (${q / 20} boxes)` : String(q);
+      return h('tr', null,
+        h('td', null, label, h('div', { class: 'ot-unit' }, `${money2(price)}${unit ? ` per ${unit}` : ' each'}`)),
+        h('td', { class: 'ot-qty' },
+          h('button', { class: 'ot-btn', disabled: !q, onclick: () => act({ type: 'cart', item: k, qty: Math.max(0, q - step) }) }, '−'),
+          h('span', null, shown),
+          h('button', { class: 'ot-btn', onclick: () => act({ type: 'cart', item: k, qty: q + step }) }, '+'),
+          k === 'food' ? h('button', { class: 'ot-btn', onclick: () => act({ type: 'cart', item: k, qty: q + 250 }) }, '+250') : null),
+        h('td', { class: 'ot-r' }, money2(q * g.prices[k])));
+    });
+    const family = g.opts.mode === 'family';
+    const readyMine = family ? (w.readyBy || {})[me] : w.ready;
+    const others = family ? g.order.map((p) => `${nameOf(p)} ${(w.readyBy || {})[p] ? '✓' : '…'}`) : g.wagons.filter((x) => x.owners.length).map((x) => `${otLead(x)} ${x.ready ? '✓' : '…'}`);
+    return h('div', { class: 'ot-text' },
+      h('p', { class: 'ot-title' }, 'General Store — Independence, Missouri'),
+      h('p', null, `${g.dateText}. ${family ? 'Your family has' : 'You have'} ${money2(w.money)} to spend.`),
+      h('p', { class: 'ot-advice' }, 'The storekeeper says: “You’ll need oxen to pull your wagon — I recommend at least three yoke. Take 200 pounds of food for each person, two sets of clothing each, plenty of bullets for hunting, and a spare wheel, axle and tongue.”'),
+      h('table', { class: 'ot-store' }, h('tbody', null, rows)),
+      h('div', { class: 'ot-bill' }, `Total bill: ${money2(w.cartCost)}   ·   Money left: ${money2(left)}`),
+      h('div', { class: 'ot-row' },
+        h('button', { class: 'ot-btn wide', onclick: () => act({ type: 'suggest' }) }, 'Fill the list for me'),
+        h('button', { class: `ot-btn wide ${readyMine ? 'on' : ''}`, onclick: () => act({ type: 'ready', on: !readyMine }) }, readyMine ? '✓ Ready to leave (tap to change)' : 'Ready to leave')),
+      h('div', { class: 'ot-wait' }, `Ready: ${others.join(' · ')}`));
+  }
+
+  function otPanelView(g) {
+    const w = otWagon(g);
+    const canAct = g.order.includes(me);
+    if (otPanel === 'supplies') {
+      return h('div', { class: 'ot-panel' }, g.wagons.map((x) => h('div', { class: 'ot-wagon' },
+        h('div', { class: 'ot-title' }, g.opts.mode === 'family' ? 'Your supplies' : `${otLead(x)}’s wagon${x.id === g.myWagon ? ' (yours)' : ''}`),
+        h('div', { class: 'ot-grid' },
+          h('div', null, `Money: ${money2(x.money)}`), h('div', null, `Oxen: ${x.oxen}`),
+          h('div', null, `Sets of clothing: ${x.clothing}`), h('div', null, `Bullets: ${x.ammo}`),
+          h('div', null, `Wagon wheels: ${x.wheel}`), h('div', null, `Wagon axles: ${x.axle}`),
+          h('div', null, `Wagon tongues: ${x.tongue}`), h('div', null, `Pounds of food: ${x.food}`),
+          h('div', null, `Rations: ${x.rations === 'bare' ? 'bare bones' : x.rations}`), h('div', null, `Health: ${x.health}`)),
+        h('div', { class: 'ot-people' }, x.people.map((p) => h('span', { class: p.alive ? (p.sick ? 'sick' : '') : 'dead' }, `${p.alive ? '' : '✝ '}${p.name}${p.sick ? ` (${p.sick})` : ''}`))))));
+    }
+    if (otPanel === 'map') {
+      const c = otCanvasFor(280, 160);
+      OA.map(c.getContext('2d'), g);
+      return h('div', { class: 'ot-panel' }, c, h('div', { class: 'ot-advice' }, `Traveled ${g.miles} of about 2,000 miles. Orange: the way you came.`));
+    }
+    if (otPanel === 'talk') {
+      const lines = g.talk || [];
+      if (!lines.length) return h('div', { class: 'ot-panel' }, 'There’s nobody around to talk to.');
+      const i = otTalk % lines.length;
+      return h('div', { class: 'ot-panel' }, h('p', null, lines[i]),
+        lines.length > 1 ? h('button', { class: 'ot-btn', onclick: () => { otTalk += 1; render(); } }, 'Talk to someone else') : null);
+    }
+    if (otPanel === 'buy' && g.price) {
+      const sets = { oxen: [2], food: [50, 200], clothing: [1, 5], ammo: [20, 100], wheel: [1], axle: [1], tongue: [1] };
+      return h('div', { class: 'ot-panel' },
+        h('div', { class: 'ot-title' }, `${g.atName} — prices are ${g.price === 1 ? 'the same as Independence' : `${Math.round((g.price - 1) * 100)}% higher than Independence`}`),
+        h('div', null, `You have ${money2(w.money)}.`),
+        h('div', { class: 'ot-buy' }, OT_ITEMS.map(([k, label]) => h('div', null, h('span', null, label),
+          sets[k].map((q) => h('button', { class: 'ot-btn', disabled: !canAct, onclick: () => act({ type: 'buy', item: k, qty: q }) }, `+${k === 'oxen' ? '1 yoke' : q} (${money2(g.prices[k] * q * g.price)})`))))));
+    }
+    if (otPanel === 'trade') {
+      const o = w.offer;
+      const txt = (x) => `${x.qty} ${({ oxen: x.qty === 1 ? 'ox' : 'oxen', food: 'pounds of food', clothing: x.qty === 1 ? 'set of clothing' : 'sets of clothing', ammo: 'bullets', wheel: x.qty === 1 ? 'wagon wheel' : 'wagon wheels', axle: x.qty === 1 ? 'wagon axle' : 'wagon axles', tongue: x.qty === 1 ? 'wagon tongue' : 'wagon tongues' })[x.item]}`;
+      return h('div', { class: 'ot-panel' },
+        o && !o.done ? h('div', null, h('p', null, `A traveler would like ${txt(o.want)}. In exchange, they will give you ${txt(o.give)}.`), h('p', null, `You have ${w[o.want.item]}. Are you willing to trade?`),
+          h('div', { class: 'ot-row' }, h('button', { class: 'ot-btn', disabled: !canAct, onclick: () => act({ type: 'tradeAnswer', yes: true }) }, 'Yes'), h('button', { class: 'ot-btn', disabled: !canAct, onclick: () => act({ type: 'tradeAnswer', yes: false }) }, 'No')))
+          : o ? h('p', null, o.done === 'yes' ? 'It’s a deal! Nobody else wants to trade today.' : 'Nobody else wants to trade today.')
+            : h('button', { class: 'ot-btn wide', disabled: !canAct, onclick: () => act({ type: 'trade' }) }, 'Look for someone to trade with'));
+    }
+    if (otPanel === 'rations') {
+      return h('div', { class: 'ot-panel' }, h('p', null, 'How much will your family eat each day?'),
+        otChoices(g, [{ key: 'filling', label: 'Filling — meals are large and generous (3 lb a person)' }, { key: 'meager', label: 'Meager — meals are small, but adequate (2 lb)' }, { key: 'bare', label: 'Bare bones — meals are very small; everyone stays hungry (1 lb)' }], (k) => act({ type: 'rations', level: k }), null, w.rations));
+    }
+    if (otPanel === 'give') {
+      const others = g.wagons.filter((x) => x.id !== w.id && x.people.some((p) => p.alive));
+      if (!others.length) return h('div', { class: 'ot-panel' }, 'There are no other wagons to share with.');
+      if (!others.some((x) => x.id === otGive.to)) otGive.to = others[0].id;
+      const sel = h('select', { onchange: (e) => { otGive.to = e.target.value; } }, others.map((x) => h('option', { value: x.id }, `${otLead(x)}’s wagon (food ${x.food}, oxen ${x.oxen})`)));
+      sel.value = otGive.to;
+      const qs = { food: [25, 100], oxen: [1], clothing: [1], ammo: [20], wheel: [1], axle: [1], tongue: [1], money: [5, 20] };
+      return h('div', { class: 'ot-panel' }, h('p', null, 'Share supplies with another wagon:'), sel,
+        h('div', { class: 'ot-buy' }, Object.entries(qs).map(([k, list]) => h('div', null, h('span', null, k === 'ammo' ? 'Bullets' : k === 'money' ? 'Money' : k[0].toUpperCase() + k.slice(1)),
+          list.map((q) => h('button', { class: 'ot-btn', disabled: !canAct || (w[k] || 0) < q, onclick: () => act({ type: 'give', to: otGive.to, item: k, qty: q }) }, `Give ${k === 'money' ? `$${q}` : q}`))))));
+    }
+    return null;
+  }
+
+  function otTools(g) {
+    const train = g.opts.mode === 'train';
+    const tools = [['supplies', 'Check supplies'], ['map', 'Look at map'], g.at && g.talk && g.talk.length ? ['talk', 'Talk to people'] : null,
+      g.price ? ['buy', 'Buy supplies'] : null, ['trade', 'Attempt to trade'], train ? ['rations', 'Change your rations'] : null, train ? ['give', 'Share with a wagon'] : null].filter(Boolean);
+    return h('div', null, h('div', { class: 'ot-tools' }, tools.map(([k, label]) => h('button', { class: `ot-btn ${otPanel === k ? 'on' : ''}`, onclick: () => { otPanel = otPanel === k ? null : k; render(); } }, label))), otPanelView(g));
+  }
+
+  function otHunt(g) {
+    if (!otHuntCanvas) {
+      otHuntCanvas = otCanvasFor(280, 192);
+      otHuntCanvas.classList.add('ot-hunt');
+      const shoot = (ev) => {
+        const G = game;
+        if (!G || G.phase !== 'hunt' || !G.hunt || !G.order.includes(me)) return;
+        ev.preventDefault();
+        const r = otHuntCanvas.getBoundingClientRect();
+        const x = ((ev.clientX - r.left) / r.width) * 280;
+        const y = ((ev.clientY - r.top) / r.height) * 192;
+        const t = Date.now() + otOffset - G.hunt.startAt;
+        if (t < 0 || G.hunt.done[me]) return;
+        if (otWagon(G).ammo <= 0) { toast('You’re out of bullets!'); return; }
+        let target = null;
+        for (const a of G.hunt.animals) {
+          if (a.dead) continue;
+          const ax = otAnimalX(a, t);
+          if (ax == null) continue;
+          const A = OA.ANIMALS[a.kind];
+          if (Math.abs(x - ax) <= A.w + 5 && y >= a.y - A.rows.length * 2 - 6 && y <= a.y + 5) { target = a; break; }
+        }
+        otLocalShots.push({ by: me, x, y, at: Date.now() + otOffset, hit: target ? target.id : null });
+        otSound(target ? 'hit' : 'shot');
+        act({ type: 'shoot', x: Math.round(x), y: Math.round(y), animal: target ? target.id : undefined });
+      };
+      otHuntCanvas.addEventListener('pointerdown', shoot);
+    }
+    const H = g.hunt;
+    const w = otWagon(g);
+    const mine = H.kills[me] || 0;
+    const team = Object.values(H.kills).reduce((s, x) => s + x, 0);
+    const secs = Math.max(0, Math.ceil((H.endAt - (Date.now() + otOffset)) / 1000));
+    return h('div', null, otHuntCanvas,
+      h('div', { class: 'ot-status' },
+        h('div', null, h('span', { class: 'k' }, 'Bullets:'), ` ${w.ammo}`),
+        h('div', null, h('span', { class: 'k' }, 'You shot:'), ` ${mine} pounds`),
+        g.order.length > 1 ? h('div', null, h('span', { class: 'k' }, 'Everyone:'), ` ${team} pounds`) : null,
+        h('div', null, h('span', { class: 'k' }, 'Time left:'), ` about ${secs} seconds`)),
+      h('p', { class: 'ot-advice' }, 'Tap or click an animal to shoot. Each shot uses one bullet. Each hunter can carry about 100 pounds of meat back to the wagon.'),
+      H.done[me] ? h('div', { class: 'ot-wait' }, 'You’re back at the wagon. Waiting for the other hunters…')
+        : h('button', { class: 'ot-btn wide', onclick: () => act({ type: 'huntDone' }) }, 'Done hunting'));
+  }
+
+  function otScore(g) {
+    if (!g.won) return h('div', { class: 'ot-text' }, h('p', { class: 'ot-title' }, 'Your journey has ended.'), h('p', null, g.result));
+    return h('div', { class: 'ot-text' },
+      h('p', { class: 'ot-title' }, 'Congratulations! You have made it to Oregon!'),
+      h('p', null, g.result),
+      h('table', { class: 'ot-store' }, h('tbody', null,
+        g.score.map((s) => { const w = otWagon(g, s.id); return h('tr', null, h('td', null, g.opts.mode === 'family' ? 'Your family' : `${otLead(w)}’s wagon`), h('td', null, s.alive ? `${s.alive} alive, health ${s.health}${s.mult > 1 ? `, ${s.mult}× bonus (${g.occupations[w.occ].short.toLowerCase()})` : ''}` : 'nobody made it'), h('td', { class: 'ot-r' }, String(s.points))); }),
+        h('tr', null, h('td', null, h('b', null, 'Team score')), h('td', null), h('td', { class: 'ot-r' }, h('b', null, g.total.toLocaleString('en-US')))))));
+  }
+
+  function renderOregon() {
+    const g = game;
+    otOffset = g.now - stateAt;
+    if (!otCanvas) otCanvas = otCanvasFor(280, 120);
+    otStartLoop();
+    // Little beeps for news, a tune on arrival in Oregon
+    const sig = `${g.phase}|${g.msgCount}|${g.msg ? g.msg.text : ''}`;
+    if (sig !== otLastMsgs) {
+      if (g.phase === 'event' && g.msg) otSound(g.msg.tomb ? 'die' : g.msg.arrive === 'willamette' ? 'tune' : 'msg');
+      otLastMsgs = sig;
+    }
+    if (g.phase !== 'menu' && g.phase !== 'river' && g.phase !== 'fork' && otPanel !== 'supplies' && otPanel !== 'map') otPanel = null;
+    if (g.phase !== 'hunt') otLocalShots = [];
+    const watching = !g.order.includes(me);
+    let body;
+    if (g.phase === 'setup') body = otSetup(g);
+    else if (g.phase === 'store') body = otStore(g);
+    else if (g.phase === 'hunt' && g.hunt) body = otHunt(g);
+    else if (g.phase === 'finished') body = otScore(g);
+    else if (g.phase === 'travel') {
+      body = h('div', null, otStatus(g),
+        g.delay > 0 ? h('div', { class: 'ot-wait' }, `Held up by ${g.delayWhy || 'trouble'}…`) : null,
+        h('button', { class: 'ot-btn wide ot-space', disabled: watching, onclick: () => act({ type: 'stop' }) }, 'Press SPACE BAR or tap here to size up the situation'),
+        otTools(g));
+    } else if (g.phase === 'event' && g.msg) {
+      const m = g.msg;
+      body = h('div', { class: 'ot-text' },
+        m.arrive ? h('p', { class: 'ot-title' }, m.place || g.atName || '') : null,
+        m.arrive ? h('p', null, g.dateText) : null,
+        m.tomb ? h('p', { class: 'ot-title' }, `Here lies ${m.tomb}`) : null,
+        h('p', { class: 'ot-msg' }, m.text),
+        h('button', { class: 'ot-btn wide ot-space', disabled: watching, onclick: () => act({ type: 'continue', n: g.msgCount }) }, g.msgCount > 1 ? `Press SPACE BAR to continue (${g.msgCount - 1} more)` : 'Press SPACE BAR to continue'));
+    } else if (g.phase === 'river' && g.river) {
+      const R = g.river;
+      const train = g.opts.mode === 'train';
+      const w = otWagon(g);
+      body = h('div', { class: 'ot-text' },
+        h('p', { class: 'ot-title' }, g.atName), h('p', null, g.dateText),
+        h('p', null, `You must cross the river in order to continue. The river at this point is currently ${R.width} feet across, and ${R.depth} feet deep in the middle.`),
+        h('p', { class: 'ot-advice' }, 'Fording is usually safe in water 2½ feet deep or less. Floating the wagon works in deeper water, but it can tip over.' + (R.ferry ? ` A ferry costs $${R.ferry} and is the safest way, but you may have to wait.` : '') + (R.guide ? ' A local guide knows the safe places to cross.' : '')),
+        train ? h('div', null,
+          h('p', null, 'How will your wagon cross? (If most wagons choose to wait, the whole train waits a day.)'),
+          otChoices(g, R.options, (k) => act({ type: 'cross', key: k }), null, R.picks[w.id]),
+          h('div', { class: 'ot-wait' }, g.wagons.filter((x) => x.owners.length && x.people.some((p) => p.alive)).map((x) => `${otLead(x)} ${R.picks[x.id] ? '✓' : '…'}`).join(' · ')))
+          : h('div', null, h('p', null, 'What would you like to do?'), otChoices(g, g.vote.options, (k) => act({ type: 'vote', key: k }), g.vote.picks, g.vote.mine), otWaiting(g)),
+        otTools(g));
+    } else if (g.vote) {
+      body = h('div', null,
+        g.at ? h('div', { class: 'ot-text' }, h('p', { class: 'ot-title' }, g.atName)) : null,
+        otStatus(g),
+        h('div', { class: 'ot-text' }, h('p', null, g.vote.prompt + (g.order.length > 1 ? ' (Everyone votes.)' : '')),
+          otChoices(g, g.vote.options, (k) => act({ type: 'vote', key: k }), g.order.length > 1 ? g.vote.picks : null, g.vote.mine), otWaiting(g)),
+        otTools(g));
+    } else body = h('div', { class: 'ot-text' }, h('p', null, '…'));
+
+    const crew = g.wagons.map((w) => h('div', { class: 'ot-crew' }, h('b', null, g.opts.mode === 'family' ? 'Your party' : `${otLead(w)}’s wagon`), ` · ${w.health}`,
+      h('div', { class: 'ot-people' }, w.people.map((p) => h('span', { class: p.alive ? (p.sick ? 'sick' : '') : 'dead' }, `${p.alive ? '' : '✝ '}${p.name}`)))));
+    return h('div', { class: 'oh' },
+      h('div', { class: 'ot' },
+        h('div', { class: 'ot-screen' }, g.phase === 'hunt' ? null : otCanvas, body),
+        h('div', { class: 'ot-side' },
+          h('div', { class: 'ot-pills' }, h('span', { class: 'info-pill' }, g.opts.mode === 'family' ? '👪 One wagon' : '🐂 Wagon train'), h('span', { class: 'info-pill' }, `Pace: ${g.pace}`)),
+          crew,
+          h('div', { class: 'wp-log' }, g.log.map((l) => h('div', null, l))),
+          watching ? h('div', { class: 'wait-note' }, 'You’re watching this journey.') : null,
+          h('div', null, hostBar()))));
+  }
+
   // ---------- Risk ----------
   let rkSel = null; // selected territory (attack from / fortify from)
   let rkTarget = null; // attack target / fortify destination
@@ -3567,6 +4038,30 @@
 
   let mcSeen = 0;
   let mcAnim = null; // { board, path, i, active, timer }
+  // Sowing by hand: { key, from, left, board, next, path, phase: 'sow' | 'collect' | 'sent', result }
+  let mcHand = null;
+  let mcPreview = null; // pit being previewed (when the preview option is on)
+  let mcNote = null; // a short hint after a wrong tap
+  let mcQuick = store.get('fgn_mc_quick') === '1'; // sow automatically instead of by hand
+  let mcSkip = false; // don't replay my own hand-sown move
+  // The same rules as the server (games/mancala.js), for sowing by hand and the preview
+  function mcSow(board, side, pit) {
+    const b = [...board];
+    let seeds = b[pit];
+    b[pit] = 0;
+    const skip = side === 0 ? 13 : 6;
+    let i = pit;
+    const path = [];
+    while (seeds > 0) { i = (i + 1) % 14; if (i === skip) continue; b[i] += 1; path.push(i); seeds -= 1; }
+    const myStore = side === 0 ? 6 : 13;
+    const mine = (k) => (side === 0 ? k <= 5 : k >= 7 && k <= 12);
+    const extra = i === myStore;
+    let capture = null;
+    if (!extra && mine(i) && b[i] === 1 && b[12 - i] > 0) capture = { pit: i, from: 12 - i, seeds: b[12 - i] + 1 };
+    return { last: i, path, extra, capture };
+  }
+  function mcSetQuick(v) { mcQuick = v; store.set('fgn_mc_quick', v ? '1' : '0'); }
+  const mcNext = (i, side) => { let k = (i + 1) % 14; if (k === (side === 0 ? 13 : 6)) k = (k + 1) % 14; return k; };
   function mcSeeds(n, key, big) {
     // Seeds scattered in the pit (the same spots every time for the same pit)
     const shown = Math.min(n, big ? 36 : 18);
@@ -3583,7 +4078,13 @@
   function renderMancala() {
     const g = game;
     const lm = g.lastMove;
-    // Animate the newest move: seeds drop one pit at a time
+    const side0 = g.mySide >= 0 ? g.mySide : 0;
+    const key = lm ? lm.no : 0;
+    if (mcHand && (mcHand.key !== key || !g.myTurn) && mcHand.phase !== 'sent') mcHand = null;
+    if (mcHand && mcHand.phase === 'sent' && mcHand.key !== key) mcHand = null;
+    if (!g.myTurn) mcPreview = null;
+    // Animate the newest move: seeds drop one pit at a time (not my own hand-sown move)
+    if (lm && lm.no !== mcSeen && mcSkip && lm.by === me) { mcSeen = lm.no; mcSkip = false; }
     if (lm && lm.no !== mcSeen) {
       mcSeen = lm.no;
       if (mcAnim && mcAnim.timer) clearInterval(mcAnim.timer);
@@ -3593,34 +4094,114 @@
       mcAnim = { board: start, path: lm.path, i: 0, active: null };
       mcAnim.timer = setInterval(() => {
         if (!mcAnim) return;
-        if (mcAnim.i >= mcAnim.path.length) { clearInterval(mcAnim.timer); mcAnim = null; render(); return; }
+        if (mcAnim.i >= mcAnim.path.length) {
+          clearInterval(mcAnim.timer);
+          if (lm.capture) mcSound('capture', true);
+          else if (lm.extra && lm.by === me) mcSound('free');
+          mcAnim = null; render(); return;
+        }
         const at = mcAnim.path[mcAnim.i++];
+        mcSound(at === 6 || at === 13 ? 'store' : 'seed', true);
         mcAnim.board[at] += 1;
         mcAnim.active = at;
         render();
       }, step);
     }
-    const board = mcAnim ? mcAnim.board : g.board;
+    const board = mcHand ? mcHand.board : mcAnim ? mcAnim.board : g.board;
     const animating = !!mcAnim;
+    const hand = mcHand;
+    // --- Sowing by hand ---
+    const sendSow = () => { mcHand.phase = 'sent'; mcSkip = true; if (mcHand.result.extra) setTimeout(() => mcSound('free'), 150); act({ type: 'sow', pit: mcHand.from }); };
+    const finishSow = () => {
+      const res = mcHand.result;
+      if (res.capture) { mcHand.phase = 'collect'; render(); return; }
+      sendSow();
+      render();
+    };
+    const drop = () => {
+      const hd = mcHand;
+      mcSound(hd.next === (side0 === 0 ? 6 : 13) ? 'store' : 'seed');
+      hd.board[hd.next] += 1;
+      hd.path.push(hd.next);
+      hd.left -= 1;
+      if (hd.left === 0) finishSow();
+      else { hd.next = mcNext(hd.next, side0); render(); }
+    };
+    const collect = () => {
+      const c = mcHand.result.capture;
+      const st = side0 === 0 ? 6 : 13;
+      mcHand.board[st] += mcHand.board[c.pit] + mcHand.board[c.from];
+      mcHand.board[c.pit] = 0;
+      mcHand.board[c.from] = 0;
+      mcHand.collected = true;
+      mcSound('capture');
+      render();
+      setTimeout(() => { if (mcHand && mcHand.phase === 'collect') sendSow(); }, 450);
+    };
+    const finishForMe = () => {
+      if (!mcHand) return;
+      if (mcHand.phase === 'sow') {
+        while (mcHand.left > 0) { mcHand.board[mcHand.next] += 1; mcHand.path.push(mcHand.next); mcHand.left -= 1; if (mcHand.left) mcHand.next = mcNext(mcHand.next, side0); }
+      }
+      if (mcHand.result.capture && !mcHand.collected) { mcHand.phase = 'collect'; collect(); return; }
+      sendSow();
+      render();
+    };
+    const pickUp = (i) => {
+      mcPreview = null;
+      if (mcQuick) { act({ type: 'sow', pit: i }); return; }
+      const b = [...g.board];
+      const n = b[i];
+      b[i] = 0;
+      mcHand = { key, from: i, left: n, board: b, next: mcNext(i, side0), path: [], phase: 'sow', result: mcSow(g.board, side0, i) };
+      render();
+    };
+    const tapPit = (i) => {
+      mcNote = null;
+      if (hand && hand.phase === 'sow') {
+        if (i === hand.next) drop();
+        else { mcNote = 'Drop the next seed in the glowing pit.'; render(); }
+        return;
+      }
+      if (hand && hand.phase === 'collect') {
+        const c = hand.result.capture;
+        if (!hand.collected && (i === c.pit || i === c.from)) collect();
+        return;
+      }
+      if (!(g.myTurn && !animating && g.legal.includes(i))) return;
+      // With the preview on, the first tap on a phone shows where the seeds would go
+      if (g.opts.preview === 'on' && mcPreview !== i && window.matchMedia('(hover: none)').matches) { mcPreview = i; render(); return; }
+      pickUp(i);
+    };
+    const preview = !hand && g.opts.preview === 'on' && mcPreview !== null && g.myTurn && !animating && g.legal.includes(mcPreview) ? mcSow(g.board, side0, mcPreview) : null;
     const side = g.mySide >= 0 ? g.mySide : 0;
     const other = 1 - side;
     const pits = (sd) => (sd === 0 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12]);
     const store = (sd) => (sd === 0 ? 6 : 13);
     const pidOf = (sd) => g.order[sd];
-    const canPlay = g.myTurn && !animating;
+    const canPlay = g.myTurn && !animating && !hand;
 
     const pitEl = (i) => {
       const playable = canPlay && g.legal.includes(i);
-      const capt = !animating && lm && lm.capture && (lm.capture.pit === i || lm.capture.from === i);
-      return h(playable ? 'button' : 'div', {
-          class: `mc-pit ${playable ? 'ok' : ''} ${mcAnim && mcAnim.active === i ? 'hit' : ''} ${!animating && lm && lm.pit === i ? 'from' : ''} ${capt ? 'capt' : ''}`,
-          onclick: playable ? () => act({ type: 'sow', pit: i }) : undefined,
+      const nextHere = hand && hand.phase === 'sow' && hand.next === i;
+      const toCollect = hand && hand.phase === 'collect' && !hand.collected && (hand.result.capture.pit === i || hand.result.capture.from === i);
+      const capt = !hand && !animating && lm && lm.capture && (lm.capture.pit === i || lm.capture.from === i);
+      const land = preview && preview.last === i;
+      const prevFrom = preview && mcPreview === i;
+      const tappable = playable || nextHere || toCollect || (hand && hand.phase === 'sow');
+      return h(tappable ? 'button' : 'div', {
+          class: `mc-pit ${playable ? 'ok' : ''} ${nextHere ? 'next' : ''} ${toCollect ? 'collect' : ''} ${land ? 'land' : ''} ${prevFrom ? 'previewing' : ''} ${hand && hand.from === i ? 'from' : ''} ${mcAnim && mcAnim.active === i ? 'hit' : ''} ${!hand && !animating && lm && lm.pit === i ? 'from' : ''} ${capt ? 'capt' : ''}`,
+          onclick: tappable ? () => tapPit(i) : undefined,
+          onmouseenter: playable && g.opts.preview === 'on' ? () => { if (mcPreview !== i) { mcPreview = i; render(); } } : undefined,
+          onmouseleave: playable && g.opts.preview === 'on' ? () => { if (mcPreview === i) { mcPreview = null; render(); } } : undefined,
           'aria-label': `Pit with ${board[i]} seeds`,
         },
         h('div', { class: 'mc-seeds' }, mcSeeds(board[i], i, false)),
         h('span', { class: 'mc-count' }, String(board[i])));
     };
-    const storeEl = (sd) => h('div', { class: `mc-store ${mcAnim && mcAnim.active === store(sd) ? 'hit' : ''}` },
+    const storeEl = (sd) => h(hand && hand.phase === 'sow' && hand.next === store(sd) ? 'button' : 'div', {
+        class: `mc-store ${mcAnim && mcAnim.active === store(sd) ? 'hit' : ''} ${hand && hand.phase === 'sow' && hand.next === store(sd) ? 'next' : ''} ${hand && hand.phase === 'collect' && sd === side0 ? 'collect-to' : ''} ${preview && preview.last === store(sd) ? 'land' : ''}`,
+        onclick: hand && hand.phase === 'sow' && hand.next === store(sd) ? () => drop() : undefined },
       h('div', { class: 'mc-seeds' }, mcSeeds(board[store(sd)], store(sd) + 50, true)),
       h('span', { class: 'mc-count big' }, String(board[store(sd)])),
       h('span', { class: 'mc-store-name' }, pidOf(sd) === me ? 'Your store' : `${nameOf(pidOf(sd))}’s store`));
@@ -3641,6 +4222,9 @@
 
     let msg;
     if (g.finished) msg = null;
+    else if (hand && hand.phase === 'sow') msg = `🤚 ${hand.left} seed${hand.left === 1 ? '' : 's'} in your hand — tap the glowing ${hand.next === (side0 === 0 ? 6 : 13) ? 'store' : 'pit'} to drop one.`;
+    else if (hand && hand.phase === 'collect') msg = hand.collected ? `💥 Captured ${hand.result.capture.seeds} seeds!` : `💥 Capture! Tap the glowing seeds to sweep all ${hand.result.capture.seeds} into your store.`;
+    else if (hand && hand.phase === 'sent') msg = hand.result.extra ? '🎉 Last seed in your store — go again!' : '…';
     else if (animating) msg = 'Sowing…';
     else if (g.myTurn) msg = lm && lm.extra && lm.by === me ? '🎉 Another turn! Pick a pit.' : 'Your turn — tap one of your pits.';
     else msg = lm && lm.extra && lm.by === g.current ? `${nameOf(g.current)} gets another turn…` : `${nameOf(g.current)}'s turn`;
@@ -3649,7 +4233,22 @@
     const info = h('div', { class: 'oh-info' },
       h('div', { class: 'info-pill' }, `${g.opts.seeds} seeds per pit`),
       h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
-    const table = h('div', { class: 'table mc-table' }, h('div', { class: 'mc-labels' }, labelTop), boardEl, labelBottom, event, msg ? h('div', { class: 'table-msg', style: { fontSize: '1.1rem' } }, msg) : null);
+    let previewMsg = null;
+    if (preview) {
+      const st = side0 === 0 ? 6 : 13;
+      previewMsg = preview.extra ? `Preview: the last seed lands in your store — free turn!` : preview.capture ? `Preview: you’d capture ${preview.capture.seeds} seeds!` : preview.last === (side0 === 0 ? 13 : 6) ? '' : `Preview: the last seed lands ${preview.last === st ? 'in your store' : (side0 === 0 ? preview.last <= 5 : preview.last >= 7) ? 'on your side' : 'on the other side'}.`;
+      if (window.matchMedia('(hover: none)').matches) previewMsg += ' Tap the pit again to pick it up.';
+    }
+    const handBar = hand && hand.phase !== 'sent' ? h('div', { class: 'mc-handbar' },
+      hand.phase === 'sow' && !hand.path.length ? h('button', { class: 'btn small', onclick: () => { mcHand = null; render(); } }, '↩️ Put them back') : null,
+      h('button', { class: 'btn small', onclick: finishForMe }, '⏩ Finish for me')) : null;
+    const quickToggle = g.mySide >= 0 && !g.finished ? h('label', { class: 'mc-quick' },
+      h('input', { type: 'checkbox', checked: mcQuick, onchange: (e) => mcSetQuick(e.target.checked) }), ' Quick sow (drop the seeds for me)') : null;
+    const table = h('div', { class: 'table mc-table' }, h('div', { class: 'mc-labels' }, labelTop), boardEl, labelBottom, event,
+      msg ? h('div', { class: 'table-msg', style: { fontSize: '1.1rem' } }, msg) : null,
+      mcNote ? h('div', { class: 'mc-note' }, mcNote) : null,
+      previewMsg ? h('div', { class: 'mc-preview' }, previewMsg) : null,
+      handBar, quickToggle);
     const wrap = h('div', { class: 'oh' }, info, table);
     if (g.finished && !animating) {
       const names = (g.winners || []).map(nameOf);

@@ -19,7 +19,8 @@
     "test:risk": "node test/risk.js",
     "test:correspondence": "node test/correspondence.js",
     "test:balderdash": "node test/balderdash.js",
-    "test:pictionary": "node test/pictionary.js"
+    "test:pictionary": "node test/pictionary.js",
+    "test:oregon": "node test/oregon.js"
   },
   "engines": {
     "node": ">=18"

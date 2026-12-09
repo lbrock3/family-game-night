@@ -1,6 +1,6 @@
 # 🎲 Family Game Night 🃏
 
-Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Risk**, **Hunt the Wumpus** (co-op), **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **Boggle**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
+Online multiplayer **Yahtzee**, **Mancala**, **Chess**, **Risk**, **The Oregon Trail** (co-op), **Hunt the Wumpus** (co-op), **Oh Hell**, **Uno**, **Wahoo**, **Spades**, **Hearts**, **Rummy**, **Scrabble**, **Boggle**, **President**, **Spite and Malice**, **Texas Hold 'Em**, **Taboo**, **Balderdash**, **Pictionary** and **Mexican Train** dominoes for the family, with **voice chat**, text chat and emoji reactions.
 No accounts: everyone types a name and a 4-letter room code (or opens the invite link).
 
 - **Yahtzee**: 1–8 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
@@ -97,8 +97,10 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Host options: **Tournament** (lose your chips and you're out; the last player with chips wins) or **Relaxed** (run out and you buy back in next hand; the final ranking counts rebuys). Starting chips 1,000 / 2,000 / 5,000, with blinds starting at 1/100 and 1/50 of that. Blinds go up every 5, 10 or 20 hands, or never.
   - Bots estimate their chances by dealing out the rest of the cards hundreds of times. Easy calls too much, Normal plays solid hands and pot odds, and Hard also sizes its bets, shoves when short and bluffs now and then.
 - **Mancala** (Kalah rules, 2 players, or you against a bot):
-  - Each player has 6 pits and a store. The host picks 3, 4, 5 or 6 starting seeds per pit. Tap one of your pits: its seeds are dropped one by one counterclockwise (you see each one drop), into your own store but skipping your opponent's.
-  - Last seed in your store: take another turn. Last seed in one of your own empty pits with seeds straight across: capture them all. When one side is empty, the game ends and the other player keeps what's left on their side. Most seeds wins.
+  - Each player has 6 pits and a store. The host picks 3, 4, 5 or 6 starting seeds per pit. Tap one of your pits to pick up its seeds, then sow them by hand: the next pit glows, and each tap drops one seed (counterclockwise, into your own store but skipping your opponent's). ⏩ Finish for me drops the rest; a “Quick sow” checkbox (remembered on each device) sows every move automatically. Other players' moves and bot moves play out seed by seed.
+  - Last seed in your store: take another turn. Last seed in one of your own empty pits with seeds straight across: capture them all — the two pits glow red and you tap them to sweep the seeds into your store.
+  - Sounds: a click for each seed, a thunk in the store, a clatter for a capture and a rising note for a free turn (Sound on/off button). Android phones also buzz on your own moves.
+  - Optional **move preview** (host): point at a pit (on a phone, tap it once) to see where the last seed lands and whether it earns a free turn or a capture. When one side is empty, the game ends and the other player keeps what's left on their side. Most seeds wins.
   - On phones the board stands upright (your pits down the left, your store at the bottom) so the pits stay big enough to tap.
   - Bots: Easy mostly picks at random. Normal looks one move ahead for extra turns and captures. Hard thinks several moves ahead for both players (minimax) and is tough to beat.
 - **Boggle** (1–8 players, people and bots, everyone plays at once):
@@ -125,6 +127,15 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - How to win (host): **Classic** world domination, or faster games: **secret missions**, **capitals** (hold every capital) or **most territories after 6, 10 or 15 rounds**.
   - Map view (with zoom) or a List view grouped by continent; phones start in List view. Glowing territories are the ones you can tap.
   - Bots: Easy spreads out and attacks now and then; Normal builds up on borders and attacks when it outnumbers a neighbor; Hard also chases continents, capitals and weak players and guards its continents.
+- **The Oregon Trail** (co-op, 1–6 players, people and bots), a take on the 1985 Apple II game with all-new pictures, text and sounds:
+  - Apple II look: a black screen with chunky pixel pictures in the machine's six colors, bold text below, and "Press SPACE BAR to continue".
+  - The real 1848 trail: Independence, the Kansas and Big Blue rivers, Fort Kearney, Chimney Rock, Fort Laramie, Independence Rock, South Pass (shortcut or Fort Bridger), the Green River, Soda Springs, Fort Hall, the Snake River, Fort Boise, the Blue Mountains (Fort Walla Walla or straight on), The Dalles (float down the Columbia or pay the Barlow Road toll) and the Willamette Valley — about 2,000 miles.
+  - Choose an occupation (banker $1,600, carpenter $800 with double points, farmer $400 with triple points) and the month to leave, then shop at the store (oxen, food, clothing, bullets, spare wheels, axles, tongues).
+  - The wagon rolls on one day at a time (the server moves it along). Anyone can stop to size up the situation: change the pace or rations, rest, hunt, trade, talk to people, buy supplies at forts, check supplies or look at the map.
+  - Weather, health, illness and injuries (dysentery, cholera, a broken arm…), thieves, broken wagon parts, lost trails, storms and blizzards. River crossings: ford, caulk and float, ferry, a guide on the Snake, or wait for the water to go down.
+  - Hunting: everyone hunts together on one field — tap an animal to shoot. Each hunter carries about 100 pounds back.
+  - Host option **How to travel**: **One wagon** (everyone is in one family and shares supplies; big choices are voted on, ties go to the first player) or **Wagon train** (everyone leads their own wagon with their own money, store, rations and river crossing; the train votes on going on, the pace, resting, hunting and which way to go; wagons share supplies, lend spare parts, help pay the Barlow toll and help each other at rivers). **Level**: Easy, Normal or Hard.
+  - Bots go along with the people's votes, look after their own wagon, share food with wagons in trouble and hunt. At the end there's a team score.
 - **Hunt the Wumpus** (co-op, 1–6 players, people and bots on one team):
   - The classic 20-room cave (each room has tunnels to 3 others), drawn as a map. Hidden in it: the Wumpus, bottomless pits and super bats. In a room next to one you sense it: 👃 smell (Wumpus), 💨 draft (pit), 🔊 bats.
   - Everything the team senses goes on the shared map, and anyone can tap a room to mark it 🕳️? 🦇? 👹? or ✅ safe.
@@ -279,6 +290,8 @@ games/mancala.js   Mancala rules (summary at the top of the file)
 games/boggle.js    Boggle rules, dice, word checking and the board solver (summary at the top of the file)
 games/risk.js      Risk rules, setup, cards and ways to win (summary at the top of the file)
 games/risk/maps.js the Risk maps: territories, continents, bonuses and borders
+games/oregon.js    The Oregon Trail (co-op) rules, two travel modes (summary at the top); games/oregon/trail.js has the stops, distances and prices
+public/oregon-art.js  The Oregon Trail's Apple II-style pictures (drawn in code)
 games/wumpus.js    Hunt the Wumpus (co-op) rules, cave and options (summary at the top of the file)
 games/chess.js     Chess game: turns, undo, draws, resigning (summary at the top of the file)
 games/chess/engine.js  chess rules engine: legal moves, check, notation (checked against standard perft counts)
@@ -294,6 +307,7 @@ test/pictionary.js Pictionary end to end (live strokes, hidden word, both modes)
 test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm run test:balderdash
 test/boggle.js     Boggle end to end (word checks, hidden words, shared words, timer): npm run test:boggle
 test/risk.js       Risk rules, plus bots finishing games on every map and goal: npm run test:risk
+test/oregon.js     The Oregon Trail rules, plus bot parties playing whole journeys: npm run test:oregon
 test/wumpus.js     Hunt the Wumpus rules, plus bot teams in hundreds of caves: npm run test:wumpus
 test/correspondence.js  correspondence Chess and Risk: leaving, “Your turn” list, bots while away, time limits, restarts: npm run test:correspondence
 test/chess.js      Chess end to end (undo vs. bots and people, draws, resigning): npm run test:chess

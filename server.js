@@ -32,6 +32,7 @@ const GAMES = {
   chess: require('./games/chess'),
   boggle: require('./games/boggle'),
   wumpus: require('./games/wumpus'),
+  oregon: require('./games/oregon'),
   risk: require('./games/risk'),
 };
 const MAX_ROOM = 10;
@@ -438,6 +439,7 @@ function startGame(room) {
 function syncNames(room) {
   if (!room.game) return;
   room.game.names = Object.fromEntries(room.players.map((p) => [p.id, p.name]));
+  room.game.botIds = room.players.filter((p) => p.bot).map((p) => p.id);
 }
 
 function shuffleCopy(a) {

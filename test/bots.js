@@ -8,7 +8,7 @@ const os = require('os');
 const assert = require('assert');
 const { io } = require('socket.io-client');
 const bots = require('../games/bots');
-const GAME_NAMES = { yahtzee: 'Yahtzee', ohhell: 'Oh Hell', uno: 'Uno', wahoo: 'Wahoo', rummy: 'Rummy', jacktionary: 'Scrabble', spades: 'Spades', hearts: 'Hearts', president: 'President', mexicantrain: 'Mexican Train', holdem: "Texas Hold 'Em", spite: 'Spite and Malice', mancala: 'Mancala', chess: 'Chess', boggle: 'Boggle', wumpus: 'Hunt the Wumpus', risk: 'Risk' };
+const GAME_NAMES = { yahtzee: 'Yahtzee', ohhell: 'Oh Hell', uno: 'Uno', wahoo: 'Wahoo', rummy: 'Rummy', jacktionary: 'Scrabble', spades: 'Spades', hearts: 'Hearts', president: 'President', mexicantrain: 'Mexican Train', holdem: "Texas Hold 'Em", spite: 'Spite and Malice', mancala: 'Mancala', chess: 'Chess', boggle: 'Boggle', wumpus: 'Hunt the Wumpus', risk: 'Risk', oregon: 'The Oregon Trail' };
 
 const PORT = 8113;
 const URL = `http://localhost:${PORT}`;
@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let server;
 async function startServer() {
   server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), SAVE_DIR, DB_HOST: '', BOT_DELAY_MS: '15', PAUSE_SCALE: '0.01' }, stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, PORT: String(PORT), SAVE_DIR, DB_HOST: '', BOT_DELAY_MS: '15', PAUSE_SCALE: '0.01', OREGON_DAY_MS: '5', OREGON_HUNT_MS: '1500' }, stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((res, rej) => { server.stdout.on('data', (d) => { if (String(d).includes('running at')) res(); }); server.on('exit', rej); });
 }
@@ -170,7 +170,7 @@ async function playToEnd(people, type, { maxHands = 3, onHand } = {}) {
   // --- every other game: one person and bots of all three levels ---
   const others = [
     ['yahtzee', {}, 3], ['ohhell', { mode: 'down', maxCards: 4 }, 4], ['uno', {}, 4], ['wahoo', { passing: 'noPassOwn', marbles: 4 }, 4],
-    ['rummy', { length: 100, callRummy: true }, 4], ['jacktionary', { check: 'challenge', timer: 0 }, 3], ['jacktionary', { check: 'auto', timer: 0 }, 2], ['president', { target: 10 }, 5], ['mexicantrain', { rounds: 4 }, 6], ['holdem', { mode: 'tournament', chips: 1000, blindsUp: 5 }, 4], ['spite', { payoff: 13 }, 3], ['mancala', { seeds: 4 }, 2], ['chess', {}, 2], ['boggle', { rounds: 2, seconds: 60 }, 3], ['wumpus', { level: 'normal' }, 3], ['wumpus', { level: 'hard', turns: 'together', revive: 'off' }, 2], ['risk', { map: 'europe', goal: 'turns', rounds: 6 }, 3], ['risk', { map: 'duel', goal: 'missions', setup: 'pick' }, 2],
+    ['rummy', { length: 100, callRummy: true }, 4], ['jacktionary', { check: 'challenge', timer: 0 }, 3], ['jacktionary', { check: 'auto', timer: 0 }, 2], ['president', { target: 10 }, 5], ['mexicantrain', { rounds: 4 }, 6], ['holdem', { mode: 'tournament', chips: 1000, blindsUp: 5 }, 4], ['spite', { payoff: 13 }, 3], ['mancala', { seeds: 4 }, 2], ['chess', {}, 2], ['boggle', { rounds: 2, seconds: 60 }, 3], ['wumpus', { level: 'normal' }, 3], ['wumpus', { level: 'hard', turns: 'together', revive: 'off' }, 2], ['risk', { map: 'europe', goal: 'turns', rounds: 6 }, 3], ['risk', { map: 'duel', goal: 'missions', setup: 'pick' }, 2], ['oregon', { mode: 'family', level: 'normal' }, 3], ['oregon', { mode: 'train', level: 'easy' }, 3],
   ];
   for (const [type, options, seats] of others) {
     for (const b of leon2.state.room.players.filter((p) => p.bot)) await leon2.emit('kick', { id: b.id });
