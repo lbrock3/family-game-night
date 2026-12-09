@@ -105,6 +105,10 @@ function siteOf(socket) {
 const isFinished = (game) => !!game && (game.phase === 'finished' || game.finished === true);
 // Bots are always "connected", so anything that asks "is anybody here?" must ask about people.
 const humanHere = (room) => room.players.some((p) => p.connected && !p.bot);
+// Correspondence games (Chess, Risk) carry on while nobody has the page open: bots still
+// move and turn time limits still run.
+const isCorr = (room) => !!(room && room.game && room.game.opts && room.game.opts.play === 'mail' && !isFinished(room.game));
+const keepsGoing = (room) => humanHere(room) || isCorr(room);
 
 function cleanName(name) {
   const n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 20);
@@ -165,7 +169,8 @@ function saveRecord(room) {
     summary: {
       gameType: room.game.type,
       title: mod.meta.name,
-      players: seated.map((p) => ({ id: p.id, name: p.name, color: p.color })),
+      players: seated.map((p) => ({ id: p.id, name: p.name, color: p.color, ...(p.bot ? { bot: true } : {}) })),
+      ...(isCorr(room) ? { corr: true, waiting: mod.waiting ? mod.waiting(room.game) : [], deadline: mod.deadline ? mod.deadline(room.game) : null } : {}),
     },
     data: {
       v: 1,
@@ -233,7 +238,7 @@ function restoreRoom(site, code) {
       room.chat = Array.isArray(d.chat) ? d.chat : [];
       const mod = GAMES[room.game.type];
       if (mod.resume) mod.resume(room.game); // finish a trick that was on display when it was saved
-      resetClock(room); // a fresh turn timer for whoever's turn it is
+      if (!isCorr(room)) resetClock(room); // a fresh turn timer for whoever's turn it is (correspondence deadlines are fixed dates)
       syncNames(room);
       systemChat(room, `Saved game of ${mod.meta.name} reopened.`);
       return room;
@@ -249,7 +254,7 @@ function scheduleDeadline(room) {
   clearTimeout(room.turnTimer);
   room.turnTimer = null;
   const mod = room.game && GAMES[room.game.type];
-  if (!mod || !mod.deadline || !humanHere(room)) return;
+  if (!mod || !mod.deadline || !keepsGoing(room)) return;
   const at = mod.deadline(room.game);
   if (!at) return;
   const game = room.game;
@@ -294,7 +299,7 @@ function runAction(room, pid, action, answer) {
 // game never plays itself.
 function findBotMove(room) {
   const g = room.game;
-  if (!g || isFinished(g) || !bots.supports(g.type) || !humanHere(room)) return null;
+  if (!g || isFinished(g) || !bots.supports(g.type) || !keepsGoing(room)) return null;
   const mod = GAMES[g.type];
   const seated = g.order.map((id) => room.players.find((p) => p.id === id));
   // In games where everyone plays at once (Boggle), bots take turns at random
@@ -494,7 +499,7 @@ io.on('connection', (socket) => {
     // Nobody can approve seats or start games without a host, so the first person
     // to arrive becomes host if the host isn't here.
     const hostHere = room.players.some((p) => p.id === room.hostId && p.connected);
-    if (!humanHere(room)) resetClock(room); // the clock was paused while the room was empty
+    if (!humanHere(room) && !isCorr(room)) resetClock(room); // the clock was paused while the room was empty
     let player = room.players.find((p) => p.id === id);
     if (!player) {
       if (room.players.length >= MAX_ROOM) return reply(ack, { error: `This room is full (${MAX_ROOM} players).` });
@@ -685,6 +690,28 @@ io.on('connection', (socket) => {
     if (!me) return reply(ack, { ok: true, keepDays: saves.KEEP_DAYS, games: [] });
     try {
       const list = (await saves.list(site)).filter((r) => GAMES[r.summary.gameType] && r.summary.players.some((p) => p.id === me)); // skip games that were removed
+      // Correspondence games that aren't open right now (after a restart, say) are reopened
+      // here, so a bot whose turn it is moves and a turn that ran out of time is settled.
+      for (const r of list) {
+        if (!r.summary.corr || rooms.has(r.code)) continue;
+        const waitingOnBot = (r.summary.waiting || []).some((id) => r.summary.players.some((p) => p.id === id && p.bot));
+        const late = r.summary.deadline && r.summary.deadline <= Date.now();
+        if (waitingOnBot || late) {
+          const room = await restoreRoom(site, r.code).catch(() => null);
+          if (room) { syncNames(room); broadcast(room); }
+        }
+      }
+      // Whose turn it is, from the open game if there is one
+      const corrInfo = (r) => {
+        const live = rooms.get(r.code);
+        if (live && live.site === site && live.game) {
+          if (!isCorr(live)) return null;
+          const mod = GAMES[live.game.type];
+          return { waiting: mod.waiting ? mod.waiting(live.game) : [], deadline: mod.deadline ? mod.deadline(live.game) : null };
+        }
+        return r.summary.corr ? { waiting: r.summary.waiting || [], deadline: r.summary.deadline || null } : null;
+      };
+      const nameIn = (r, id) => { const p = r.summary.players.find((q) => q.id === id); return p ? p.name : 'someone'; };
       reply(ack, {
         ok: true,
         keepDays: saves.KEEP_DAYS,
@@ -698,6 +725,11 @@ io.on('connection', (socket) => {
             mine: !!me && r.summary.players.some((p) => p.id === me),
             updatedAt: live && live.game && live.site === site ? live.lastActive : r.updatedAt,
             playingNow: !!(live && live.site === site && humanHere(live)),
+            ...(() => {
+              const c = corrInfo(r);
+              if (!c) return {};
+              return { corr: true, myTurn: c.waiting.includes(me), waitingFor: c.waiting.filter((id) => id !== me).map((id) => nameIn(r, id)), deadline: c.deadline };
+            })(),
           };
         }),
       });
@@ -882,7 +914,8 @@ setInterval(() => guard('room clean-up', () => {
   const cutoff = Date.now() - 12 * 60 * 60 * 1000;
   for (const [code, room] of rooms) {
     // (A game in a removed room stays saved and can be reopened from the home screen.)
-    if (room.lastActive < cutoff && !humanHere(room)) {
+    // (Correspondence games stay open, so their bots and time limits keep running, unless untouched for a month.)
+    if (room.lastActive < cutoff && !humanHere(room) && (!isCorr(room) || room.lastActive < Date.now() - 30 * 24 * 60 * 60 * 1000)) {
       if (room.saveTimer) saveNow(room);
       clearTimeout(room.pauseTimer);
       clearTimeout(room.turnTimer);

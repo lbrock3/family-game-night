@@ -1324,3 +1324,10 @@ button.dom { cursor: pointer; }
 .rk-link.over { stroke-dasharray: 6 5; stroke: #fff; opacity: 0.9; pointer-events: none; }
 .draw-error { margin: 20px auto; max-width: 600px; padding: 16px; border-radius: 12px; background: rgba(250, 82, 82, 0.15); }
 .draw-error pre { white-space: pre-wrap; font-size: 0.85rem; opacity: 0.85; }
+
+/* Correspondence games */
+.corr-bar { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: rgba(116, 192, 252, 0.12); box-shadow: inset 0 0 0 1px rgba(116, 192, 252, 0.35); }
+.corr-bar.mine { background: rgba(255, 214, 10, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 214, 10, 0.5); }
+.saved-turn { font-weight: 700; margin-top: 2px; opacity: 0.85; }
+.saved-turn.mine { color: #ffd43b; opacity: 1; }
+.saved-left { font-weight: 400; }

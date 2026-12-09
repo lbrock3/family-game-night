@@ -5,6 +5,8 @@
 // Undo (it's a casual game): a player can take back their last move. If the opponent has already
 // replied, both moves go back so it's your turn again. Against a person, the other player is
 // asked first; bots always say yes. The host can turn undo off (option undo: 'ask' | 'off').
+// Correspondence play (option play: 'mail'): players move whenever they like, days apart if
+// they want. With a time limit (turnDays: 1, 3 or 7), a player who doesn't move in time loses.
 const E = require('./chess/engine');
 
 const meta = {
@@ -12,7 +14,7 @@ const meta = {
   name: 'Chess',
   minPlayers: 2,
   maxPlayers: 2,
-  defaultOptions: { undo: 'ask' },
+  defaultOptions: { undo: 'ask', play: 'live', turnDays: 0 },
 };
 
 function create(playerIds, options = {}) {
@@ -21,7 +23,8 @@ function create(playerIds, options = {}) {
   return {
     type: 'chess',
     order,
-    opts: { undo: options.undo === 'off' ? 'off' : 'ask' },
+    opts: { undo: options.undo === 'off' ? 'off' : 'ask', play: options.play === 'mail' ? 'mail' : 'live', turnDays: options.play === 'mail' && [1, 3, 7].includes(Number(options.turnDays)) ? Number(options.turnDays) : 0 },
+    turnStarted: Date.now(),
     fen: E.toFen(pos),
     history: [], // [{ from, to, promotion, san, fenBefore, by }]
     keys: [E.key(pos)],
@@ -108,6 +111,7 @@ function handle(state, pid, action) {
       state.fen = E.toFen(next);
       state.keys.push(E.key(next));
       state.undoRequest = null;
+      state.turnStarted = Date.now();
       if (state.drawOffer && state.drawOffer !== pid) state.drawOffer = null; // moving instead of answering declines
       checkEnd(state, next);
       return { ok: true };
@@ -132,6 +136,7 @@ function handle(state, pid, action) {
       state.undoRequest = null;
       if (n) {
         undoPlies(state, n);
+        state.turnStarted = Date.now();
         state.log.push(`${nameOf(state, r.by)} took back a move.`);
       }
       return { ok: true };
@@ -167,6 +172,27 @@ function handle(state, pid, action) {
     default:
       return { error: 'Unknown action.' };
   }
+}
+
+// Correspondence time limit (the server calls these)
+const DAY = () => Number(process.env.CORR_MS_PER_DAY) || 24 * 60 * 60 * 1000;
+function deadline(state) {
+  if (state.finished || state.opts.play !== 'mail' || !state.opts.turnDays) return null;
+  return (state.turnStarted || Date.now()) + state.opts.turnDays * DAY();
+}
+function timeout(state) {
+  if (state.finished) return;
+  const pos = E.fromFen(state.fen);
+  const late = pidOfColor(state, pos.turn);
+  const other = pidOfColor(state, pos.turn === 'w' ? 'b' : 'w');
+  finish(state, [other], `${nameOf(state, late)} ran out of time.`);
+}
+// Who the game is waiting for (for the "Your games" list)
+function waiting(state) {
+  if (state.finished) return [];
+  if (state.undoRequest) return state.order.filter((p) => p !== state.undoRequest.by);
+  if (state.drawOffer) return state.order.filter((p) => p !== state.drawOffer);
+  return [pidOfColor(state, E.fromFen(state.fen).turn)];
 }
 
 function removePlayer(state, pid) {
@@ -208,7 +234,8 @@ function view(state, pid) {
     finished: state.finished,
     aborted: !!state.aborted,
     winners: state.finished ? state.winners : null,
+    deadlineAt: deadline(state),
   };
 }
 
-module.exports = { meta, create, handle, view, removePlayer };
+module.exports = { meta, create, handle, view, removePlayer, deadline, timeout, waiting };

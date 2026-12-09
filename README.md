@@ -107,6 +107,11 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Points: 3–4 letters 1, 5 letters 2, 6 letters 3, 7 letters 5, 8+ letters 11. While the round is on, you see only how many words the others have.
   - A round ends when the timer runs out (1–4 minutes) or everyone presses "I'm done". Then everyone sees all the words, with shared words crossed out (classic rule; the host can let everyone score instead), plus words nobody found. 1, 3 or 5 rounds; most points wins.
   - Bots spot part of the words and type them in over the round: Easy about 1 in 8 (mostly short), Normal about 1 in 4, Hard about half, including long ones.
+- **Correspondence play** (Chess and Risk): the host picks **Play: Correspondence** in the lobby, and players take their turns whenever they like, days apart if they want, then close the page.
+  - The home page shows **📬 Your games** with “Your turn!” or “Waiting for …” for each one, and the page title shows how many are waiting on you. It refreshes every minute.
+  - Bots still take their turns while nobody has the page open, and the game is saved after every move.
+  - Optional time limit per turn (host): none, 1 day, 3 days or 1 week. In Chess, running out of time loses the game; in Risk, the late player's turn is finished for them (armies placed, no attacks) and play moves on. Time limits keep running while nobody is on the page; if the server restarts, a turn that ran out is settled the next time someone opens the home page.
+  - Correspondence rooms stay open on the server (so bots and clocks keep going) unless untouched for a month; saved games are kept for 30 days after the last move.
 - **Risk** (2–6 players, people and bots):
   - Four maps:
     - **Classic World**: 42 territories, 6 continents, the original borders, drawn as a real world map. Sea crossings are white lines.
@@ -290,6 +295,7 @@ test/balderdash.js Balderdash end to end (hidden authors, scoring, timers): npm 
 test/boggle.js     Boggle end to end (word checks, hidden words, shared words, timer): npm run test:boggle
 test/risk.js       Risk rules, plus bots finishing games on every map and goal: npm run test:risk
 test/wumpus.js     Hunt the Wumpus rules, plus bot teams in hundreds of caves: npm run test:wumpus
+test/correspondence.js  correspondence Chess and Risk: leaving, “Your turn” list, bots while away, time limits, restarts: npm run test:correspondence
 test/chess.js      Chess end to end (undo vs. bots and people, draws, resigning): npm run test:chess
 test/taboo.js      Taboo end to end (hidden cards, guesses, buzzing, timer): npm run test:taboo
 test/holdem.js     hand ranking, side pots, betting rules and 400 random games: npm run test:holdem

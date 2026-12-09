@@ -366,6 +366,15 @@
   }
 
   // ---------- Saved games (home screen) ----------
+  // "2 days left", "5 hours left", "time's up"
+  function corrLeft(at) {
+    const ms = at - Date.now();
+    if (ms <= 0) return 'time’s up';
+    const hrs = Math.floor(ms / 3600000);
+    if (hrs >= 48) return `${Math.floor(hrs / 24)} days left`;
+    if (hrs >= 1) return `${hrs} hour${hrs === 1 ? '' : 's'} left`;
+    return `${Math.max(1, Math.round(ms / 60000))} min left`;
+  }
   function timeAgo(ms) {
     const s = Math.max(0, (Date.now() - ms) / 1000);
     if (s < 90) return 'just now';
@@ -393,8 +402,9 @@
     if (homeSaves && homeSaves.box !== box) return; // the screen has moved on
     if (res.retry) { if (socket.connected) loadSaves(box, resume); return; }
     if (!res.ok || !res.games || res.games.length === 0) { box.hidden = true; box.replaceChildren(); return; }
-    // Your own games first, then the rest of the family's.
-    const games = [...res.games].sort((a, b) => (b.mine - a.mine) || (b.updatedAt - a.updatedAt));
+    // Correspondence games (your turn first), then your own games, then the rest of the family's.
+    const corr = res.games.filter((g) => g.corr).sort((a, b) => (b.myTurn - a.myTurn) || (b.updatedAt - a.updatedAt));
+    const games = res.games.filter((g) => !g.corr).sort((a, b) => (b.mine - a.mine) || (b.updatedAt - a.updatedAt));
     const row = (g) => {
       const info = GAME_INFO[g.gameType] || { emoji: '🎲', title: g.title };
       const del = async () => {
@@ -408,18 +418,30 @@
           h('div', { class: 'saved-title' }, info.title, h('span', { class: 'saved-code' }, g.code)),
           h('div', { class: 'saved-players' },
             g.players.map((p, i) => h('span', null, i ? ', ' : '', h('span', { class: 'dot', style: { background: p.color } }), p.name))),
-          h('div', { class: 'saved-when' }, g.playingNow ? '🟢 Being played right now' : `Last played ${timeAgo(g.updatedAt)}`)),
+          g.corr
+            ? h('div', { class: `saved-turn ${g.myTurn ? 'mine' : ''}` }, g.myTurn ? '📬 Your turn!' : `Waiting for ${g.waitingFor.join(' & ') || 'the others'}`,
+              g.deadline ? h('span', { class: 'saved-left' }, ` · ⏰ ${corrLeft(g.deadline)}`) : null)
+            : null,
+          h('div', { class: 'saved-when' }, g.playingNow ? '🟢 Someone is on the page right now' : `Last move ${timeAgo(g.updatedAt)}`)),
         h('div', { class: 'saved-actions' },
-          h('button', { class: 'btn primary', onclick: () => resume(g.code) }, g.playingNow ? 'Join' : 'Continue'),
+          h('button', { class: 'btn primary', onclick: () => resume(g.code) }, g.corr ? (g.myTurn ? 'Play my turn' : 'Open') : g.playingNow ? 'Join' : 'Continue'),
           g.playingNow
             ? h('span', { class: 'saved-busy' }, 'Can be deleted when nobody is playing it')
             : h('button', { class: 'btn danger', onclick: del, title: 'Delete this saved game' }, '🗑️ Delete')));
     };
+    const myTurns = corr.filter((g) => g.myTurn).length;
     box.replaceChildren(
-      h('h2', null, '💾 Continue a saved game'),
-      h('p', { class: 'saved-hint' }, `Your games from this device. They save after every move and are kept for ${res.keepDays || 30} days. On a different device? Type the room code under Join a game.`),
-      h('div', { class: 'saved-list' }, games.map(row)));
+      corr.length ? h('h2', null, `📬 Your games${myTurns ? ` — your turn in ${myTurns}` : ''}`) : null,
+      corr.length ? h('p', { class: 'saved-hint' }, 'Correspondence games: take your turn whenever you like, then close the page. Check back here to see when it’s your turn again.') : null,
+      corr.length ? h('div', { class: 'saved-list' }, corr.map(row)) : null,
+      games.length ? h('h2', null, '💾 Continue a saved game') : null,
+      games.length ? h('p', { class: 'saved-hint' }, `Your games from this device. They save after every move and are kept for ${res.keepDays || 30} days. On a different device? Type the room code under Join a game.`) : null,
+      games.length ? h('div', { class: 'saved-list' }, games.map(row)) : null);
     box.hidden = false;
+    document.title = myTurns ? `(${myTurns}) Your turn — Family Game Night` : 'Family Game Night';
+    // Keep the list fresh while the home page is open
+    clearTimeout(box._refresh);
+    box._refresh = setTimeout(() => { if (homeSaves && homeSaves.box === box && box.isConnected) loadSaves(box, resume); }, 60000);
   }
 
   // ---------- Saved-game seats (in a room) ----------
@@ -493,6 +515,29 @@
     uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
   };
 
+  // Live or correspondence (Chess, Risk): host picks in the lobby
+  function corrFields(o, isHost) {
+    const pSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { play: e.target.value } }) },
+      h('option', { value: 'live' }, 'Live — everyone plays now'),
+      h('option', { value: 'mail' }, 'Correspondence — take turns any time'));
+    pSel.value = o.play === 'mail' ? 'mail' : 'live';
+    const tSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { turnDays: parseInt(e.target.value, 10) } }) },
+      h('option', { value: 0 }, 'No time limit'), h('option', { value: 1 }, '1 day'), h('option', { value: 3 }, '3 days'), h('option', { value: 7 }, '1 week'));
+    tSel.value = String(o.turnDays || 0);
+    return [
+      h('div', { class: 'field' }, h('label', null, 'Play'), pSel),
+      o.play === 'mail' ? h('div', { class: 'field' }, h('label', null, 'Time for each turn'), tSel) : null,
+    ];
+  }
+  // In a correspondence game: how long is left, and a reminder that the page can be closed
+  function corrBar(g) {
+    if (!g.opts || g.opts.play !== 'mail' || g.finished) return null;
+    const mine = g.myTurn || (g.type === 'chess' && g.undoRequest && g.undoRequest.by !== me);
+    return h('div', { class: `corr-bar ${mine ? 'mine' : ''}` },
+      h('span', null, '📬 Correspondence game'),
+      g.deadlineAt ? h('span', null, ` · ⏰ ${corrLeft(g.deadlineAt)} for this turn`) : null,
+      h('span', { class: 'wait-note' }, mine ? ' · Your move — take your time.' : ' · You can close this page; it’s saved. Your games on the home page show when it’s your turn.'));
+  }
   function renderLobby() {
     const isHost = room.hostId === me;
     const online = room.players.filter((p) => p.connected).length;
@@ -632,6 +677,7 @@
         h('div', { class: 'field' }, h('label', null, 'Setup'), sSel),
         h('div', { class: 'field' }, h('label', null, 'How to win'), gSel),
         o.goal === 'turns' ? h('div', { class: 'field' }, h('label', null, 'Game length'), rSel) : null,
+        corrFields(o, isHost),
         h('div', { class: 'wait-note' }, 'Each turn: place new armies, attack with dice as much as you like, then move armies once. Hold whole continents for bonus armies; conquer a territory to earn a card. With 2 players, a Neutral army also holds territories.'));
     }
     if (room.gameType === 'wumpus') {
@@ -723,6 +769,7 @@
       uSel.value = room.options.undo === 'off' ? 'off' : 'ask';
       options = h('div', { class: 'options-row' },
         h('div', { class: 'field' }, h('label', null, 'Undo a move'), uSel),
+        corrFields(room.options, isHost),
         h('div', { class: 'wait-note' }, 'Colors are picked at random (you can swap before the first move). Tap a piece, then tap where it should go. Undo against a bot is instant; against a person, they’re asked first.'));
     }
     if (room.gameType === 'mancala') {
@@ -1638,6 +1685,7 @@
         ['2. Attack', ['Tap one of your territories with 2+ armies, then an enemy next to it. You roll up to 3 dice (one fewer than your armies), the defender up to 2.', 'The highest dice are compared in pairs; the higher die wins and the defender wins ties. Each loss removes one army.', '⚡ Blitz keeps rolling until you win or have 1 army left. Win the territory and choose how many armies to move in.', 'Conquer at least one territory in a turn to earn a card. Knock a player out and you take their cards.']],
         ['3. Fortify', ['Once per turn, move armies between two of your territories that connect through your own territories. Then your turn ends.']],
         ['Screen', ['🗺️ Map or 📋 List view (the list is easier on a phone). Glowing territories are the ones you can tap right now.']],
+        ['Correspondence', ['Pick “Correspondence” in the lobby to play over days instead of all at once. Take your turn whenever you like, then close the page — the game is saved.', 'The home page lists “Your games” and shows 📬 Your turn! when it’s your move. Bots still take their turns while nobody is on the page.', 'The host can set a time limit for each turn (1 day, 3 days or 1 week). If you run out of time, your turn is finished for you: your armies are placed and play moves on.']],
       ];
       case 'wumpus': return [
         ['Goal', ['Work together to shoot the Wumpus with the team’s arrows. Everyone wins or loses together.']],
@@ -1681,6 +1729,7 @@
         ['Special moves', ['Castling: move the king two squares toward a rook and the rook hops over — only if neither has moved, nothing is between them, and the king isn’t in, through, or into check.', 'En passant: if a pawn moves two squares and lands beside your pawn, your pawn can capture it as if it had moved one — but only right away.']],
         o.undo === 'off' ? ['Undo', ['Undo is turned off for this game.']] : ['Undo', ['Press ↩️ Undo to take back your last move. If your opponent already replied, both moves go back so it’s your turn again.', 'Against a bot it happens right away. Against a person, they’re asked first.']],
         ['Draws', ['Stalemate (the player to move has no legal move but isn’t in check), not enough pieces to checkmate, the same position three times, or 50 moves each with no capture or pawn move. You can also offer a draw.']],
+        ['Correspondence', ['Pick “Correspondence” in the lobby to play over days instead of all at once. Take your turn whenever you like, then close the page — the game is saved.', 'The home page lists “Your games” and shows 📬 Your turn! when it’s your move. Bots still take their turns while nobody is on the page.', 'The host can set a time limit for each move (1 day, 3 days or 1 week). Run out of time and you lose the game.']],
       ];
       case 'mancala': return [
         ['Goal', ['Have the most seeds in your store (the big pit on your right) when the game ends.']],
@@ -2865,7 +2914,7 @@
       (g.log || []).length ? h('div', { class: 'cs-log' }, g.log.map((l) => h('div', null, l))) : null,
       buttons, hostBar());
     const main = h('div', { class: 'cs-main' }, bar(theirC), boardEl, bar(myC), promo, ask, msg ? h('div', { class: 'table-msg' }, msg) : null);
-    const wrap = h('div', { class: 'cs' }, main, side);
+    const wrap = h('div', null, corrBar(g), h('div', { class: 'cs' }, main, side));
     if (g.finished) {
       const names = (g.winners || []).map(nameOf);
       const title = g.aborted ? 'Game ended' : names.length > 1 ? 'It’s a draw' : g.winners[0] === me ? 'You win! 🎉' : `${names[0]} wins!`;
@@ -3513,7 +3562,7 @@
         room.hostId === me ? h('button', { class: 'btn primary', onclick: () => send('endGame') }, 'Back to lobby') : h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name}…`));
     }
     const left = h('div', { class: 'rk-left' }, viewBar, rkView === 'map' ? mapEl : listEl);
-    return h('div', { class: 'oh' }, info, result, h('div', { class: 'rk' }, left, side, side2));
+    return h('div', { class: 'oh' }, info, corrBar(g), result, h('div', { class: 'rk' }, left, side, side2));
   }
 
   let mcSeen = 0;

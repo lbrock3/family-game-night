@@ -17,6 +17,7 @@
     "test:boggle": "node test/boggle.js",
     "test:wumpus": "node test/wumpus.js",
     "test:risk": "node test/risk.js",
+    "test:correspondence": "node test/correspondence.js",
     "test:balderdash": "node test/balderdash.js",
     "test:pictionary": "node test/pictionary.js"
   },

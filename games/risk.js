@@ -26,6 +26,9 @@
 //   'missions'  each player gets a secret mission; complete it to win (faster)
 //   'capitals'  everyone gets a capital; hold every capital to win (faster)
 //   'turns'     after a set number of rounds, whoever holds the most territories wins
+// Correspondence play (option play: 'mail'): players take their turns whenever they like.
+// With a time limit (turnDays: 1, 3 or 7), a player who runs out of time has their turn
+// finished for them: their armies are placed, no attacks, and play moves on.
 const { shuffle, randInt, rollDie } = require('./rng');
 const { MAPS } = require('./risk/maps');
 
@@ -35,7 +38,7 @@ const meta = {
   name: 'Risk',
   minPlayers: 2,
   maxPlayers: 6,
-  defaultOptions: { map: 'classic', setup: 'random', goal: 'classic', rounds: 10 },
+  defaultOptions: { map: 'classic', setup: 'random', goal: 'classic', rounds: 10, play: 'live', turnDays: 0 },
 };
 
 const KINDS = ['infantry', 'cavalry', 'artillery'];
@@ -50,6 +53,8 @@ function create(playerIds, options = {}) {
     setup: options.setup === 'pick' ? 'pick' : 'random',
     goal: ['missions', 'capitals', 'turns'].includes(options.goal) ? options.goal : 'classic',
     rounds: [6, 10, 15].includes(Number(options.rounds)) ? Number(options.rounds) : 10,
+    play: options.play === 'mail' ? 'mail' : 'live',
+    turnDays: options.play === 'mail' && [1, 3, 7].includes(Number(options.turnDays)) ? Number(options.turnDays) : 0,
   };
   const map = MAPS[opts.map];
   const T = map.territories.length;
@@ -84,6 +89,7 @@ function create(playerIds, options = {}) {
     turnNo: 0,
     log: [],
     finished: false,
+    turnStarted: Date.now(),
   };
   if (opts.setup === 'random') {
     const ts = shuffle(map.territories.map((_, i) => i));
@@ -264,7 +270,15 @@ function battle(state, from, to, attDice) {
   return { a, d, al, dl };
 }
 
+// Every action goes through here; when the turn passes to someone else, their clock starts.
 function handle(state, pid, action) {
+  const before = state.cur;
+  const res = play(state, pid, action);
+  if (state.cur !== before) state.turnStarted = Date.now();
+  return res;
+}
+
+function play(state, pid, action) {
   if (state.finished) return { error: 'The game is over.' };
   if (!state.order.includes(pid)) return { error: "You're not in this game." };
   const a = action || {};
@@ -441,6 +455,46 @@ function endTurn(state) {
   startTurn(state);
 }
 
+// Correspondence time limit (the server calls these)
+const DAY = () => Number(process.env.CORR_MS_PER_DAY) || 24 * 60 * 60 * 1000;
+function deadline(state) {
+  if (state.finished || state.opts.play !== 'mail' || !state.opts.turnDays) return null;
+  return (state.turnStarted || Date.now()) + state.opts.turnDays * DAY();
+}
+// Finish the late player's turn for them: place armies at random, no attacks, move on.
+function timeout(state) {
+  if (state.finished) return;
+  const late = curPid(state);
+  state.log.push(`⏰ ${nameOf(state, late)} ran out of time — their turn was finished for them.`);
+  for (let i = 0; i < 300 && !state.finished && curPid(state) === late; i++) {
+    const mine = owned(state, late);
+    let a;
+    if (state.phase === 'pick') {
+      const free = state.owner.map((o, t) => (o === null ? t : -1)).filter((t) => t >= 0);
+      a = { type: 'pick', t: free[randInt(free.length)] };
+    } else if (state.phase === 'setupPlace' || state.phase === 'reinforce') {
+      if (state.phase === 'reinforce' && state.mustTrade) {
+        const cs = state.cards[late];
+        let set = null;
+        for (let x = 0; x < cs.length && !set; x++) for (let y = x + 1; y < cs.length && !set; y++) for (let z = y + 1; z < cs.length && !set; z++) {
+          if (isSet([cs[x], cs[y], cs[z]].map((id) => state.cardInfo[id]))) set = [cs[x], cs[y], cs[z]];
+        }
+        a = set ? { type: 'trade', cards: set } : null;
+        if (!a) state.mustTrade = false;
+      }
+      if (!a) a = { type: 'place', t: mine[randInt(mine.length)], n: 1 + Math.floor(state.pool[late] / 2) };
+    } else if (state.phase === 'occupy') a = { type: 'move', n: state.occupy.min };
+    else if (state.phase === 'attack') a = { type: 'endAttack' };
+    else a = { type: 'endTurn' };
+    handle(state, late, a);
+  }
+  state.turnStarted = Date.now();
+}
+// Who the game is waiting for (for the "Your games" list)
+function waiting(state) {
+  return state.finished ? [] : [curPid(state)];
+}
+
 function removePlayer(state, pid) {
   if (!state.order.includes(pid) || state.finished) return;
   const wasCur = curPid(state) === pid;
@@ -501,7 +555,8 @@ function view(state, pid) {
     result: state.result || null,
     aborted: !!state.aborted,
     winners: state.finished ? state.winners : null,
+    deadlineAt: deadline(state),
   };
 }
 
-module.exports = { meta, create, handle, view, removePlayer, isSet, tradeValue, reinforcements, NEUTRAL, MAPS };
+module.exports = { meta, create, handle, view, removePlayer, deadline, timeout, waiting, isSet, tradeValue, reinforcements, NEUTRAL, MAPS };
