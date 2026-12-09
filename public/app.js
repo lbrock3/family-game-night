@@ -382,23 +382,10 @@
           h('p', { style: { color: 'var(--muted)', margin: 0 } }, "You'll get a 4-letter code (and a link) to send to the family."),
           h('button', { class: 'btn big', onclick: create, style: { marginTop: 'auto' } }, 'Create room'))),
       savedBox,
-      h('div', { class: 'game-chips' },
-        h('span', { class: 'chip' }, '🎲 Yahtzee · 1–8 players'),
-        h('span', { class: 'chip' }, '🃏 Oh Hell · 3–7 players'),
-        h('span', { class: 'chip' }, '🌈 Uno · 2–10 players'),
-        h('span', { class: 'chip' }, '🔴 Wahoo · 2–6 players'),
-        h('span', { class: 'chip' }, '♠️ Spades · 4 players'),
-        h('span', { class: 'chip' }, '♥️ Hearts · 4 players'),
-        h('span', { class: 'chip' }, '🃁 Rummy · 2–6 players'),
-        h('span', { class: 'chip' }, '👑 President · 3–7 players'),
-        h('span', { class: 'chip' }, '🚂 Mexican Train · 2–8 players'),
-        h('span', { class: 'chip' }, '🫘 Mancala · 2 players'),
-        h('span', { class: 'chip' }, '♣️ Texas Hold ’Em · 2–9 players'),
-        h('span', { class: 'chip' }, '😈 Spite and Malice · 2–4 players'),
-        h('span', { class: 'chip' }, '🤐 Taboo · 4–12 players'),
-        h('span', { class: 'chip' }, '📖 Balderdash · 3–10 players'),
-        h('span', { class: 'chip' }, '🎨 Pictionary · 3–12 players'),
-        h('span', { class: 'chip' }, '🔤 Scrabble · 2–6 players')));
+      h('div', { class: 'home-games' },
+        GAME_GROUPS.map(([label, ids]) => h('div', { class: 'home-group' },
+          h('div', { class: 'picker-label' }, label),
+          h('div', { class: 'game-chips' }, ids.map((id) => { const g = GAME_INFO[id]; return h('span', { class: 'chip', title: g.desc }, h('span', { class: 'chip-name' }, `${g.emoji} ${g.title}`), h('span', { class: 'chip-players' }, `${g.min === g.max ? g.min : `${g.min}–${g.max}`} players`)); }))))));
   }
 
   // ---------- Saved games (home screen) ----------
@@ -523,10 +510,11 @@
   }
 
   const GAME_GROUPS = [
-    ['Dice, board & domino games', ['yahtzee', 'wahoo', 'mancala', 'chess', 'risk', 'mexicantrain']],
-    ['Team adventure', ['oregon', 'wumpus']],
-    ['Word games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
-    ['Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
+    ['🃏 Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
+    ['♟️ Board & strategy', ['chess', 'risk', 'wahoo', 'mancala']],
+    ['🎲 Dice & dominoes', ['yahtzee', 'mexicantrain']],
+    ['🔤 Word & party games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
+    ['🤝 Team adventures (everyone plays together)', ['oregon', 'wumpus']],
   ];
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },

@@ -1408,3 +1408,14 @@ button.mc-store { cursor: pointer; }
   .ot-status .k { min-width: 8.5em; }
 }
 .ot-choice.mine, .ot-choice.mine:hover:not(:disabled) { background: #fff; color: #000; }
+.home-games { margin-top: 28px; }
+.home-games h2 { text-align: center; margin: 0 0 10px; }
+.home-group { margin-top: 16px; text-align: center; }
+.home-group .game-chips { margin-top: 6px; gap: 8px; }
+.home-group .chip-players::before { content: ' · '; }
+@media (max-width: 560px) {
+  .home-group .game-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .home-group .chip { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 12px; font-size: 0.9rem; line-height: 1.2; text-align: center; }
+  .home-group .chip-players { font-size: 0.75rem; opacity: 0.7; }
+  .home-group .chip-players::before { content: none; }
+}
