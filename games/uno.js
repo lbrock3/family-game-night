@@ -1,7 +1,8 @@
 // Uno — server-authoritative rules with the Brock family house rules:
 // - Standard 108-card deck, 7 cards each, 2–10 players.
 // - No stacking: a Draw Two / Wild Draw Four makes the next player draw and lose their turn.
-// - Drawing: if you can't (or don't want to) play, you draw until you get a playable card.
+// - Drawing: if you can't (or don't want to) play, you draw one card at a time until you get a
+//   playable card, then play it or keep it.
 //   You may then play that card or keep it and pass.
 // - UNO: press the UNO button when you're down to one card. If you forget, any other
 //   player can catch you (you draw 2) until the next player acts.
@@ -116,6 +117,7 @@ function deal(state) {
   state.dir = 1;
   state.color = isWild(first) ? null : first.color;
   state.drawnId = null;
+  state.drawCount = 0;
   state.vulnerable = null;
   state.phase = 'playing';
   state.log = [];
@@ -161,6 +163,7 @@ function playable(state, pid) {
     const c = hand.find((x) => x.id === state.drawnId);
     return c && canPlay(state, c) ? [c.id] : [];
   }
+  if (state.drawCount) return []; // once you start drawing, keep drawing until one fits
   return hand.filter((c) => canPlay(state, c)).map((c) => c.id);
 }
 
@@ -170,6 +173,7 @@ function nameOf(state, pid) {
 
 function advance(state) {
   state.drawnId = null;
+  state.drawCount = 0;
   state.turn = step(state, state.turn);
 }
 
@@ -233,6 +237,7 @@ function handle(state, pid, action) {
       }
 
       state.drawnId = null;
+      state.drawCount = 0;
       if (card.value === 'skip') {
         const skipped = state.order[step(state, me)];
         msg += ` ${nameOf(state, skipped)} is skipped.`;
@@ -265,26 +270,24 @@ function handle(state, pid, action) {
       if (state.order[state.turn] !== pid) return { error: "It's not your turn." };
       if (state.drawnId) return { error: 'You already drew — play that card or pass.' };
       closeCatchWindow(state, pid);
-      let count = 0;
-      let found = null;
-      while (true) {
-        const c = takeCard(state);
-        if (!c) break;
-        state.hands[pid].push(c);
-        count++;
-        if (canPlay(state, c)) { found = c; break; }
+      // One card at a time, like the real game
+      const c = takeCard(state);
+      const who = nameOf(state, pid);
+      if (!c) {
+        say(state, `${who} drew ${state.drawCount || 0} card${state.drawCount === 1 ? '' : 's'} and the deck ran out — turn passes.`);
+        advance(state);
+        return { ok: true, drew: 0 };
       }
+      state.hands[pid].push(c);
+      state.drawCount = (state.drawCount || 0) + 1;
       if (state.hands[pid].length > 1) state.unoCalled[pid] = false;
       if (state.vulnerable === pid) state.vulnerable = null;
-      const who = nameOf(state, pid);
-      if (found) {
-        state.drawnId = found.id;
-        say(state, `${who} drew ${count} card${count === 1 ? '' : 's'}.`);
-        return { ok: true, drew: count };
-      }
-      say(state, `${who} drew ${count} card${count === 1 ? '' : 's'} and the deck ran out — turn passes.`);
-      advance(state);
-      return { ok: true, drew: count };
+      const n = state.drawCount;
+      const line = `${who} drew ${n} card${n === 1 ? '' : 's'}${canPlay(state, c) ? '.' : '…'}`;
+      if (n > 1 && state.log.length && state.log[state.log.length - 1].startsWith(`${who} drew `)) state.log[state.log.length - 1] = line;
+      else say(state, line);
+      if (canPlay(state, c)) state.drawnId = c.id;
+      return { ok: true, drew: 1 };
     }
 
     case 'pass': {
@@ -359,6 +362,7 @@ function view(state, pid) {
     handCounts,
     playable: myHand ? playable(state, pid) : [],
     drawnId: current === pid ? state.drawnId : null,
+    drawCount: current === pid ? state.drawCount || 0 : 0,
     vulnerable: state.vulnerable,
     unoCalled: state.unoCalled,
     canUno,
@@ -395,6 +399,7 @@ function removePlayer(state, pid) {
   state.dealer %= state.order.length;
   if (wasTurn) {
     state.drawnId = null;
+    state.drawCount = 0;
     if (state.dir === -1) state.turn = step(state, state.turn); // moving backwards
   }
 }

@@ -1,4 +1,4 @@
-// Uno bots (house rules: draw until you can play, UNO button with catching, Wild +4 anytime).
+// Uno bots (house rules: draw one at a time until you can play, UNO button with catching, Wild +4 anytime).
 //   easy    plays any card that fits, picks a random color, sometimes forgets to say UNO
 //           and is slow to catch others
 //   normal  usually matches color before using wilds and picks its strongest color (now and then
@@ -69,7 +69,7 @@ function decide(view, level, me) {
     return { type: 'play', card: card.id, color: isWild(card) ? (level === 'easy' ? COLORS[Math.floor(Math.random() * 4)] : bestColor(rest, level)) : undefined };
   }
   if (view.drawnId) return { type: 'pass' };
-  return { type: 'draw' };
+  return view.drawCount ? { type: 'draw', _wait: 550 } : { type: 'draw' };
 }
 
 module.exports = { decide };

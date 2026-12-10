@@ -1371,7 +1371,7 @@
     let msg;
     if (g.phase === 'chooseColor') msg = g.myTurn ? 'Pick the starting color!' : `${nameOf(g.current)} is picking the color…`;
     else if (g.phase === 'playing') {
-      if (g.myTurn) msg = g.drawnId ? 'You drew a card you can play — play it or keep it.' : ok.size ? 'Your turn! Play a matching card or draw.' : 'Nothing matches — tap the deck to draw.';
+      if (g.myTurn) msg = g.drawnId ? 'You drew a card you can play — play it or keep it.' : g.drawCount ? `No match yet (${g.drawCount} drawn) — tap the deck to draw again.` : ok.size ? 'Your turn! Play a matching card or draw.' : 'Nothing matches — tap the deck to draw.';
       else msg = `${nameOf(g.current)}'s turn`;
     } else msg = '';
     const log = h('div', { class: 'uno-log' }, g.log.slice(-3).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'latest' : '' }, l)));
@@ -1705,7 +1705,7 @@
       ];
       case 'uno': return [
         ['Goal', ['Be the first to play all your cards.']],
-        ['Your turn', ['Play a card that matches the color, number or symbol on the pile (bright cards are playable).', 'Wild cards can always be played — then pick the color.', 'Can’t play? Tap the deck. You keep drawing until you get a card you can play, then play it or keep it.']],
+        ['Your turn', ['Play a card that matches the color, number or symbol on the pile (bright cards are playable).', 'Wild cards can always be played — then pick the color.', 'Can’t play? Tap the deck to draw a card. If it doesn’t match, tap again — keep drawing one at a time until you get a card you can play, then play it or keep it.']],
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
       ];

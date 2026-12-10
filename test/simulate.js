@@ -80,6 +80,37 @@ console.log('✓ Oh Hell round sizes');
   }
 }
 
+// ---- Uno: drawing is one card at a time ----
+{
+  const uno = require('../games/uno');
+  const st = uno.create(['a', 'b'], {});
+  st.names = { a: 'A', b: 'B' };
+  if (st.phase === 'chooseColor') uno.handle(st, st.order[st.turn], { type: 'chooseStartColor', color: 'R' });
+  const cur = st.order[st.turn];
+  // Make sure nothing in the hand fits and the deck has three misses before a match
+  st.color = 'R';
+  st.discard.push({ id: 'topR5', color: 'R', value: '5' });
+  st.hands[cur] = [{ id: 'h1', color: 'B', value: '1' }, { id: 'h2', color: 'G', value: '2' }];
+  st.deck.push({ id: 'match', color: 'R', value: '9' }, { id: 'm3', color: 'Y', value: '3' }, { id: 'm2', color: 'G', value: '7' }, { id: 'm1', color: 'B', value: '8' });
+  for (let i = 1; i <= 3; i++) {
+    assert.ok(uno.handle(st, cur, { type: 'draw' }).ok);
+    const v = uno.view(st, cur);
+    assert.strictEqual(v.hand.length, 2 + i, 'one card per draw');
+    assert.strictEqual(v.drawCount, i);
+    assert.ok(v.myTurn && !v.drawnId && !v.playable.length, 'still your turn, keep drawing');
+    assert.ok(uno.handle(st, cur, { type: 'pass' }).error, 'can’t pass before finding a match');
+  }
+  assert.ok(uno.handle(st, cur, { type: 'draw' }).ok);
+  const v = uno.view(st, cur);
+  assert.strictEqual(v.drawnId, 'match');
+  assert.deepStrictEqual(v.playable, ['match']);
+  assert.ok(uno.handle(st, cur, { type: 'draw' }).error, 'stop once you have a match');
+  assert.ok(st.log[st.log.length - 1].includes('drew 4 cards'), st.log[st.log.length - 1]);
+  assert.ok(uno.handle(st, cur, { type: 'play', card: 'match' }).ok);
+  assert.strictEqual(uno.view(st, st.order[st.turn]).drawCount, 0);
+  console.log('✓ Uno: draw one card at a time until one fits (one log line: "drew 4 cards")');
+}
+
 // ---- Wahoo rules: random full games for every option combination ----
 {
   const wahoo = require('../games/wahoo');
