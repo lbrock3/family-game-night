@@ -797,6 +797,7 @@
         h('div', { class: 'field' }, h('label', null, 'Game'), modeSel),
         h('div', { class: 'field' }, h('label', null, 'Starting chips'), chipSel),
         h('div', { class: 'field' }, h('label', null, 'Blinds go up'), upSel),
+        h('div', { class: 'field' }, h('label', null, 'Win chances'), (() => { const sel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { odds: e.target.value } }) }, h('option', { value: 'on' }, 'Show each player their chance of winning'), h('option', { value: 'off' }, 'Hide (play by feel)')); sel.value = o.odds === 'off' ? 'off' : 'on'; return sel; })()),
         h('div', { class: 'wait-note' }, 'Pretend chips only. Two cards each, five shared cards (flop, turn, river). Best 5-card hand wins — or be the last one who hasn’t folded.'));
     }
     if (room.gameType === 'chess') {
@@ -1772,7 +1773,8 @@
         ['Goal', [o.mode === 'rebuy' ? 'Win chips! Run out and you buy back in at the next hand. When the host ends the game, whoever is furthest ahead wins.' : 'Win all the chips. Run out and you’re out; the last player with chips wins.', 'Pretend chips only.']],
         ['A hand', ['Everyone gets 2 cards only they can see. The dealer button (D) moves one seat each hand, and the next two players put in the small and big blinds (SB, BB).', 'Betting goes around the table. Then 3 shared cards (the flop), more betting, 1 more card (the turn), betting, 1 last card (the river), and a final round of betting.', 'Your hand is the best 5 cards out of your 2 and the 5 shared cards.']],
         ['On your turn', ['Fold: give up this hand. Check: pass, if nobody has bet. Call: match the bet. Bet / Raise: put in more — use the slider or the ½ pot / Pot / All-in buttons.', 'A raise has to be at least as big as the last bet or raise, unless you go all-in.', 'If you go all-in you can only win as much as you put in from each player; the rest goes to a side pot.']],
-        ['Hands, best to worst', ['Straight flush · Four of a kind · Full house · Flush · Straight · Three of a kind · Two pair · Pair · High card']],
+        ['Hands, best to worst', ['Royal flush · Straight flush · Four of a kind · Full house · Flush · Straight · Three of a kind · Two pair · Pair · High card', 'Tap 📋 Hand rankings during the game for a cheat sheet with examples. It marks the hand you have right now.']],
+        o.odds !== 'off' ? ['Win chances', ['During each hand you see what you have and your chance of winning right now. It’s worked out by dealing the rest of the cards thousands of times against the players still in, without knowing their cards — so it’s a guide, not a promise. Nobody else sees yours.']] : null,
         o.blindsUp ? ['Blinds', [`The blinds go up every ${o.blindsUp} hands, so the game keeps moving.`]] : null,
       ].filter(Boolean);
       case 'chess': return [
@@ -2729,6 +2731,32 @@
   let hzRaise = null;
   let hzRaiseKey = '';
   const chipsTxt = (n) => (n || 0).toLocaleString();
+  let hzCheat = store.get('fgn_hz_cheat', 'closed') === 'open';
+  const HZ_RANKS = [
+    ['Royal flush', 'A, K, Q, J, 10, all the same suit', [[14, 'S'], [13, 'S'], [12, 'S'], [11, 'S'], [10, 'S']], 8],
+    ['Straight flush', 'Five in a row, all the same suit', [[9, 'H'], [8, 'H'], [7, 'H'], [6, 'H'], [5, 'H']], 8],
+    ['Four of a kind', 'Four cards of the same rank', [[12, 'S'], [12, 'H'], [12, 'D'], [12, 'C'], [7, 'S']], 7],
+    ['Full house', 'Three of a kind plus a pair', [[10, 'S'], [10, 'H'], [10, 'D'], [4, 'C'], [4, 'S']], 6],
+    ['Flush', 'Any five of the same suit', [[14, 'D'], [11, 'D'], [8, 'D'], [6, 'D'], [3, 'D']], 5],
+    ['Straight', 'Five in a row, any suits (A-2-3-4-5 counts too)', [[8, 'C'], [7, 'H'], [6, 'S'], [5, 'D'], [4, 'C']], 4],
+    ['Three of a kind', 'Three cards of the same rank', [[7, 'S'], [7, 'H'], [7, 'C'], [13, 'D'], [2, 'S']], 3],
+    ['Two pair', 'Two different pairs', [[11, 'H'], [11, 'C'], [5, 'S'], [5, 'D'], [14, 'H']], 2],
+    ['Pair', 'Two cards of the same rank', [[9, 'S'], [9, 'D'], [14, 'C'], [8, 'H'], [3, 'S']], 1],
+    ['High card', 'None of the above — your highest card counts', [[14, 'H'], [12, 'C'], [9, 'S'], [6, 'D'], [2, 'H']], 0],
+  ];
+  function hzCheatSheet(cat, made) {
+    return h('div', { class: 'hz-cheat' },
+      h('div', { class: 'hz-cheat-head' }, h('b', null, 'Poker hands, best to worst'), h('button', { class: 'btn small quiet', onclick: () => { hzCheat = false; store.set('fgn_hz_cheat', 'closed'); render(); } }, '✕ Close')),
+      HZ_RANKS.map(([name, desc, cards, c], i) => {
+        const mineHere = cat != null && c === cat && (c !== 8 || (name === 'Royal flush') === /^Royal/.test(made || ''));
+        return h('div', { class: `hz-rank ${mineHere ? 'mine' : ''}` },
+          h('div', { class: 'hz-rank-n' }, String(i + 1)),
+          h('div', { class: 'hz-rank-text' }, h('div', { class: 'hz-rank-name' }, name, mineHere ? h('span', { class: 'tag' }, 'You have this') : null), h('div', { class: 'hz-rank-desc' }, desc)),
+          h('div', { class: 'hz-rank-cards' }, cards.map(([r, su]) => h('span', { class: `hz-mini ${su === 'H' || su === 'D' ? 'red' : ''}` }, `${({ 14: 'A', 13: 'K', 12: 'Q', 11: 'J' })[r] || r}${({ S: '♠', H: '♥', D: '♦', C: '♣' })[su]}`))));
+      }),
+      h('div', { class: 'hz-rank-desc', style: { marginTop: '6px' } }, 'Your hand is the best 5 cards from your 2 cards and the 5 shared cards. If two players have the same kind of hand, the higher cards win.'));
+  }
+
   function renderHoldem() {
     const g = game;
     const iPlay = g.order.includes(me);
@@ -2753,6 +2781,7 @@
       h('div', { class: 'info-pill' }, 'Blinds', h('b', null, `${chipsTxt(g.blinds.sb)}/${chipsTxt(g.blinds.bb)}`)),
       g.nextLevelIn ? h('div', { class: 'info-pill' }, g.nextLevelIn === 1 ? `Blinds go up to ${chipsTxt(g.nextBlinds.sb)}/${chipsTxt(g.nextBlinds.bb)} next hand` : `Blinds up in ${g.nextLevelIn} hands`) : null,
       h('div', { class: 'info-pill' }, g.opts.mode === 'rebuy' ? 'Relaxed (rebuys)' : 'Tournament'),
+      h('button', { class: `btn small ${hzCheat ? 'primary' : 'quiet'}`, onclick: () => { hzCheat = !hzCheat; store.set('fgn_hz_cheat', hzCheat ? 'open' : 'closed'); render(); } }, '📋 Hand rankings'),
       h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
 
     // At showdown, light up the winning five cards.
@@ -2803,6 +2832,7 @@
       // All the buttons that act sit in one row at the top, and the panel sticks to the bottom
       // of the screen, so Bet / Raise is always visible without scrolling.
       panel = h('div', { class: 'bid-panel hz-actions' },
+        g.odds ? h('div', { class: 'hz-odds-line' }, g.odds.win != null ? h('span', null, '🎯 ', h('b', null, `${g.odds.win}%`), ' chance to win') : null, g.odds.win != null ? ' · ' : '', h('span', null, g.odds.made)) : null,
         h('div', { class: 'bid-buttons hz-main' },
           a.toCall > 0 ? h('button', { class: 'btn danger', onclick: () => act({ type: 'fold' }) }, 'Fold') : null,
           a.canCheck ? h('button', { class: 'btn', onclick: () => act({ type: 'check' }) }, 'Check')
@@ -2833,12 +2863,18 @@
           tag(me),
           sh ? h('span', { class: 'tag' }, sh.name) : null),
         g.myCards ? h('div', { class: `hz-mycards ${g.folded[me] ? 'folded' : ''}` }, g.myCards.map((c) => cardEl(c, { cls: shown[me] && bestIds.size && g.results.pots.some((pt) => pt.winners.includes(me)) ? hi(c) : '' }))) : null,
+        g.odds ? h('div', { class: 'hz-odds' },
+          h('div', { class: 'hz-odds-made' }, 'You have: ', h('b', null, g.odds.made)),
+          g.odds.win != null ? h('div', { class: 'hz-odds-win' },
+            h('span', null, '🎯 Chance to win: ', h('b', null, `${g.odds.win}%`)),
+            h('div', { class: 'hz-odds-bar' }, h('div', { style: { width: `${g.odds.win}%`, background: g.odds.win >= 50 ? '#43a047' : g.odds.win >= 25 ? '#fdd835' : '#e53935' } })),
+            h('span', { class: 'hz-odds-note' }, g.odds.opponents ? `against ${g.odds.opponents} player${g.odds.opponents > 1 ? 's' : ''} still in, not knowing their cards` : 'everyone else folded')) : null) : null,
         note ? h('div', { class: 'bid-note' }, note) : null);
     } else mine = h('div', { class: 'spectator-note' }, "You're watching this game.");
 
     const logBox = g.log.length ? h('div', { class: 'pres-log' }, g.log.slice(-2).map((l) => h('div', null, l))) : null;
     const table = h('div', { class: 'table hz-table' }, seats, h('div', { class: 'hz-middle' }, board, potPill), results, logBox, h('div', { class: `hz-bottom ${panel ? 'acting' : ''}` }, mine, panel));
-    const wrap = h('div', { class: 'oh' }, info, table);
+    const wrap = h('div', { class: 'oh' }, info, hzCheat ? hzCheatSheet(g.odds ? g.odds.cat : null, g.odds ? g.odds.made : null) : null, table);
     if (g.finished) {
       const net = (id) => g.stacks[id] - g.opts.chips * (1 + (g.rebuys[id] || 0));
       const sorted = g.opts.mode === 'rebuy' ? [...g.order].sort((a, b) => net(b) - net(a)) : [...g.order].sort((a, b) => (g.stacks[b] - g.stacks[a]) || (g.out.indexOf(b) - g.out.indexOf(a)));

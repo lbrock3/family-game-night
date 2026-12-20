@@ -1,3 +1,4 @@
+process.env.HOLDEM_ODDS_SIMS = process.env.HOLDEM_ODDS_SIMS || '30';
 // Texas Hold 'Em: side pots, heads-up order, minimum raises, short all-ins, and 400 random games where
 // the chips must always add up. Run: npm run test:holdem
 const H=require('../games/holdem'),assert=require('assert');
@@ -53,4 +54,27 @@ for(let game=0;game<400;game++){const n=2+game%8;const ids=[...Array(n)].map((_,
 console.log('✓ fuzz: 400 games,',hands,'hands, chips always add up, every tournament has one winner');
 // leaving mid-hand
 let r=H.create(['a','b','c','d'],{chips:1000});r.names={};const tA=r.toAct;H.removePlayer(r,tA);assert.ok(r.toAct&&r.toAct!==tA);H.removePlayer(r,r.order[0]);H.removePlayer(r,r.order[0]);assert.ok(r.finished);console.log('✓ leaving mid-hand');
-console.log("\nHold 'Em tests passed.");
+
+// ---- win chances shown during a hand ----
+{
+  delete require.cache[require.resolve('../games/holdem')];
+  process.env.HOLDEM_ODDS_SIMS = '3000';
+  const HH = require('../games/holdem');
+  const g = HH.create(['a', 'b'], {});
+  g.names = { a: 'A', b: 'B' };
+  g.holes.a = [{ s: 'S', r: 14 }, { s: 'H', r: 14 }];
+  g.holes.b = [{ s: 'C', r: 7 }, { s: 'D', r: 2 }];
+  const v = HH.view(g, 'a');
+  assert.ok(v.odds && v.odds.win >= 80 && v.odds.win <= 90, `AA vs one player preflop ≈ 85%, got ${v.odds && v.odds.win}`);
+  assert.strictEqual(v.odds.made, 'Pair of Aces');
+  assert.strictEqual(v.odds.opponents, 1);
+  assert.strictEqual(HH.view(g, 'nobody').odds, null, 'spectators see no odds');
+  g.botIds = ['b'];
+  assert.strictEqual(HH.view(g, 'b').odds, null, 'not worked out for bots');
+  const off = HH.create(['a', 'b'], { odds: 'off' });
+  off.names = { a: 'A', b: 'B' };
+  const vo = HH.view(off, 'a');
+  assert.ok(vo.odds && vo.odds.win === undefined && vo.odds.made, 'host turned win chances off: still shows your hand name');
+  console.log(`✓ Win chances: pocket Aces vs 1 player = ${v.odds.win}%, hidden when the host turns them off`);
+}
+console.log('\nHold \'Em tests passed.');

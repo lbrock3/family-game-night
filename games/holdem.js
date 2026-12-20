@@ -15,13 +15,28 @@
 //     chips: starting chips (blinds start at 1/100 and 1/50 of that).
 const { shuffle } = require('./rng');
 const { evaluate } = require('./pokerhands');
+const { equity } = require('./bots/holdem');
+
+// Your chance of winning, worked out by dealing the rest of the cards at random a few thousand
+// times against the players still in the hand (whose cards nobody can see). Kept for each
+// hand + board + number of opponents, so it's only worked out once per card dealt.
+const ODDS_SIMS = Number(process.env.HOLDEM_ODDS_SIMS) || 1500;
+const oddsCache = new Map();
+function winChance(hole, board, opponents) {
+  const key = `${hole.map((c) => c.r + c.s).join('')}|${board.map((c) => c.r + c.s).join('')}|${opponents}`;
+  if (!oddsCache.has(key)) {
+    if (oddsCache.size > 500) oddsCache.clear();
+    oddsCache.set(key, Math.round(equity(hole, board, opponents, ODDS_SIMS) * 100));
+  }
+  return oddsCache.get(key);
+}
 
 const meta = {
   id: 'holdem',
   name: "Texas Hold 'Em",
   minPlayers: 2,
   maxPlayers: 9,
-  defaultOptions: { mode: 'tournament', chips: 1000, blindsUp: 10 },
+  defaultOptions: { mode: 'tournament', chips: 1000, blindsUp: 10, odds: 'on' },
 };
 const CHIP_CHOICES = [1000, 2000, 5000];
 const BLIND_STEPS = [0, 5, 10, 20];
@@ -36,7 +51,7 @@ function create(playerIds, options = {}) {
   const state = {
     type: 'holdem',
     order: [...playerIds],
-    opts: { mode, chips, blindsUp },
+    opts: { mode, chips, blindsUp, odds: options.odds === 'off' ? 'off' : 'on' },
     stacks: Object.fromEntries(playerIds.map((id) => [id, chips])),
     rebuys: Object.fromEntries(playerIds.map((id) => [id, 0])),
     out: [], // tournament: players knocked out, in order
@@ -381,6 +396,15 @@ function view(state, pid) {
     };
   }
   const shown = state.results ? state.results.shown : {};
+  let odds = null;
+  const hole = me && state.holes && state.holes[pid];
+  // (bots work out their own chances, so they're skipped here)
+  if (hole && betting && inHand(state, pid) && !(state.botIds || []).includes(pid)) {
+    const opponents = state.dealt.filter((id) => id !== pid && inHand(state, id)).length;
+    const made = evaluate([...hole, ...(state.board || [])]);
+    odds = { win: opponents ? winChance(hole, state.board || [], opponents) : 100, opponents, made: made.name, cat: made.cat, shown: state.opts.odds !== 'off' };
+    if (!odds.shown) { delete odds.win; }
+  }
   return {
     type: 'holdem',
     order: state.order,
@@ -407,6 +431,7 @@ function view(state, pid) {
     myTurn,
     actions,
     myCards: me && state.holes && state.holes[pid] ? state.holes[pid] : null,
+    odds,
     shown,
     lastAction: state.lastAction,
     results: state.results ? { pots: state.results.pots, uncontested: state.results.uncontested || null } : null,
