@@ -951,6 +951,10 @@
       const vs = voice.remoteState.get(id) || {};
       const speaking = id === me ? voice.speaking : vs.speaking;
       const muted = id === me ? voice.muted : vs.muted;
+      const vGroup = (room.voiceGroups || {})[id];
+      const vSpeaker = vGroup && (room.voiceSpeakers || {})[vGroup] === id;
+      const vQuiet = inVoice && vGroup && !vSpeaker;
+      const talking = inVoice && speaking && !muted;
       let score = null;
       if (game && game.type === 'yahtzee' && game.totals[id]) score = game.totals[id].total;
       if (game && game.type === 'ohhell' && id in game.scores) score = game.scores[id];
@@ -972,11 +976,12 @@
       if (game && game.type === 'holdem' && id in game.stacks) score = game.stacks[id] > 0 || game.opts.mode === 'rebuy' ? `${game.stacks[id].toLocaleString()} 🪙` : 'out';
       if (game && game.type === 'rummy' && id in game.scores) score = game.opts.length === 'tally' ? `${game.wins[id]} 🏆` : String(game.scores[id]);
       if (game && game.type === 'spades' && game.order.includes(id)) score = String(game.score[game.teams[0].includes(id) ? 0 : 1]);
-      list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''}` },
+      list.appendChild(h('li', { class: `${p.connected ? '' : 'offline'} ${game && game.current === id ? 'turn' : ''} ${talking ? 'talking' : ''}` },
         h('span', { class: 'dot', style: { background: game && game.type === 'wahoo' && game.seatOf && id in game.seatOf ? SEAT_COLORS[game.seatOf[id]]
           : game && game.type === 'spades' && game.order.includes(id) ? TEAM_COLORS[game.teams[0].includes(id) ? 0 : 1] : p.color } }),
         h('span', { class: 'name' }, p.name + (id === me ? ' (you)' : '')),
-        inVoice ? h('span', { class: `mic ${speaking && !muted ? 'speaking' : ''}`, title: muted ? 'Muted' : 'In voice' }, muted ? '🔇' : '🎙️') : null,
+        inVoice ? h('span', { class: `mic ${talking ? 'speaking' : ''}`, title: vQuiet ? `In ${vGroup} — heard through the room speaker` : vSpeaker ? `Room speaker for ${vGroup}` : muted ? 'Muted' : 'In voice' }, vQuiet ? '🏠' : vSpeaker ? '🔊' : muted ? '🔇' : '🎙️') : null,
+        inVoice && vGroup ? h('span', { class: 'tag vr-tag' }, vSpeaker ? `${vGroup} speaker` : vGroup) : null,
         id === room.hostId ? h('span', { class: 'tag host' }, 'host') : null,
         p.bot ? h('span', { class: `tag lvl-${p.bot}` }, { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[p.bot]) : null,
         !p.connected ? h('span', { class: 'tag' }, 'away') : null,
@@ -5076,11 +5081,12 @@
 
   // ---------- Voice chat (WebRTC mesh; the server only relays signaling) ----------
   const voice = {
-    active: false, stream: null, muted: false, speaking: false,
+    active: false, stream: null, muted: false, speaking: false, ptt: false, roomDlg: false,
     peers: new Map(), // id -> { pc, audio, pending: [] }
     remoteState: new Map(),
     meter: null,
   };
+  window.__fgnVoice = voice; // for tests and troubleshooting
 
   function renderVoiceButtons() {
     const joinBtn = $('voiceJoinBtn');
@@ -5092,6 +5098,72 @@
     $('voiceMuteBtn').classList.add('voice-btn');
     const others = room ? room.voice.filter((id) => id !== me).length : 0;
     setBtn(joinBtn, '🎙️', others ? `Join voice (${others} talking)` : 'Join voice');
+    const r = voiceRole();
+    const roomBtn = $('voiceRoomBtn');
+    roomBtn.hidden = !voice.active;
+    roomBtn.textContent = r.group ? `🏠 ${r.group}` : '🏠';
+    roomBtn.classList.toggle('on', !!r.group);
+    $('pttBtn').hidden = !(voice.active && r.quiet);
+    if (!r.quiet && voice.ptt) setPtt(false);
+    applyVoiceRoles();
+    renderVoiceRoomDlg();
+  }
+
+  // ---- "Same room": one room speaker per group of devices sitting together ----
+  function voiceRole() {
+    const groups = (room && room.voiceGroups) || {};
+    const group = groups[me] || null;
+    const speaker = group ? (room.voiceSpeakers || {})[group] || null : null;
+    return { group, speaker, quiet: !!(voice.active && group && speaker && speaker !== me), groups };
+  }
+  // Who plays whose sound, and whether my mic sends
+  function applyVoiceRoles() {
+    const r = voiceRole();
+    const sameRoom = (id) => r.group && r.groups[id] === r.group;
+    // The room speaker pauses its mic while someone in its room is holding "Hold to talk"
+    const otherPtt = r.group && !r.quiet && [...voice.remoteState.entries()].some(([id, st]) => st.ptt && sameRoom(id));
+    const micOn = !voice.muted && (r.quiet ? voice.ptt : !otherPtt);
+    if (voice.stream) voice.stream.getAudioTracks().forEach((t) => { t.enabled = micOn; });
+    for (const [id, p] of voice.peers) p.audio.muted = r.quiet || !!sameRoom(id);
+  }
+  function setPtt(on) {
+    if (voice.ptt === on) return;
+    voice.ptt = on;
+    $('pttBtn').classList.toggle('on', on);
+    $('pttBtn').textContent = on ? '🎤 Talking… (let go to stop)' : '🎤 Hold to talk';
+    applyVoiceRoles();
+    socket.emit('voice:state', { muted: voice.muted, speaking: on, ptt: on });
+    voice.speaking = on;
+    if (room) renderPlayers();
+  }
+  function renderVoiceRoomDlg() {
+    const host = $('voiceRoomDlg');
+    if (!voice.roomDlg || !voice.active || !room) { host.replaceChildren(); return; }
+    const r = voiceRole();
+    const byGroup = {};
+    for (const [id, gname] of Object.entries(r.groups)) (byGroup[gname] = byGroup[gname] || []).push(id);
+    const close = () => { voice.roomDlg = false; renderVoiceRoomDlg(); };
+    const input = h('input', { type: 'text', maxlength: '24', placeholder: 'e.g. Living room', value: r.group ? '' : 'Living room' });
+    const speakerName = r.speaker ? `${player(r.speaker).name}${r.speaker === me ? ' (this device)' : ''}` : 'nobody yet';
+    host.replaceChildren(h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+      h('div', { class: 'modal vr-modal' },
+        h('h2', null, '🏠 Same room'),
+        h('p', null, 'Sitting in the same room as other players? Group your devices so one of them — the ', h('b', null, 'room speaker'), ' — talks for the whole room. That stops echo and squealing.'),
+        r.group ? h('div', { class: 'vr-status' },
+          h('div', null, 'You’re in ', h('b', null, r.group), ' with ', (byGroup[r.group] || []).filter((id) => id !== me).map((id) => player(id).name).join(', ') || 'nobody else yet', '.'),
+          h('div', null, '🔊 Room speaker: ', h('b', null, speakerName)),
+          r.quiet ? h('div', { class: 'wait-note' }, 'This device stays quiet (no mic, no sound) — you’ll hear everyone through the room speaker. To talk from here, hold the 🎤 Hold to talk button.') : h('div', { class: 'wait-note' }, 'This device plays the family who aren’t here and listens for everyone in the room. Put it in the middle of the table.'),
+          h('div', { class: 'modal-actions', style: { justifyContent: 'flex-start' } },
+            r.quiet ? h('button', { class: 'btn primary', onclick: () => socket.emit('voice:speaker') }, '🔊 Use this device as the room speaker') : null,
+            h('button', { class: 'btn', onclick: () => socket.emit('voice:group', { name: '' }) }, 'I’m not in the same room as anyone'))) : null,
+        Object.keys(byGroup).filter((gname) => gname !== r.group).length ? h('div', { class: 'vr-groups' },
+          h('div', { class: 'picker-label' }, 'Join a room'),
+          Object.entries(byGroup).filter(([gname]) => gname !== r.group).map(([gname, ids]) => h('button', { class: 'btn big vr-join', onclick: () => socket.emit('voice:group', { name: gname }) }, `🏠 ${gname} `, h('span', { class: 'wait-note' }, `(${ids.map((id) => player(id).name).join(', ')})`)))) : null,
+        h('div', { class: 'vr-new' },
+          h('div', { class: 'picker-label' }, r.group ? 'Or switch to a different room' : 'Start a room'),
+          h('div', { style: { display: 'flex', gap: '8px' } }, input, h('button', { class: 'btn primary', onclick: () => { const v = input.value.trim(); if (v) socket.emit('voice:group', { name: v }); } }, 'Join'))),
+        h('p', { class: 'wait-note vr-tip' }, '💡 Everyone in one room? You don’t need voice chat at all — it’s for talking with family who aren’t there.'),
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn', onclick: close }, 'Close')))));
   }
 
   async function voiceJoin() {
@@ -5126,6 +5198,8 @@
     voice.stream = null;
     voice.active = false;
     voice.speaking = false;
+    voice.ptt = false;
+    voice.roomDlg = false;
     stopMeter();
     renderVoiceButtons();
     if (room) renderPlayers();
@@ -5133,7 +5207,7 @@
 
   function toggleMute() {
     voice.muted = !voice.muted;
-    if (voice.stream) voice.stream.getAudioTracks().forEach((t) => { t.enabled = !voice.muted; });
+    applyVoiceRoles();
     socket.emit('voice:state', { muted: voice.muted, speaking: false });
     renderVoiceButtons();
     if (room) renderPlayers();
@@ -5149,6 +5223,7 @@
     pc.onicecandidate = (e) => { if (e.candidate) socket.emit('voice:signal', { to: id, data: { candidate: e.candidate } }); };
     pc.ontrack = (e) => {
       audio.srcObject = e.streams[0];
+      applyVoiceRoles();
       audio.play().catch(() => toast('Tap anywhere to hear voice chat.'));
     };
     pc.onconnectionstatechange = () => {
@@ -5215,8 +5290,9 @@
     if (id === me) voiceLeave();
   });
 
-  socket.on('voice:state', ({ id, muted, speaking }) => {
-    voice.remoteState.set(id, { muted, speaking });
+  socket.on('voice:state', ({ id, muted, speaking, ptt }) => {
+    voice.remoteState.set(id, { muted, speaking, ptt });
+    applyVoiceRoles();
     if (room) renderPlayers();
   });
 
@@ -5236,12 +5312,13 @@
         let peak = 0;
         for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
         const now = Date.now();
-        const loud = !voice.muted && peak > 14;
+        const r = voiceRole();
+        const loud = !voice.muted && peak > 14 && (!r.quiet || voice.ptt);
         let speaking = voice.speaking;
         if (loud) { speaking = true; quietSince = now; } else if (now - quietSince > 400) speaking = false;
         if (speaking !== voice.speaking) {
           voice.speaking = speaking;
-          socket.emit('voice:state', { muted: voice.muted, speaking });
+          socket.emit('voice:state', { muted: voice.muted, speaking, ptt: voice.ptt });
           if (room) renderPlayers();
         }
       }, 120);
@@ -5264,6 +5341,16 @@
   $('voiceJoinBtn').addEventListener('click', voiceJoin);
   $('voiceLeaveBtn').addEventListener('click', voiceLeave);
   $('voiceMuteBtn').addEventListener('click', toggleMute);
+  $('voiceRoomBtn').addEventListener('click', () => { voice.roomDlg = true; renderVoiceRoomDlg(); });
+  {
+    const b = $('pttBtn');
+    const down = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* ignore */ } setPtt(true); };
+    const up = () => setPtt(false);
+    b.addEventListener('pointerdown', down);
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, up);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('blur', up);
+  }
   $('roomCodeBtn').addEventListener('click', () => copyText(`${location.origin}${location.pathname}?room=${room.code}`, 'Invite link copied!'));
   $('chatForm').addEventListener('submit', (e) => {
     e.preventDefault();

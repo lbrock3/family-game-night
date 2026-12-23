@@ -148,6 +148,10 @@ function roomSummary(room) {
     options: room.options,
     inGame: !!room.game,
     voice: [...room.voice],
+    // "Same room" voice groups: who is sitting together, and which device in each group is the
+    // room speaker (the only one there that plays the others and uses its mic).
+    voiceGroups: Object.fromEntries(room.players.filter((p) => p.voiceGroup).map((p) => [p.id, p.voiceGroup])),
+    voiceSpeakers: voiceSpeakers(room),
     // Seats in the current game whose player isn't here: someone on a new device can ask to take one.
     openSeats: room.game && !isFinished(room.game)
       ? room.game.order.filter((id) => !room.players.some((p) => p.id === id && p.connected))
@@ -155,6 +159,26 @@ function roomSummary(room) {
       : [],
     claims: room.claims.map((c) => ({ from: c.from, seat: c.seat })),
   };
+}
+
+// Keep one room speaker per "same room" group, chosen from the group's devices in voice.
+// The first to join is the speaker; if the speaker leaves voice, the next one takes over.
+function fixVoiceSpeakers(room) {
+  room.voiceSpeaker = room.voiceSpeaker || {};
+  const groups = new Set(room.players.filter((p) => p.voiceGroup).map((p) => p.voiceGroup));
+  for (const g of Object.keys(room.voiceSpeaker)) if (!groups.has(g)) delete room.voiceSpeaker[g];
+  for (const g of groups) {
+    const inVoice = room.players.filter((p) => p.voiceGroup === g && room.voice.has(p.id));
+    const cur = room.voiceSpeaker[g];
+    if (!inVoice.some((p) => p.id === cur)) {
+      if (inVoice.length) room.voiceSpeaker[g] = inVoice[0].id;
+      else delete room.voiceSpeaker[g];
+    }
+  }
+}
+function voiceSpeakers(room) {
+  fixVoiceSpeakers(room);
+  return { ...room.voiceSpeaker };
 }
 
 // ---------- Saving games ----------
@@ -829,10 +853,29 @@ io.on('connection', (socket) => {
     io.to(target.socketId).emit('voice:signal', { from: player.id, data });
   });
 
-  on('voice:state', ({ muted, speaking } = {}) => {
+  on('voice:state', ({ muted, speaking, ptt } = {}) => {
     const { room, player } = getCtx(socket);
     if (!room) return;
-    socket.to(room.code).emit('voice:state', { id: player.id, muted: !!muted, speaking: !!speaking });
+    socket.to(room.code).emit('voice:state', { id: player.id, muted: !!muted, speaking: !!speaking, ptt: !!ptt });
+  });
+
+  // "We're in the same room": join a named group (or leave it with an empty name)
+  on('voice:group', ({ name } = {}) => {
+    const { room, player } = getCtx(socket);
+    if (!room || !player) return;
+    const clean = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+    const before = player.voiceGroup;
+    player.voiceGroup = clean || null;
+    if (before && before !== player.voiceGroup && room.voiceSpeaker && room.voiceSpeaker[before] === player.id) delete room.voiceSpeaker[before];
+    broadcast(room);
+  });
+  // Make this device the room speaker for its group
+  on('voice:speaker', () => {
+    const { room, player } = getCtx(socket);
+    if (!room || !player || !player.voiceGroup || !room.voice.has(player.id)) return;
+    room.voiceSpeaker = room.voiceSpeaker || {};
+    room.voiceSpeaker[player.voiceGroup] = player.id;
+    broadcast(room);
   });
 
   socket.on('disconnect', () => guard('disconnect', () => {

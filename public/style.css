@@ -1443,3 +1443,18 @@ button.mc-store { cursor: pointer; }
 }
 .hz-odds-line { text-align: center; font-size: 0.9rem; margin-bottom: 6px; }
 .hz-bottom.acting .hz-odds { display: none; }
+
+/* Voice: same room, hold to talk, talking lights */
+#playerList li.talking { box-shadow: 0 0 0 2px var(--good), 0 0 14px rgba(102,187,106,0.55); }
+#playerList li.talking .name { color: var(--good); }
+.vr-tag { background: rgba(102,187,106,0.18); }
+#voiceRoomBtn.on { background: var(--good); color: #0d2a19; width: auto; padding: 0 10px; }
+.vr-modal { max-width: 480px; }
+.vr-status { display: grid; gap: 6px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.06); margin: 10px 0; }
+.vr-groups, .vr-new { margin: 12px 0; display: grid; gap: 8px; }
+.vr-join { text-align: left; }
+.vr-new input { flex: 1; min-width: 0; }
+.vr-tip { margin-top: 12px; }
+.ptt-btn { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; padding: 14px 20px; font-size: 1.05rem; border-radius: 40px; background: #2e7d32; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.45); user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none; }
+.ptt-btn.on { background: #66bb6a; color: #0d2a19; box-shadow: 0 0 0 4px rgba(102,187,106,0.5), 0 6px 20px rgba(0,0,0,0.45); }
+.ptt-btn[hidden] { display: none; }

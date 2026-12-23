@@ -30,6 +30,7 @@
     <div class="top-voice" id="topVoice" hidden>
       <button class="btn voice-btn" id="voiceJoinBtn">🎙️ Join voice</button>
       <button class="btn icon-btn" id="voiceMuteBtn" hidden title="Mute / unmute">🔊</button>
+      <button class="btn icon-btn" id="voiceRoomBtn" hidden title="Are you in the same room as other players?">🏠</button>
       <button class="btn icon-btn danger" id="voiceLeaveBtn" hidden title="Leave voice">✕</button>
     </div>
     <button class="btn icon-btn sidebar-toggle" id="sidebarToggle" hidden title="Players & chat">💬<span class="badge" id="chatBadge" hidden></span></button>
@@ -59,6 +60,8 @@
   <div id="toasts" class="toasts"></div>
   <div id="floaters" class="floaters"></div>
   <div id="audioSink" hidden></div>
+  <div id="voiceRoomDlg"></div>
+  <button class="btn ptt-btn" id="pttBtn" hidden>🎤 Hold to talk</button>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="risk-geo.js"></script>

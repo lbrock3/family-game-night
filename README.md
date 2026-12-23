@@ -172,6 +172,9 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
   - Bots move after a short pause so everyone can follow. They only play while at least one person is in the room, so a saved game never plays itself.
   - Bots come back with a saved game. A room with only bots left closes.
 - **Voice chat**: click **🎙️ Join voice** in the top bar. Audio goes straight between players' browsers (WebRTC); the server only connects them.
+  - **🏠 Same room**: when several devices are in one room, tap 🏠 and start or join a room (e.g. "Living room"). One device in each room is the **room speaker** (the first to join; anyone can tap "Use this device as the room speaker"). Only it plays the people who aren't there and uses its mic, like a speakerphone. The other devices in that room go quiet (no mic, no sound), and devices in the same room never play each other. If the room speaker leaves voice, the next device takes over. This stops echo, squealing and doubled voices.
+  - **🎤 Hold to talk**: quiet devices get a big button. While it's held, that device's mic sends and the room speaker's mic pauses.
+  - **Talking lights**: a player's name glows green while they're talking. In the player list, 🔊 marks a room speaker and 🏠 a quiet device.
 
 ---
 
