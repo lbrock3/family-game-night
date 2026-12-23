@@ -1461,3 +1461,11 @@ button.mc-store { cursor: pointer; }
 #voiceRoomBtn { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scorecard .yz-name { display: block; overflow: hidden; text-overflow: ellipsis; }
 .scorecard.many thead th:not(:first-child) { max-width: 5.5em; }
+/* Oh Hell with lots of players: smaller opponent tiles on phones */
+@media (max-width: 600px) {
+  .seats.oh-many { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seats.oh-many .seat { min-width: 0; padding: 5px 4px 6px; border-radius: 10px; }
+  .seats.oh-many .seat-name { font-size: 0.8rem; gap: 3px; flex-wrap: wrap; }
+  .seats.oh-many .seat-stats { font-size: 0.72rem; }
+  .seats.oh-many .mini-backs { display: none; }
+}

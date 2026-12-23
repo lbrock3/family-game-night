@@ -518,7 +518,7 @@
   ];
   const GAME_INFO = {
     yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 15, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–15 players.' },
-    ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
+    ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 12, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–12 players.' },
     rummy: { emoji: '🃁', title: 'Rummy', min: 2, max: 6, desc: 'Draw, lay down sets, and be first to get rid of your cards. 2–6 players.' },
     hearts: { emoji: '♥️', title: 'Hearts', min: 4, max: 4, desc: 'Dodge the hearts and the Queen of Spades — lowest score wins. Exactly 4 players.' },
     spades: { emoji: '♠️', title: 'Spades', min: 4, max: 4, desc: 'Partners bid together and spades are always trump. Exactly 4 players.' },
@@ -1179,7 +1179,7 @@
         hostBar()));
 
     // Seats (everyone except me, in turn order starting left of me)
-    const seats = h('div', { class: 'seats' }, g.seatsFromMe.filter((id) => id !== me).map((id) => seatEl(id)));
+    const seats = h('div', { class: `seats ${g.order.length > 6 ? 'oh-many' : ''}` }, g.seatsFromMe.filter((id) => id !== me).map((id) => seatEl(id)));
 
     // Trick area
     let trickCards = g.trick;

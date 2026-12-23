@@ -65,6 +65,8 @@ const only = process.argv[3] ? process.argv[3].split(',') : null;
 const plan = [
   ['yahtzee', 2, 60, {}],
   ['ohhell', 4, 40, { mode: 'down', maxCards: 7 }],
+  ['ohhell', 10, 6, { mode: 'updown' }],
+  ['ohhell', 12, 6, { mode: 'updown' }],
   ['uno', 4, 10, {}],
   ['wahoo', 4, 60, { passing: 'noPassOwn', marbles: 4 }],
   ['spades', 4, 60, { nil: 'nil', target: 300 }],

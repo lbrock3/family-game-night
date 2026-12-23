@@ -1,5 +1,5 @@
 // Oh Hell — server-authoritative rules (matching cardgames.io):
-// 3–7 players. Hands go down from the max to 1 and back up (or down only).
+// 3–12 players. Hands go down from the max to 1 and back up (or down only).
 // After the deal the next card is turned up for trump.
 // Bidding starts left of the dealer; the dealer may not make total bids equal the
 // number of tricks ("hook" rule). Must follow suit. 1 point per trick, +10 for an exact bid.
@@ -11,7 +11,7 @@ const meta = {
   id: 'ohhell',
   name: 'Oh Hell',
   minPlayers: 3,
-  maxPlayers: 7,
+  maxPlayers: 12,
   defaultOptions: { mode: 'updown', maxCards: 10 },
 };
 
