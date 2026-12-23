@@ -981,7 +981,7 @@
           : game && game.type === 'spades' && game.order.includes(id) ? TEAM_COLORS[game.teams[0].includes(id) ? 0 : 1] : p.color } }),
         h('span', { class: 'name' }, p.name + (id === me ? ' (you)' : '')),
         inVoice ? h('span', { class: `mic ${talking ? 'speaking' : ''}`, title: vQuiet ? `In ${vGroup} — heard through the room speaker` : vSpeaker ? `Room speaker for ${vGroup}` : muted ? 'Muted' : 'In voice' }, vQuiet ? '🏠' : vSpeaker ? '🔊' : muted ? '🔇' : '🎙️') : null,
-        inVoice && vGroup ? h('span', { class: 'tag vr-tag' }, vSpeaker ? `${vGroup} speaker` : vGroup) : null,
+        inVoice && vGroup ? h('span', { class: 'tag vr-tag', title: vSpeaker ? `Room speaker for ${vGroup}` : `In ${vGroup}` }, vGroup) : null,
         id === room.hostId ? h('span', { class: 'tag host' }, 'host') : null,
         p.bot ? h('span', { class: `tag lvl-${p.bot}` }, { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[p.bot]) : null,
         !p.connected ? h('span', { class: 'tag' }, 'away') : null,
@@ -5110,6 +5110,7 @@
   }
 
   // ---- "Same room": one room speaker per group of devices sitting together ----
+  const VOICE_ROOMS = ['Brock’s Living Room', 'Mammy’s Room', 'Walls'];
   function voiceRole() {
     const groups = (room && room.voiceGroups) || {};
     const group = groups[me] || null;
@@ -5143,7 +5144,7 @@
     const byGroup = {};
     for (const [id, gname] of Object.entries(r.groups)) (byGroup[gname] = byGroup[gname] || []).push(id);
     const close = () => { voice.roomDlg = false; renderVoiceRoomDlg(); };
-    const input = h('input', { type: 'text', maxlength: '24', placeholder: 'e.g. Living room', value: r.group ? '' : 'Living room' });
+    const input = h('input', { type: 'text', maxlength: '24', placeholder: 'e.g. Kitchen' });
     const speakerName = r.speaker ? `${player(r.speaker).name}${r.speaker === me ? ' (this device)' : ''}` : 'nobody yet';
     host.replaceChildren(h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) close(); } },
       h('div', { class: 'modal vr-modal' },
@@ -5156,11 +5157,15 @@
           h('div', { class: 'modal-actions', style: { justifyContent: 'flex-start' } },
             r.quiet ? h('button', { class: 'btn primary', onclick: () => socket.emit('voice:speaker') }, '🔊 Use this device as the room speaker') : null,
             h('button', { class: 'btn', onclick: () => socket.emit('voice:group', { name: '' }) }, 'I’m not in the same room as anyone'))) : null,
-        Object.keys(byGroup).filter((gname) => gname !== r.group).length ? h('div', { class: 'vr-groups' },
-          h('div', { class: 'picker-label' }, 'Join a room'),
-          Object.entries(byGroup).filter(([gname]) => gname !== r.group).map(([gname, ids]) => h('button', { class: 'btn big vr-join', onclick: () => socket.emit('voice:group', { name: gname }) }, `🏠 ${gname} `, h('span', { class: 'wait-note' }, `(${ids.map((id) => player(id).name).join(', ')})`)))) : null,
+        (() => {
+          // The family's usual rooms are always listed, plus any room someone else has started
+          const names = [...VOICE_ROOMS, ...Object.keys(byGroup).filter((gname) => !VOICE_ROOMS.includes(gname))].filter((gname) => gname !== r.group);
+          return names.length ? h('div', { class: 'vr-groups' },
+            h('div', { class: 'picker-label' }, r.group ? 'Switch rooms' : 'Which room are you in?'),
+            names.map((gname) => { const ids = byGroup[gname] || []; return h('button', { class: 'btn big vr-join', onclick: () => socket.emit('voice:group', { name: gname }) }, `🏠 ${gname} `, h('span', { class: 'wait-note' }, ids.length ? `(${ids.map((id) => player(id).name).join(', ')})` : '')); })) : null;
+        })(),
         h('div', { class: 'vr-new' },
-          h('div', { class: 'picker-label' }, r.group ? 'Or switch to a different room' : 'Start a room'),
+          h('div', { class: 'picker-label' }, 'Somewhere else? Type a room name'),
           h('div', { style: { display: 'flex', gap: '8px' } }, input, h('button', { class: 'btn primary', onclick: () => { const v = input.value.trim(); if (v) socket.emit('voice:group', { name: v }); } }, 'Join'))),
         h('p', { class: 'wait-note vr-tip' }, '💡 Everyone in one room? You don’t need voice chat at all — it’s for talking with family who aren’t there.'),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn', onclick: close }, 'Close')))));
