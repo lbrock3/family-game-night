@@ -537,7 +537,7 @@
     chess: { emoji: '♟️', title: 'Chess', min: 2, max: 2, desc: 'The classic. Tap a piece to see where it can go. It’s a casual game, so you can take back a move. 2 players (or you vs. a bot).' },
     mancala: { emoji: '🫘', title: 'Mancala', min: 2, max: 2, desc: 'Sow seeds around the board, grab extra turns and capture your opponent’s seeds. 2 players (or you vs. a bot).' },
     mexicantrain: { emoji: '🚂', title: 'Mexican Train', min: 2, max: 8, desc: 'Dominoes! Build your own train from the engine double — and use the shared Mexican Train. Lowest score wins. 2–8 players.' },
-    uno: { emoji: '🌈', title: 'Uno', min: 2, max: 10, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–10 players.' },
+    uno: { emoji: '🌈', title: 'Uno', min: 2, max: 15, desc: 'Match colors and numbers, and don\'t forget to hit UNO! 2–15 players.' },
   };
 
   // Live or correspondence (Chess, Risk): host picks in the lobby
@@ -1351,7 +1351,7 @@
       h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
 
     // Other players
-    const seats = h('div', { class: 'seats' }, g.seatsFromMe.filter((id) => id !== me).map((id) => {
+    const seats = h('div', { class: `seats ${g.order.length > 6 ? 'oh-many' : ''}` }, g.seatsFromMe.filter((id) => id !== me).map((id) => {
       const p = player(id);
       const n = g.handCounts[id];
       return h('div', { class: `seat ${g.current === id ? 'turn' : ''}` },

@@ -1469,3 +1469,7 @@ button.mc-store { cursor: pointer; }
   .seats.oh-many .seat-stats { font-size: 0.72rem; }
   .seats.oh-many .mini-backs { display: none; }
 }
+@media (max-width: 600px) {
+  .seats.oh-many .catch-btn { font-size: 0.72rem; padding: 4px 6px; margin-top: 4px; white-space: normal; }
+  .seats.oh-many .uno-flag { font-size: 0.72rem; }
+}

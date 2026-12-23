@@ -18,22 +18,24 @@ const meta = {
   id: 'uno',
   name: 'Uno',
   minPlayers: 2,
-  maxPlayers: 10,
+  maxPlayers: 15,
   defaultOptions: {},
 };
 
 const { shuffle, randInt } = require('./rng');
 
-function newDeck() {
+// One 108-card deck; with more than 10 players, two decks are shuffled together
+// (like the real game's advice for big groups) so there's plenty to draw.
+function newDeck(decks = 1) {
   const d = [];
   let n = 0;
   const add = (color, value) => d.push({ id: `c${n++}`, color, value });
-  for (const c of COLORS) {
+  for (let copy = 0; copy < decks; copy++) for (const c of COLORS) {
     add(c, '0');
     for (let k = 1; k <= 9; k++) { add(c, String(k)); add(c, String(k)); }
     for (const v of ['skip', 'reverse', 'draw2']) { add(c, v); add(c, v); }
   }
-  for (let k = 0; k < 4; k++) { add('W', 'wild'); add('W', 'wild4'); }
+  for (let k = 0; k < 4 * decks; k++) { add('W', 'wild'); add('W', 'wild4'); }
   return shuffle(d);
 }
 
@@ -98,7 +100,7 @@ function say(state, text) {
 function deal(state) {
   const n = state.order.length;
   state.round += 1;
-  state.deck = newDeck();
+  state.deck = newDeck(n > 10 ? 2 : 1);
   state.discard = [];
   state.hands = {};
   state.unoCalled = {};
