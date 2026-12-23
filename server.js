@@ -35,7 +35,7 @@ const GAMES = {
   oregon: require('./games/oregon'),
   risk: require('./games/risk'),
 };
-const MAX_ROOM = 10;
+const MAX_ROOM = 15;
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -78,7 +78,7 @@ const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
 
 const rooms = new Map();
-const COLORS = ['#e4572e', '#2e86ab', '#76b041', '#f2a541', '#9b5de5', '#f15bb5', '#00a6a6', '#8d6e63', '#c0ca33', '#5c6bc0'];
+const COLORS = ['#e4572e', '#2e86ab', '#76b041', '#f2a541', '#9b5de5', '#f15bb5', '#00a6a6', '#8d6e63', '#c0ca33', '#5c6bc0', '#ffd166', '#06d6a0', '#ef476f', '#118ab2', '#b5838d'];
 
 const publicId = (token) => crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 12);
 

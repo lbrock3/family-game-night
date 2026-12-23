@@ -517,7 +517,7 @@
     ['🤝 Team adventures (everyone plays together)', ['oregon', 'wumpus']],
   ];
   const GAME_INFO = {
-    yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 8, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–8 players.' },
+    yahtzee: { emoji: '🎲', title: 'Yahtzee', min: 1, max: 15, desc: 'Roll five dice up to three times a turn and fill your scorecard. 1–15 players.' },
     ohhell: { emoji: '🃏', title: 'Oh Hell', min: 3, max: 7, desc: 'Bid exactly how many tricks you\'ll take — no more, no less. 3–7 players.' },
     rummy: { emoji: '🃁', title: 'Rummy', min: 2, max: 6, desc: 'Draw, lay down sets, and be first to get rid of your cards. 2–6 players.' },
     hearts: { emoji: '♥️', title: 'Hearts', min: 4, max: 4, desc: 'Dodge the hearts and the Queen of Spades — lowest score wins. Exactly 4 players.' },
@@ -1068,7 +1068,7 @@
 
     // Scorecard
     const thead = h('thead', null, h('tr', null, h('th', null, ''),
-      g.order.map((id) => h('th', { class: id === g.current && !g.finished ? 'cur' : '', style: { color: player(id).color } }, nameOf(id)))));
+      g.order.map((id) => h('th', { class: id === g.current && !g.finished ? 'cur' : '', style: { color: player(id).color }, title: nameOf(id) }, h('span', { class: 'yz-name' }, nameOf(id))))));
     const tbody = h('tbody');
     for (const [key, label, hintText] of YZ_ROWS) {
       if (key === '_upper') {

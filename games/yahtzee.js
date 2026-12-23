@@ -11,7 +11,7 @@ const meta = {
   id: 'yahtzee',
   name: 'Yahtzee',
   minPlayers: 1,
-  maxPlayers: 8,
+  maxPlayers: 15,
   defaultOptions: {},
 };
 

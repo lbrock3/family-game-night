@@ -1459,3 +1459,5 @@ button.mc-store { cursor: pointer; }
 .ptt-btn.on { background: #66bb6a; color: #0d2a19; box-shadow: 0 0 0 4px rgba(102,187,106,0.5), 0 6px 20px rgba(0,0,0,0.45); }
 .ptt-btn[hidden] { display: none; }
 #voiceRoomBtn { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scorecard .yz-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.scorecard.many thead th:not(:first-child) { max-width: 5.5em; }
