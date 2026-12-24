@@ -987,6 +987,9 @@
         !p.connected ? h('span', { class: 'tag' }, 'away') : null,
         game && !game.order.includes(id) ? h('span', { class: 'tag' }, 'watching') : null,
         score !== null ? h('span', { class: 'tag' }, String(score)) : null,
+        isHost && id !== me && !p.bot && p.connected ? h('button', { class: 'kick make-host', title: `Make ${p.name} the host`, onclick: () => {
+          if (confirm(`Make ${p.name} the host?\n\nThe host chooses the games, starts and ends them, and adds bots. You'll be a regular player.`)) send('makeHost', { id });
+        } }, '👑') : null,
         isHost && id !== me ? h('button', { class: 'kick', title: `Remove ${p.name}`, onclick: () => {
           const inGame = game && game.order.includes(id) && !game.finished;
           if (confirm(`Remove ${p.name} from the room?${inGame && ['spades', 'hearts'].includes(game.type) ? `\n\nThis ends the ${game.type === 'spades' ? 'Spades' : 'Hearts'} game, which needs 4 players.` : ''}`)) send('kick', { id });
@@ -1074,7 +1077,12 @@
     const thead = h('thead', null, h('tr', null, h('th', null, ''),
       cols.map((id) => h('th', { class: id === g.current && !g.finished ? 'cur' : '', style: { color: player(id).color }, title: nameOf(id) }, h('span', { class: 'yz-name' }, nameOf(id))))));
     const tbody = h('tbody');
+    // A sideways-scrolling card (9+ players) can't keep the names pinned at the top while the
+    // page scrolls, so the names are repeated above the lower section and above the totals.
+    const namesRow = () => h('tr', { class: 'names' }, h('td', null, ''),
+      cols.map((id) => h('td', { class: id === g.current && !g.finished ? 'cur' : '', style: { color: player(id).color }, title: nameOf(id) }, h('span', { class: 'yz-name' }, nameOf(id)))));
     for (const [key, label, hintText] of YZ_ROWS) {
+      if (g.order.length > 8 && (key === 'threeKind' || key === '_ybonus')) tbody.appendChild(namesRow());
       if (key === '_upper') {
         tbody.appendChild(h('tr', { class: 'sub' }, h('td', null, 'Upper total'),
           cols.map((id) => h('td', null, `${g.totals[id].upper}`, h('span', { class: 'cat-hint' }, g.totals[id].upper >= 63 ? '✓ bonus' : `${63 - g.totals[id].upper} to go`)))));
@@ -5178,8 +5186,15 @@
           h('div', null, 'You’re in ', h('b', null, r.group), ' with ', (byGroup[r.group] || []).filter((id) => id !== me).map((id) => player(id).name).join(', ') || 'nobody else yet', '.'),
           h('div', null, '🔊 Room speaker: ', h('b', null, speakerName)),
           r.quiet ? h('div', { class: 'wait-note' }, 'This device stays quiet (no mic, no sound) — you’ll hear everyone through the room speaker. To talk from here, hold the 🎤 Hold to talk button.') : h('div', { class: 'wait-note' }, 'This device plays the family who aren’t here and listens for everyone in the room. Put it in the middle of the table.'),
+          (() => {
+            // Anyone in the room can hand the room speaker job to another device here
+            const others = (byGroup[r.group] || []).filter((id) => id !== r.speaker && room.voice.includes(id));
+            if (!others.length) return null;
+            return h('div', { class: 'vr-speakers' },
+              h('div', { class: 'picker-label' }, 'Choose the room speaker'),
+              others.map((id) => h('button', { class: 'btn vr-join', onclick: () => socket.emit('voice:speaker', { id }) }, `🔊 ${id === me ? 'This device' : `${player(id).name}’s device`}`)));
+          })(),
           h('div', { class: 'modal-actions', style: { justifyContent: 'flex-start' } },
-            r.quiet ? h('button', { class: 'btn primary', onclick: () => socket.emit('voice:speaker') }, '🔊 Use this device as the room speaker') : null,
             h('button', { class: 'btn', onclick: () => socket.emit('voice:group', { name: '' }) }, 'I’m not in the same room as anyone'))) : null,
         (() => {
           // The family's usual rooms are always listed, plus any room someone else has started

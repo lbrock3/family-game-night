@@ -1479,3 +1479,6 @@ button.mc-store { cursor: pointer; }
 .scorecard-wrap.wide .scorecard td:first-child, .scorecard-wrap.wide .scorecard th:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 2px 0 4px -2px rgba(0,0,0,0.25); }
 .scorecard-wrap.wide .scorecard th, .scorecard-wrap.wide .scorecard td { min-width: 2.8em; }
 .scorecard-wrap.wide .scorecard .yz-name { max-width: 5em; }
+.scorecard tr.names td { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; font-size: 0.85rem; background: #efe7d4; padding-top: 6px; padding-bottom: 6px; border-top: 2px solid #e0d8c4; }
+.scorecard tr.names td:first-child { background: #efe7d4; }
+.scorecard tr.names td.cur { background: #fff1d6; }

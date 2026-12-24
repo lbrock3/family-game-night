@@ -695,6 +695,21 @@ io.on('connection', (socket) => {
     broadcast(room);
   });
 
+  // The host hands the host role to another person in the room
+  on('makeHost', ({ id } = {}, ack) => {
+    const { room, player } = getCtx(socket);
+    if (!room) return;
+    if (player.id !== room.hostId) return reply(ack, { error: 'Only the host can do that.' });
+    const target = room.players.find((p) => p.id === id);
+    if (!target || target.id === player.id) return reply(ack, { error: 'Pick someone else.' });
+    if (target.bot) return reply(ack, { error: 'A bot can’t be the host.' });
+    if (!target.connected) return reply(ack, { error: `${target.name} isn’t here right now.` });
+    room.hostId = target.id;
+    systemChat(room, `👑 ${player.name} made ${target.name} the host.`);
+    broadcast(room);
+    reply(ack, { ok: true });
+  });
+
   on('kick', ({ id } = {}, ack) => {
     const { room, player } = getCtx(socket);
     if (!room) return;
@@ -869,12 +884,15 @@ io.on('connection', (socket) => {
     if (before && before !== player.voiceGroup && room.voiceSpeaker && room.voiceSpeaker[before] === player.id) delete room.voiceSpeaker[before];
     broadcast(room);
   });
-  // Make this device the room speaker for its group
-  on('voice:speaker', () => {
+  // Choose the room speaker for your group: this device, or (with an id) another device in
+  // the same room that's in voice
+  on('voice:speaker', ({ id } = {}) => {
     const { room, player } = getCtx(socket);
-    if (!room || !player || !player.voiceGroup || !room.voice.has(player.id)) return;
+    if (!room || !player || !player.voiceGroup) return;
+    const target = id ? room.players.find((p) => p.id === id) : player;
+    if (!target || target.voiceGroup !== player.voiceGroup || !room.voice.has(target.id)) return;
     room.voiceSpeaker = room.voiceSpeaker || {};
-    room.voiceSpeaker[player.voiceGroup] = player.id;
+    room.voiceSpeaker[player.voiceGroup] = target.id;
     broadcast(room);
   });
 
