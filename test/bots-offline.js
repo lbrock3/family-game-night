@@ -71,6 +71,7 @@ const plan = [
   ['uno', 15, 3, {}],
   ['wahoo', 4, 60, { passing: 'noPassOwn', marbles: 4 }],
   ['spades', 4, 60, { nil: 'nil', target: 300 }],
+  ['spades', 4, 20, { nil: 'blind', target: 500, ten200: 'on' }],
   ['hearts', 4, 60, {}],
   ['rummy', 4, 40, { length: 100, callRummy: true }],
   ['jacktionary', 2, 16, { check: 'auto' }],

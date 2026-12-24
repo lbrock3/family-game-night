@@ -20,7 +20,8 @@
     "test:correspondence": "node test/correspondence.js",
     "test:balderdash": "node test/balderdash.js",
     "test:pictionary": "node test/pictionary.js",
-    "test:oregon": "node test/oregon.js"
+    "test:oregon": "node test/oregon.js",
+    "test:spades": "node test/spades.js"
   },
   "engines": {
     "node": ">=18"

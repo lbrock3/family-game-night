@@ -13,7 +13,9 @@
 //   - Nil (bid 0): +100 if you take no tricks, -100 if you take any.
 //     Tricks taken by a nil bidder don't help the partner's contract; they count as bags.
 //   - Blind nil: bid nil before looking at your cards: +200 / -200.
-// Host options: nil = 'none' | 'nil' | 'blind'; target = 250 | 300 | 500.
+//   - House rule "10 for 200" (host option ten200 = 'on'): a team that bids 10 or more
+//     together scores 200 if it makes it (plus bags) and loses 200 if it doesn't.
+// Host options: nil = 'none' | 'nil' | 'blind'; target = 250 | 300 | 500; ten200 = 'off' | 'on'.
 // The game ends after a hand where a team reaches the target or drops to -200.
 // Higher score wins; if the scores are tied, play another hand.
 
@@ -28,7 +30,7 @@ const meta = {
   name: 'Spades',
   minPlayers: 4,
   maxPlayers: 4,
-  defaultOptions: { nil: 'nil', target: 500, partner: 'auto' }, // partner: the host's partner (a player id), or 'auto'
+  defaultOptions: { nil: 'nil', target: 500, partner: 'auto', ten200: 'off' }, // partner: the host's partner (a player id), or 'auto'
 };
 
 const cardId = (c) => `${c.r}${c.s}`;
@@ -44,6 +46,7 @@ function create(playerIds, options = {}) {
   delete opts.partner;
   if (!['none', 'nil', 'blind'].includes(opts.nil)) opts.nil = 'nil';
   opts.target = [250, 300, 500].includes(Number(opts.target)) ? Number(opts.target) : 500;
+  opts.ten200 = opts.ten200 === 'on' ? 'on' : 'off';
   const order = [...playerIds];
   const state = {
     type: 'spades',
@@ -210,12 +213,13 @@ function scoreHand(state) {
     }
     // Contract: 10 per trick bid if made, minus 10 per trick bid if not.
     let contractPts = 0;
+    const big = state.opts.ten200 === 'on' && contract >= 10; // house rule: 10 for 200
     if (contract > 0) {
       if (made >= contract) {
-        contractPts = contract * 10;
+        contractPts = big ? 200 : contract * 10;
         bagsAdded += made - contract;
       } else {
-        contractPts = -contract * 10;
+        contractPts = big ? -200 : -contract * 10;
       }
     } else {
       bagsAdded += made; // both partners bid nil: any tricks are bags
@@ -229,7 +233,7 @@ function scoreHand(state) {
     points += bagPenalty;
     state.bags[t] = bags;
     state.score[t] += points;
-    result.teams.push({ contract, made, contractPts, bagPts, nils, bagsAdded, bagPenalty, points, total: state.score[t], bags });
+    result.teams.push({ contract, made, ten200: big, contractPts, bagPts, nils, bagsAdded, bagPenalty, points, total: state.score[t], bags });
   }
   return result;
 }

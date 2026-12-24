@@ -1482,3 +1482,5 @@ button.mc-store { cursor: pointer; }
 .scorecard tr.names td { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; font-size: 0.85rem; background: #efe7d4; padding-top: 6px; padding-bottom: 6px; border-top: 2px solid #e0d8c4; }
 .scorecard tr.names td:first-child { background: #efe7d4; }
 .scorecard tr.names td.cur { background: #fff1d6; }
+.bid-buttons .btn.picked { background: #fdd835; color: #222; box-shadow: 0 0 0 3px rgba(253,216,53,0.45); transform: scale(1.08); }
+.sp-confirm { display: block; margin: 10px auto 2px; min-width: 220px; }

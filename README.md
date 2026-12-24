@@ -24,6 +24,8 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
 - **Spades**: exactly 4 players in two partnerships. Partners sit across from each other, and teams are picked at random when the game starts.
   - 13 cards each. Spades are always trump, and you must follow suit if you can.
   - Spades can't be led until one has been played on another suit, unless you hold only spades.
+  - Bidding: tap a number (or Nil), then tap **✔ Confirm bid** — a mis-tap doesn't lock in the wrong bid.
+  - House rule **10 for 200** (host option, off by default): a team that bids 10 or more together scores 200 if it makes it (plus bags) and loses 200 if it doesn't.
   - Your team's bid is both partners' bids added together. Make it for 10 points per trick bid. Miss it and you lose 10 per trick bid.
   - Each extra trick (a "bag") is +1 point, but every 10 bags costs 100 points.
   - Host options in the lobby:

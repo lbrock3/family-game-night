@@ -875,6 +875,7 @@
         h('div', { class: 'field' }, h('label', null, isHost ? 'Your partner' : `${hostName}'s partner`), partnerSel),
         h('div', { class: 'field' }, h('label', null, 'Nil bids'), nilSel),
         h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
+        h('div', { class: 'field' }, h('label', null, 'House rule: 10 for 200'), (() => { const sel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { ten200: e.target.value } }) }, h('option', { value: 'off' }, 'Off'), h('option', { value: 'on' }, 'On — bid 10+ as a team: +200 / −200')); sel.value = room.options.ten200 === 'on' ? 'on' : 'off'; return sel; })()),
         h('div', { class: 'wait-note' }, `${teamNote} Partners sit across from each other. 10 bags = −100. A team at −200 loses.`));
     }
     if (room.gameType === 'uno') {
@@ -1859,7 +1860,7 @@
           o.nil === 'none' ? 'Every bid must be at least 1.' : 'Nil: bid that you’ll take no tricks at all (+100 if you do it, −100 if not).',
           o.nil === 'blind' ? 'Blind nil: before looking at your cards, bid nil for ±200.' : null].filter(Boolean)],
         ['Playing', ['Follow the suit that was led if you can.', 'Spades always win over other suits. You can’t lead a spade until one has been played on another suit.']],
-        ['Scoring', ['Make your team’s bid: 10 points per trick bid, +1 for each extra trick.', 'Miss it: lose 10 points per trick bid.', 'Extra tricks are “bags” — every 10 bags costs 100 points.', 'A team that drops to −200 loses.']],
+        ['Scoring', ['Make your team’s bid: 10 points per trick bid, +1 for each extra trick.', 'Miss it: lose 10 points per trick bid.', o.ten200 === 'on' ? '10 for 200 (house rule): if your team bids 10 or more together, making it scores 200 (plus bags) and missing it loses 200.' : null, 'Extra tricks are “bags” — every 10 bags costs 100 points.', 'A team that drops to −200 loses.'].filter(Boolean)],
       ];
       case 'ohhell': return [
         ['Goal', ['Bid exactly how many tricks you’ll take each hand — no more, no less.']],
@@ -4780,6 +4781,7 @@
     return t === g.myTeam ? `Us (${names})` : `Them (${names})`;
   }
 
+  const spBid = { key: null, pick: null };
   function renderSpades() {
     const g = game;
     const playing = g.order.includes(me);
@@ -4835,13 +4837,21 @@
           g.myTurn ? h('button', { class: 'btn danger', onclick: () => { if (confirm('Bid BLIND NIL without looking? +200 if you take no tricks, −200 if you take any.')) act({ type: 'bid', bid: 0, blind: true }); } }, '🙈 Bid blind nil') : null),
         h('div', { class: 'bid-note' }, g.myTurn ? 'Blind nil (±200) is only possible before you look.' : 'You can look now, or wait — blind nil (±200) is only possible before you look.'));
     } else if (g.phase === 'bidding' && g.myTurn) {
+      // Tap a number, then confirm it — so a slip of the finger doesn't lock in the wrong bid
       const partnerBid = g.bids[g.partner];
+      const handKey = `${g.dealer}|${g.score.join()}|${g.bags.join()}`;
+      if (spBid.key !== handKey) { spBid.key = handKey; spBid.pick = null; }
+      const pick = spBid.pick;
+      const choose = (b) => { spBid.pick = b; render(); };
+      const teamTotal = pick != null && pick > 0 && partnerBid > 0 ? pick + partnerBid : null;
       bidPanel = h('div', { class: 'bid-panel' },
         h('h3', null, 'How many tricks will you take?'),
         h('div', { class: 'bid-buttons' },
-          g.opts.nil !== 'none' ? h('button', { class: 'btn danger', title: '+100 if you take no tricks, −100 if you take any', onclick: () => act({ type: 'bid', bid: 0 }) }, 'Nil') : null,
-          Array.from({ length: 13 }, (_, i) => i + 1).map((b) => h('button', { class: 'btn primary', onclick: () => act({ type: 'bid', bid: b }) }, String(b)))),
-        h('div', { class: 'bid-note' }, partnerBid === null ? "Your partner hasn't bid yet." : `Your partner bid ${partnerBid === 0 ? (g.blind[g.partner] ? 'blind nil' : 'nil') : partnerBid}.`));
+          g.opts.nil !== 'none' ? h('button', { class: `btn danger ${pick === 0 ? 'picked' : ''}`, title: '+100 if you take no tricks, −100 if you take any', onclick: () => choose(0) }, 'Nil') : null,
+          Array.from({ length: 13 }, (_, i) => i + 1).map((b) => h('button', { class: `btn ${pick === b ? 'picked' : 'primary'}`, onclick: () => choose(b) }, String(b)))),
+        pick != null ? h('button', { class: 'btn primary big sp-confirm', onclick: () => { spBid.pick = null; act({ type: 'bid', bid: pick }); } }, pick === 0 ? '✔ Confirm bid: Nil' : `✔ Confirm bid: ${pick}`) : h('div', { class: 'bid-note' }, 'Tap a number, then confirm.'),
+        h('div', { class: 'bid-note' }, (partnerBid === null ? "Your partner hasn't bid yet." : `Your partner bid ${partnerBid === 0 ? (g.blind[g.partner] ? 'blind nil' : 'nil') : partnerBid}.`)
+          + (teamTotal != null ? ` Team bid: ${teamTotal}${g.opts.ten200 === 'on' && teamTotal >= 10 ? ' — 10 for 200!' : ''}` : '')));
     }
 
     // My hand
@@ -4887,7 +4897,7 @@
       return h('tr', null,
         h('td', { style: { color: TEAM_COLORS[t], fontWeight: 800 } }, teamName(g, t)),
         h('td', null, r.contract ? `${r.made} of ${r.contract}` : '—'),
-        h('td', { class: r.contract && r.made < r.contract ? 'miss-cell' : 'made-cell' }, r.contract ? `${r.contractPts > 0 ? '+' : ''}${r.contractPts}` : '—'),
+        h('td', { class: r.contract && r.made < r.contract ? 'miss-cell' : 'made-cell' }, r.contract ? `${r.contractPts > 0 ? '+' : ''}${r.contractPts}${r.ten200 ? ' (10 for 200)' : ''}` : '—'),
         h('td', null, nilText || '—'),
         h('td', null, `+${r.bagsAdded}${r.bagPenalty ? ' (−100 for 10 bags!)' : ''}`),
         h('td', null, h('b', null, `${r.points > 0 ? '+' : ''}${r.points}`)),
