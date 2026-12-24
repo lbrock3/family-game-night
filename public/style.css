@@ -1473,3 +1473,9 @@ button.mc-store { cursor: pointer; }
   .seats.oh-many .catch-btn { font-size: 0.72rem; padding: 4px 6px; margin-top: 4px; white-space: normal; }
   .seats.oh-many .uno-flag { font-size: 0.72rem; }
 }
+/* Yahtzee with 9+ players: the scorecard scrolls sideways, box names pinned on the left */
+.scorecard-wrap.wide { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+.scorecard-wrap.wide .scorecard thead th { position: static; box-shadow: inset 0 -2px 0 #e0d8c4; }
+.scorecard-wrap.wide .scorecard td:first-child, .scorecard-wrap.wide .scorecard th:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 2px 0 4px -2px rgba(0,0,0,0.25); }
+.scorecard-wrap.wide .scorecard th, .scorecard-wrap.wide .scorecard td { min-width: 2.8em; }
+.scorecard-wrap.wide .scorecard .yz-name { max-width: 5em; }

@@ -1030,6 +1030,7 @@
     return el;
   }
 
+  const yzScroll = { left: 0, turn: null };
   function renderYahtzee() {
     const g = game;
     const rolled = g.rollsLeft < 3;
@@ -1066,34 +1067,37 @@
       g.log.length ? h('div', { class: 'log' }, [...g.log].reverse().slice(0, 5).map((l) =>
         h('div', null, `${nameOf(l.pid)} scored ${l.pts} in ${CAT_LABEL[l.cat]}${l.note}`))) : null);
 
-    // Scorecard
+    // Scorecard: your own column comes first (right next to the box names), then everyone
+    // else in turn order after you, so you never have to hunt for yourself.
+    const mi = g.order.indexOf(me);
+    const cols = mi < 0 ? g.order : [...g.order.slice(mi), ...g.order.slice(0, mi)];
     const thead = h('thead', null, h('tr', null, h('th', null, ''),
-      g.order.map((id) => h('th', { class: id === g.current && !g.finished ? 'cur' : '', style: { color: player(id).color }, title: nameOf(id) }, h('span', { class: 'yz-name' }, nameOf(id))))));
+      cols.map((id) => h('th', { class: id === g.current && !g.finished ? 'cur' : '', style: { color: player(id).color }, title: nameOf(id) }, h('span', { class: 'yz-name' }, nameOf(id))))));
     const tbody = h('tbody');
     for (const [key, label, hintText] of YZ_ROWS) {
       if (key === '_upper') {
         tbody.appendChild(h('tr', { class: 'sub' }, h('td', null, 'Upper total'),
-          g.order.map((id) => h('td', null, `${g.totals[id].upper}`, h('span', { class: 'cat-hint' }, g.totals[id].upper >= 63 ? '✓ bonus' : `${63 - g.totals[id].upper} to go`)))));
+          cols.map((id) => h('td', null, `${g.totals[id].upper}`, h('span', { class: 'cat-hint' }, g.totals[id].upper >= 63 ? '✓ bonus' : `${63 - g.totals[id].upper} to go`)))));
         continue;
       }
       if (key === '_bonus') {
         tbody.appendChild(h('tr', { class: 'sub' }, h('td', null, 'Bonus', h('span', { class: 'cat-hint' }, '35 if upper ≥ 63')),
-          g.order.map((id) => h('td', null, String(g.totals[id].upperBonus)))));
+          cols.map((id) => h('td', null, String(g.totals[id].upperBonus)))));
         continue;
       }
       if (key === '_ybonus') {
         tbody.appendChild(h('tr', { class: 'sub' }, h('td', null, 'Yahtzee bonus', h('span', { class: 'cat-hint' }, '+100 each')),
-          g.order.map((id) => h('td', null, String(g.totals[id].yahtzeeBonus)))));
+          cols.map((id) => h('td', null, String(g.totals[id].yahtzeeBonus)))));
         continue;
       }
       if (key === '_total') {
         tbody.appendChild(h('tr', { class: 'total' }, h('td', null, 'TOTAL'),
-          g.order.map((id) => h('td', null, String(g.totals[id].total)))));
+          cols.map((id) => h('td', null, String(g.totals[id].total)))));
         continue;
       }
       tbody.appendChild(h('tr', null,
         h('td', null, h('span', { class: 'cat-name' }, label), h('span', { class: 'cat-hint' }, hintText)),
-        g.order.map((id) => {
+        cols.map((id) => {
           const val = g.scores[id][key];
           const isCur = id === g.current && !g.finished;
           if (val !== undefined) return h('td', { class: isCur ? 'cur' : '' }, h('span', { class: 'scored' }, String(val)));
@@ -1113,7 +1117,27 @@
           return h('td', { class: isCur ? 'cur' : '' }, '');
         })));
     }
-    const card = h('div', { class: 'scorecard-wrap' }, h('table', { class: `scorecard ${g.order.length >= 6 ? 'many' : ''}` }, thead, tbody));
+    // With 9 or more players the card is too wide to fit, so it scrolls sideways (the box
+    // names stay pinned on the left). It keeps its place between updates and slides to
+    // show whoever's turn it is.
+    const wide = g.order.length > 8;
+    const card = h('div', { class: `scorecard-wrap ${wide ? 'wide' : ''}` }, h('table', { class: `scorecard ${g.order.length >= 6 ? 'many' : ''}` }, thead, tbody));
+    if (wide) {
+      card.addEventListener('scroll', () => { yzScroll.left = card.scrollLeft; }, { passive: true });
+      requestAnimationFrame(() => {
+        card.scrollLeft = yzScroll.left;
+        if (yzScroll.turn !== g.current && !g.finished) {
+          yzScroll.turn = g.current;
+          const th = thead.querySelector('th.cur');
+          const first = thead.querySelector('th');
+          if (th && first) {
+            const left = th.offsetLeft - first.offsetWidth;
+            const right = th.offsetLeft + th.offsetWidth;
+            if (left < card.scrollLeft || right > card.scrollLeft + card.clientWidth) card.scrollTo({ left: Math.max(0, left - 8), behavior: 'smooth' });
+          }
+        }
+      });
+    }
 
     const wrap = h('div', null);
     if (!g.order.includes(me)) wrap.appendChild(h('div', { class: 'spectator-note', style: { maxWidth: '1150px', margin: '0 auto 14px' } }, "You joined mid-game — you're watching this one and will play in the next."));
