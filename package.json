@@ -21,7 +21,8 @@
     "test:balderdash": "node test/balderdash.js",
     "test:pictionary": "node test/pictionary.js",
     "test:oregon": "node test/oregon.js",
-    "test:spades": "node test/spades.js"
+    "test:spades": "node test/spades.js",
+    "test:uno": "node test/uno.js"
   },
   "engines": {
     "node": ">=18"

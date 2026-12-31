@@ -879,8 +879,21 @@
         h('div', { class: 'wait-note' }, `${teamNote} Partners sit across from each other. 10 bags = −100. A team at −200 loses.`));
     }
     if (room.gameType === 'uno') {
+      const o = room.options;
+      const big = room.players.length >= 9;
+      const set = (k) => (e) => send('setGame', { options: { [k]: e.target.value } });
+      const hSel = h('select', { disabled: !isHost, onchange: set('hand') },
+        h('option', { value: 'auto' }, `Automatic — ${big ? '5 cards (9+ players)' : '7 cards (5 with 9+ players)'}`),
+        h('option', { value: '7' }, '7 cards'), h('option', { value: '5' }, '5 cards (quicker)'), h('option', { value: '4' }, '4 cards (quickest)'));
+      hSel.value = ['7', '5', '4'].includes(String(o.hand)) ? String(o.hand) : 'auto';
+      const dSel = h('select', { disabled: !isHost, onchange: set('doubles') },
+        h('option', { value: 'auto' }, `Automatic — ${big ? 'on (9+ players)' : 'off (on with 9+ players)'}`),
+        h('option', { value: 'on' }, 'On — play matching numbers together'), h('option', { value: 'off' }, 'Off'));
+      dSel.value = ['on', 'off'].includes(o.doubles) ? o.doubles : 'auto';
       options = h('div', { class: 'options-row' },
-        h('div', { class: 'wait-note' }, 'House rules: no stacking · draw until you can play · press UNO at one card or get caught (+2) · Wild +4 anytime · first to empty their hand wins the round.'));
+        h('div', { class: 'field' }, h('label', null, 'Starting cards'), hSel),
+        h('div', { class: 'field' }, h('label', null, 'Play doubles'), dSel),
+        h('div', { class: 'wait-note' }, 'House rules: no stacking · draw until you can play · press UNO at one card or get caught (+2) · Wild +4 anytime · first to empty their hand wins the round. Fewer starting cards and doubles make big games go faster.'));
     }
     const need = GAME_INFO[room.gameType].min;
     const max = GAME_INFO[room.gameType].max;
@@ -1338,6 +1351,7 @@
 
   // ---------- Uno ----------
   let unoPendingWild = null; // card id waiting for a color choice
+  let unoDoubles = null; // { first, extra: [ids] } while choosing doubles
   const UNO_COLOR = { R: 'Red', Y: 'Yellow', G: 'Green', B: 'Blue' };
   const UNO_LABEL = { skip: '⊘', reverse: '⇄', draw2: '+2', wild: '★', wild4: '+4' };
   const UNO_NAME = { skip: 'Skip', reverse: 'Reverse', draw2: 'Draw Two', wild: 'Wild', wild4: 'Wild Draw Four' };
@@ -1435,6 +1449,9 @@
             cls: `${active ? (can ? 'ok' : 'no') : ''} ${c.id === g.drawnId ? 'just-drawn' : ''}`,
             onclick: active && can ? () => {
               if (c.color === 'W') { unoPendingWild = c.id; render(); return; }
+              // Doubles: if you hold more cards with this number, offer to play them too
+              const same = g.doubles && !g.drawnId && /^[0-9]$/.test(c.value) ? g.hand.filter((x) => x.id !== c.id && x.value === c.value) : [];
+              if (same.length) { unoDoubles = { first: c.id, extra: [] }; render(); return; }
               act({ type: 'play', card: c.id });
             } : undefined,
           });
@@ -1447,6 +1464,32 @@
       msg ? h('div', { class: 'table-msg' }, msg) : null, log, handZone);
     const wrap = h('div', { class: 'oh' }, info, table);
 
+    if (unoDoubles && g.myTurn && g.hand) {
+      const first = g.hand.find((x) => x.id === unoDoubles.first);
+      const same = first ? g.hand.filter((x) => x.id !== first.id && x.value === first.value) : [];
+      if (!first || !same.length) unoDoubles = null;
+      else {
+        const picked = unoDoubles.extra;
+        const order = [first, ...picked.map((id) => g.hand.find((x) => x.id === id)).filter(Boolean)];
+        const topCard = order[order.length - 1];
+        const close = () => { unoDoubles = null; render(); };
+        wrap.appendChild(h('div', { class: 'overlay', onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+          h('div', { class: 'modal uno-doubles' },
+            h('h2', null, `Play more ${first.value}s?`),
+            h('p', null, `You have ${same.length} more ${first.value}${same.length > 1 ? 's' : ''}. Tap the ones to play too — the last one you tap ends up on top and sets the color.`),
+            h('div', { class: 'hand uno-hand' }, [first, ...same].map((c) => {
+              const i = c.id === first.id ? 0 : picked.indexOf(c.id) + 1;
+              return h('div', { class: 'uno-dbl-pick' }, unoCard(c, {
+                cls: c.id === first.id || picked.includes(c.id) ? 'ok' : 'no',
+                onclick: c.id === first.id ? undefined : () => { unoDoubles.extra = picked.includes(c.id) ? picked.filter((x) => x !== c.id) : [...picked, c.id]; render(); },
+              }), i > 0 || c.id === first.id ? h('div', { class: 'uno-dbl-n' }, c.id === first.id ? '1st' : `${i + 1}${['', '', 'nd', 'rd'][i + 1] || 'th'}`) : null);
+            })),
+            h('div', { class: 'modal-actions' },
+              h('button', { class: 'btn', onclick: close }, 'Cancel'),
+              h('button', { class: 'btn primary', onclick: () => { const also = [...picked]; unoDoubles = null; act({ type: 'play', card: first.id, also }); } },
+                picked.length ? `Play ${picked.length + 1} cards (${({ R: 'Red', Y: 'Yellow', G: 'Green', B: 'Blue' })[topCard.color]} on top)` : 'Play just this one')))));
+      }
+    }
     if (unoPendingWild) {
       wrap.appendChild(colorPicker('Pick a color', (col) => {
         const id = unoPendingWild; unoPendingWild = null;
@@ -1728,6 +1771,15 @@
           h('span', { class: 'wait-note' }, `Waiting for ${player(room.hostId).name} to pick the next game…`))));
   }
 
+  // Uno speed-ups: from the game in play if there is one, otherwise from the lobby options
+  function unoDoublesOn(o) {
+    if (game && game.type === 'uno') return !!game.doubles;
+    return o.doubles === 'on' || (o.doubles !== 'off' && !!room && room.players.length >= 9);
+  }
+  function unoHandSize(o) {
+    if (game && game.type === 'uno') return game.handSize || 7;
+    return ['7', '5', '4'].includes(String(o.hand)) ? Number(o.hand) : (room && room.players.length >= 9 ? 5 : 7);
+  }
   function rulesFor(type, o = {}) {
     switch (type) {
       case 'yahtzee': return [
@@ -1747,7 +1799,9 @@
         ['Your turn', ['Play a card that matches the color, number or symbol on the pile (bright cards are playable).', 'Wild cards can always be played — then pick the color.', 'Can’t play? Tap the deck to draw a card. If it doesn’t match, tap again — keep drawing one at a time until you get a card you can play, then play it or keep it.']],
         ['Action cards', ['Skip ⊘: the next player misses a turn.', 'Reverse ⇄: changes direction.', '+2: the next player draws 2 and misses a turn (no stacking).', 'Wild +4: pick a color; the next player draws 4 and misses a turn. Can be played anytime.']],
         ['UNO!', ['When you’re down to one card, press the red UNO! button.', 'If you forget, anyone can press Catch! and you draw 2.']],
-      ];
+        unoDoublesOn(o) ? ['Doubles', ['You can play two or more number cards with the same number at once (like two 7s). The first must match the pile; the last one you pick goes on top and sets the color.']] : null,
+        unoHandSize(o) !== 7 ? ['Starting hand', [`Everyone starts with ${unoHandSize(o)} cards to keep the game moving.`]] : null,
+      ].filter(Boolean);
       case 'pictionary': return [
         ['Goal', [o.mode === 'teams' ? 'Get your team to guess what you’re drawing. A right answer is a point for your team. The team with more points wins.' : 'Guess other people’s drawings fast, and draw well so they guess yours. Most points wins.']],
         ['Drawing', ['When it’s your turn, pick one of three words. Then draw it! No letters, numbers or spelling it out.', 'Pick a color and a brush size. The eraser, Undo and Clear are there if you need them. A mouse, a finger or a pen all work.', 'Stuck? “Give up” ends your turn.']],

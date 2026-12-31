@@ -9,6 +9,10 @@
 // - No 7-0 swapping, no jump-in.
 // - Wild Draw Four may be played at any time.
 // - First player to empty their hand wins the round. Round wins are tallied.
+// Host options to speed up big games (both 'auto' by default = on with 9 or more players):
+// - hand: starting cards — 'auto' (5 with 9+ players, else 7) | 7 | 5 | 4
+// - doubles: play several number cards with the same number at once — 'auto' | 'on' | 'off'.
+//   The first one must match; the last one ends on top and sets the color.
 
 const COLORS = ['R', 'Y', 'G', 'B'];
 const COLOR_NAME = { R: 'Red', Y: 'Yellow', G: 'Green', B: 'Blue' };
@@ -19,7 +23,7 @@ const meta = {
   name: 'Uno',
   minPlayers: 2,
   maxPlayers: 15,
-  defaultOptions: {},
+  defaultOptions: { hand: 'auto', doubles: 'auto' },
 };
 
 const { shuffle, randInt } = require('./rng');
@@ -42,13 +46,18 @@ function newDeck(decks = 1) {
 const isWild = (c) => c.color === 'W';
 const cardName = (c) => (isWild(c) ? VALUE_NAME[c.value] : `${COLOR_NAME[c.color]} ${VALUE_NAME[c.value] || c.value}`);
 
-function create(playerIds) {
+function create(playerIds, options = {}) {
   const order = [...playerIds];
+  const opts = {
+    hand: ['7', '5', '4'].includes(String(options.hand)) ? Number(options.hand) : 'auto',
+    doubles: ['on', 'off'].includes(options.doubles) ? options.doubles : 'auto',
+  };
   const wins = {};
   order.forEach((id) => { wins[id] = 0; });
   const state = {
     type: 'uno',
     order,
+    opts,
     wins,
     round: 0,
     dealer: randInt(order.length),
@@ -97,6 +106,17 @@ function say(state, text) {
   if (state.log.length > 6) state.log.shift();
 }
 
+const BIG = 9; // players at which the speed-ups switch on by themselves
+function handSize(state) {
+  const h = state.opts ? state.opts.hand : 'auto';
+  return h === 'auto' ? (state.order.length >= BIG ? 5 : 7) : h;
+}
+function doublesOn(state) {
+  const d = state.opts ? state.opts.doubles : 'auto';
+  return d === 'auto' ? state.order.length >= BIG : d === 'on';
+}
+const isNumber = (c) => /^[0-9]$/.test(c.value);
+
 function deal(state) {
   const n = state.order.length;
   state.round += 1;
@@ -105,7 +125,8 @@ function deal(state) {
   state.hands = {};
   state.unoCalled = {};
   state.order.forEach((id) => { state.hands[id] = []; state.unoCalled[id] = false; });
-  for (let k = 0; k < 7; k++) {
+  const cards = handSize(state);
+  for (let k = 0; k < cards; k++) {
     for (let p = 1; p <= n; p++) state.hands[state.order[(state.dealer + p) % n]].push(state.deck.pop());
   }
   // Flip the starting card; a Wild Draw Four goes back into the deck.
@@ -126,7 +147,7 @@ function deal(state) {
   state.roundWinner = null;
   state.reshuffled = false;
   state.turn = step(state, state.dealer);
-  say(state, `Round ${state.round}: ${state.order.length} players, 7 cards each.`);
+  say(state, `Round ${state.round}: ${state.order.length} players, ${cards} cards each.`);
   // Starting-card effects (official rules)
   const fp = state.order[state.turn];
   if (first.value === 'skip') {
@@ -212,12 +233,28 @@ function handle(state, pid, action) {
         return { error: state.drawnId ? 'You can only play the card you just drew.' : "That card doesn't match." };
       }
       if (isWild(card) && !COLORS.includes(action.color)) return { error: 'Pick a color for your Wild.' };
+      // Doubles: more cards with the same number, played on top in the order given
+      const extraIds = Array.isArray(action.also) ? [...new Set(action.also.map(String))].filter((x) => x !== card.id) : [];
+      const extras = [];
+      if (extraIds.length) {
+        if (!doublesOn(state)) return { error: 'Playing doubles is turned off.' };
+        if (state.drawnId) return { error: 'You can only play the card you just drew.' };
+        if (!isNumber(card)) return { error: 'Only number cards can be played together.' };
+        for (const x of extraIds) {
+          const c = hand.find((h) => h.id === x);
+          if (!c) return { error: "You don't have that card." };
+          if (c.value !== card.value) return { error: 'Cards played together must have the same number.' };
+          extras.push(c);
+        }
+      }
       closeCatchWindow(state, pid);
-      hand.splice(idx, 1);
-      state.discard.push(card);
-      state.color = isWild(card) ? action.color : card.color;
+      for (const c of [card, ...extras]) { hand.splice(hand.findIndex((h) => h.id === c.id), 1); state.discard.push(c); }
+      const last = extras.length ? extras[extras.length - 1] : card;
+      state.color = isWild(card) ? action.color : last.color;
       const who = nameOf(state, pid);
-      let msg = `${who} played ${cardName(card)}${isWild(card) ? ` → ${COLOR_NAME[state.color]}` : ''}.`;
+      let msg = extras.length
+        ? `${who} played ${extras.length + 1} ${card.value}s at once — ${COLOR_NAME[state.color]} on top.`
+        : `${who} played ${cardName(card)}${isWild(card) ? ` → ${COLOR_NAME[state.color]}` : ''}.`;
 
       // UNO check
       if (hand.length === 1 && !state.unoCalled[pid]) state.vulnerable = pid;
@@ -305,7 +342,11 @@ function handle(state, pid, action) {
       if (state.phase !== 'playing' && state.phase !== 'chooseColor') return { error: 'Not now.' };
       const hand = state.hands[pid];
       const myTurn = state.order[state.turn] === pid;
-      if (hand.length === 1 || (hand.length === 2 && myTurn)) {
+      const viaDoubles = myTurn && doublesOn(state) && state.phase === 'playing' && (() => {
+        const can = new Set(playable(state, pid));
+        return hand.some((c) => can.has(c.id) && isNumber(c) && hand.filter((x) => x.value === c.value).length === hand.length - 1);
+      })();
+      if (hand.length === 1 || (hand.length === 2 && myTurn) || viaDoubles) {
         if (state.unoCalled[pid]) return { ok: true };
         state.unoCalled[pid] = true;
         if (state.vulnerable === pid) state.vulnerable = null;
@@ -347,10 +388,17 @@ function view(state, pid) {
   let canUno = false;
   if (myHand && (state.phase === 'playing' || state.phase === 'chooseColor') && !state.unoCalled[pid]) {
     canUno = myHand.length === 1 || (myHand.length === 2 && current === pid);
+    // With doubles you can go from several cards to one in a single play, so you may say UNO first
+    if (!canUno && current === pid && doublesOn(state) && state.phase === 'playing') {
+      const can = new Set(playable(state, pid));
+      canUno = myHand.some((c) => can.has(c.id) && isNumber(c) && myHand.filter((x) => x.value === c.value).length === myHand.length - 1);
+    }
   }
   return {
     type: 'uno',
     order: state.order,
+    handSize: handSize(state),
+    doubles: doublesOn(state),
     round: state.round,
     phase: state.phase,
     current,

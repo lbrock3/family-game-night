@@ -66,7 +66,19 @@ function decide(view, level, me) {
   if (view.playable.length) {
     const card = choosePlay(view, level, me);
     const rest = view.hand.filter((c) => c.id !== card.id);
-    return { type: 'play', card: card.id, color: isWild(card) ? (level === 'easy' ? COLORS[Math.floor(Math.random() * 4)] : bestColor(rest, level)) : undefined };
+    // Doubles: play the other cards with the same number too, ending on the color we hold most
+    let also;
+    if (view.doubles && !view.drawnId && /^[0-9]$/.test(card.value) && level !== 'easy') {
+      let same = rest.filter((c) => c.value === card.value);
+      if (rest.length - same.length === 1) same = same.slice(1); // don't end up on one card without saying UNO
+      if (same.length) {
+        const left = rest.filter((c) => !same.includes(c));
+        const want = bestColor(left.length ? left : rest, level);
+        same.sort((a, b) => (a.color === want) - (b.color === want));
+        also = same.map((c) => c.id);
+      }
+    }
+    return { type: 'play', card: card.id, also, color: isWild(card) ? (level === 'easy' ? COLORS[Math.floor(Math.random() * 4)] : bestColor(rest, level)) : undefined };
   }
   if (view.drawnId) return { type: 'pass' };
   return view.drawCount ? { type: 'draw', _wait: 550 } : { type: 'draw' };
