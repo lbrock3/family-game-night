@@ -5,6 +5,7 @@ No accounts: everyone types a name and a 4-letter room code (or opens the invite
 
 - **Yahtzee**: 1–15 players. Standard rules: 3 rolls a turn, upper bonus (35 at 63+), +100 Yahtzee bonuses, official joker rules.
 - **Oh Hell**: 3–12 players. Same rules as cardgames.io: hands go 10 → 1 → 10 (with more players the biggest hand is smaller so the deck goes around: 7 cards for 7 players, 6 for 8, 5 for 9–10, 4 for 11–12) (or "down only" / "up only" for a shorter game). Trump is the card turned up after the deal. The dealer bids last and can't make the bids add up to the number of tricks. You must follow suit. You get 1 point per trick, plus 10 if you hit your bid exactly.
+- **Flip 7**: 2–15 players, the push-your-luck card game. Hit to take a card or Stay to bank your points; a number you already have busts you, and 7 different numbers is a Flip 7 (+15, round over). Full 94-card deck with Freeze, Flip Three, Second Chance, +2…+10 and ×2. On your turn it shows your chance of busting. Host chooses the target (100/150/200/300). Bots welcome.
 - **Uno**: 2–15 players, standard 108-card deck (two decks shuffled together with 11 or more players), 7 cards each (host option: 7, 5 or 4; automatic = 5 with 9+ players). Optional **doubles**: play several number cards with the same number at once (automatic = on with 9+ players), with our house rules:
   - No stacking: a +2 or +4 makes the next player draw and lose their turn.
   - If you can't play (or don't want to), you draw until you get a card you can play. You can play that card or keep it and pass.
@@ -299,6 +300,7 @@ games/mancala.js   Mancala rules (summary at the top of the file)
 games/boggle.js    Boggle rules, dice, word checking and the board solver (summary at the top of the file)
 games/risk.js      Risk rules, setup, cards and ways to win (summary at the top of the file)
 games/risk/maps.js the Risk maps: territories, continents, bonuses and borders
+games/flip7.js     Flip 7 rules (summary at the top)
 games/oregon.js    The Oregon Trail (co-op) rules, two travel modes (summary at the top); games/oregon/trail.js has the stops, distances and prices
 public/oregon-art.js  The Oregon Trail's Apple II-style pictures (drawn in code)
 games/wumpus.js    Hunt the Wumpus (co-op) rules, cave and options (summary at the top of the file)

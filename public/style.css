@@ -1487,3 +1487,54 @@ button.mc-store { cursor: pointer; }
 .uno-doubles .uno-hand { justify-content: center; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
 .uno-dbl-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .uno-dbl-n { font-weight: 800; font-size: 0.85rem; background: #fdd835; color: #222; border-radius: 10px; padding: 1px 8px; }
+
+/* ---------- Flip 7 ---------- */
+.f7-table { display: grid; gap: 8px; margin: 10px 0; }
+.f7-row { background: var(--card); border-radius: 14px; padding: 8px 10px; border: 2px solid transparent; }
+.f7-row.me { border-color: rgba(255,255,255,0.18); }
+.f7-row.turn { border-color: #fdd835; box-shadow: 0 0 0 3px rgba(253,216,53,0.25); }
+.f7-row.out { opacity: 0.72; }
+.f7-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.f7-who .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.f7-pts { margin-left: auto; font-size: 0.9rem; opacity: 0.9; }
+.f7-status { font-size: 0.78rem; font-weight: 800; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,0.12); }
+.f7-status.bust { background: #c62828; color: #fff; }
+.f7-status.flip7 { background: #fdd835; color: #222; }
+.f7-status.frozen { background: #0288d1; color: #fff; }
+.f7-cards { display: flex; flex-wrap: wrap; gap: 5px; min-height: 40px; align-items: center; }
+.f7-card { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 44px; padding: 0 6px; border-radius: 8px; font-weight: 800; font-size: 1.15rem; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.45); box-shadow: 0 2px 4px rgba(0,0,0,0.35); border: 2px solid #fff; }
+.f7-card.mod { background: #2e7d32; }
+.f7-card.act { color: #14233b; text-shadow: none; }
+.f7-card.dupe { outline: 3px solid #ff1744; animation: f7shake 0.4s 2; }
+.f7-card.big { min-width: 56px; height: 72px; font-size: 1.7rem; padding: 0 12px; }
+.f7-card.act.big { font-size: 1.05rem; }
+.f7-empty { opacity: 0.5; }
+.f7-second { font-size: 1.1rem; }
+.f7-last { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; border-radius: 14px; background: rgba(0,0,0,0.2); font-size: 1.05rem; }
+.f7-last.bust { background: rgba(198,40,40,0.35); }
+.f7-last.flip7 { background: rgba(253,216,53,0.35); }
+.f7-last.saved { background: rgba(229,115,115,0.3); }
+.f7-targets { display: grid; gap: 8px; margin-top: 8px; }
+.f7-round { display: grid; gap: 3px; margin: 8px 0; }
+.f7-turn .bid-buttons .btn { flex: 1 1 160px; }
+@keyframes f7shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+.f7-row { color: #1d2330; }
+.f7-row .f7-who b { color: #1d2330; }
+.f7-pts { color: #3a4152; }
+.f7-pts b { color: #1d2330; }
+.f7-row .tag { background: #2f365a; color: #fff; }
+.f7-status.stayed { background: #e0d8c4; color: #1d2330; }
+.f7-panel { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 -4px 18px rgba(0,0,0,0.35); }
+@media (max-width: 600px) {
+  .f7-row { padding: 6px 8px; }
+  .f7-card { min-width: 30px; height: 38px; font-size: 1rem; }
+  .f7-last { padding: 6px; }
+  .f7-last .f7-card.big { min-width: 44px; height: 56px; font-size: 1.4rem; }
+}
+.f7-panel { background: #1c2238; border: 2px solid rgba(255,255,255,0.12); }
+@media (max-width: 600px) {
+  .f7-last .f7-card.act.big { font-size: 0.95rem; height: 48px; }
+  .f7-turn h3 { font-size: 1rem; margin: 0 0 6px; }
+  .f7-turn .bid-buttons .btn.big { padding: 10px 12px; font-size: 1rem; }
+}
+.f7-mine { justify-content: center; min-height: 0; margin-bottom: 8px; }

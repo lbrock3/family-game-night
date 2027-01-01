@@ -69,6 +69,7 @@ const plan = [
   ['ohhell', 12, 6, { mode: 'updown' }],
   ['uno', 4, 10, {}],
   ['uno', 15, 3, {}],
+  ['flip7', 4, 60, {}],
   ['wahoo', 4, 60, { passing: 'noPassOwn', marbles: 4 }],
   ['spades', 4, 60, { nil: 'nil', target: 300 }],
   ['spades', 4, 20, { nil: 'blind', target: 500, ten200: 'on' }],

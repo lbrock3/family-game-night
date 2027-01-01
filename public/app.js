@@ -137,6 +137,7 @@
     if (g.type === 'risk') return !!g.myTurn;
     if (g.type === 'wumpus') return !!g.myTurn && g.opts.turns === 'order';
     if (g.type === 'oregon') return g.phase !== 'event' && g.waiting.includes(me);
+    if (g.type === 'flip7') return !!(g.myTurn || g.mustChoose);
     if (g.type === 'boggle') return g.phase === 'play' && !g.iAmDone;
     if (g.type === 'chess' && ((g.undoRequest && g.undoRequest.by !== me) || (g.drawOffer && g.drawOffer !== me))) return true;
     return !!g.myTurn;
@@ -328,6 +329,7 @@
       else if (game.type === 'wumpus') main.appendChild(renderWumpus());
       else if (game.type === 'risk') main.appendChild(renderRisk());
       else if (game.type === 'oregon') main.appendChild(renderOregon());
+      else if (game.type === 'flip7') main.appendChild(renderFlip7());
     } catch (e) {
       reportError(e, `drawing ${game ? game.type : 'lobby'}`);
       main.appendChild(h('div', { class: 'draw-error' }, h('h3', null, '😬 This screen hit a problem'),
@@ -510,7 +512,7 @@
   }
 
   const GAME_GROUPS = [
-    ['🃏 Card games', ['uno', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
+    ['🃏 Card games', ['uno', 'flip7', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
     ['♟️ Board & strategy', ['chess', 'risk', 'wahoo', 'mancala']],
     ['🎲 Dice & dominoes', ['yahtzee', 'mexicantrain']],
     ['🔤 Word & party games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
@@ -528,6 +530,7 @@
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
     risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 4 maps. 2–6 players, bots welcome.' },
+    flip7: { emoji: '7️⃣', title: 'Flip 7', min: 2, max: 15, desc: 'Push your luck: flip cards for points, but a repeat number busts you. Get 7 different numbers for a bonus. 2–15 players.' },
     oregon: { emoji: '🐂', title: 'The Oregon Trail', min: 1, max: 6, desc: 'Lead a wagon from Missouri to Oregon in 1848, Apple II style. Buy supplies, ford rivers, hunt, and keep your family healthy. Co-op: share one wagon or travel as a wagon train. 1–6 players, bots welcome.' },
     wumpus: { emoji: '👹', title: 'Hunt the Wumpus', min: 1, max: 6, desc: 'Explore a dark cave together. Dodge pits and bats, follow the smell, and shoot the Wumpus before it gets you. Co-op: the whole team wins or loses. 1–6 players, bots welcome.' },
     boggle: { emoji: '🔠', title: 'Boggle', min: 1, max: 8, desc: 'Shake the letter dice and find as many words as you can before time runs out. Everyone plays at once. 1–8 players, bots welcome.' },
@@ -877,6 +880,12 @@
         h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
         h('div', { class: 'field' }, h('label', null, 'House rule: 10 for 200'), (() => { const sel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { ten200: e.target.value } }) }, h('option', { value: 'off' }, 'Off'), h('option', { value: 'on' }, 'On — bid 10+ as a team: +200 / −200')); sel.value = room.options.ten200 === 'on' ? 'on' : 'off'; return sel; })()),
         h('div', { class: 'wait-note' }, `${teamNote} Partners sit across from each other. 10 bags = −100. A team at −200 loses.`));
+    }
+    if (room.gameType === 'flip7') {
+      const tSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { target: Number(e.target.value) } }) }, [100, 150, 200, 300].map((n) => h('option', { value: String(n) }, n === 200 ? '200 points (standard)' : `${n} points${n < 200 ? ' (shorter)' : ' (longer)'}`)));
+      tSel.value = String(room.options.target || 200);
+      options = h('div', { class: 'options-row' }, h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
+        h('div', { class: 'wait-note' }, 'Push your luck! Take cards for points, but a number you already have busts you. 7 different numbers = Flip 7 (+15). Bots welcome.'));
     }
     if (room.gameType === 'uno') {
       const o = room.options;
@@ -1793,6 +1802,13 @@
         ['Rules', ['Landing exactly on someone else’s marble sends it back to their base.', 'You can never land on your own marble.',
           o.passing === 'passAny' ? 'You can jump over any marble.' : o.passing === 'noPassOthers' ? 'You can jump over your own marbles, but not anyone else’s.' : 'You can’t jump over your own marbles (you can jump other players’).',
           'You need the exact number to move into your home row.']],
+      ];
+      case 'flip7': return [
+        ['Goal', [`Be the first to ${o.target || 200} points. Scores are added up after each round.`]],
+        ['The deck', ['Numbers 0–12: there’s one 1, two 2s, three 3s… up to twelve 12s (and one 0).', 'Action cards: Freeze, Flip Three and Second Chance (3 of each).', 'Bonus cards: +2, +4, +6, +8, +10 and ×2.']],
+        ['Your turn', ['Hit to take another card, or Stay to keep your points and sit out the rest of the round.', 'If you get a number you already have, you bust and score 0 this round.', 'Get 7 different numbers and you Flip 7: +15 points, and the round ends for everyone.']],
+        ['Action cards', ['Whoever draws one picks a player still in the round to get it — it can be yourself.', '🧊 Freeze: that player must stay now and keeps their points.', '🔁 Flip Three: that player must take the next three cards, one at a time. A Freeze or Flip Three in those three is dealt with afterwards.', '🛟 Second Chance: keep it. The next time you’d bust, the repeat card and the Second Chance are thrown away instead, and your turn ends. You can only hold one — a second one goes to another player.']],
+        ['Scoring', ['Add up your numbers, double them with ×2, then add any +2…+10 cards, and +15 for a Flip 7.', 'The deck isn’t reshuffled between rounds — only when it runs out — so keep an eye on what’s left. The game shows your chance of busting on your turn.']],
       ];
       case 'uno': return [
         ['Goal', ['Be the first to play all your cards.']],
@@ -3407,6 +3423,99 @@
     );
     const sideBottom = h('div', { class: 'wp-side wp-side2' }, h('div', { class: 'wp-log' }, g.log.map((l) => h('div', null, l))), team);
     return h('div', { class: 'oh' }, info, h('div', { class: 'wq-game' }, h('div', { class: 'wp-mapwrap' }, svg, legend), side, sideBottom));
+  }
+
+  // ---------- Flip 7 ----------
+  // Number cards get their own bright colors; Freeze, Flip Three and Second Chance are
+  // action cards; +2…+10 and ×2 are bonus cards.
+  const F7_COLORS = ['#9e9e9e', '#8d6e63', '#ef5350', '#ff7043', '#ffa726', '#fdd835', '#9ccc65', '#26a69a', '#29b6f6', '#5c6bc0', '#ab47bc', '#ec407a', '#7e57c2'];
+  const F7_ACTION = { freeze: ['🧊', 'Freeze', '#4fc3f7'], flip3: ['🔁', 'Flip Three', '#ffb74d'], second: ['🛟', 'Second Chance', '#e57373'] };
+  let f7LastSeen = 0;
+  function f7Num(v, extra = '') { return h('span', { class: `f7-card num ${extra}`, style: { background: F7_COLORS[v] } }, String(v)); }
+  function f7Mod(t) { return h('span', { class: 'f7-card mod' }, t); }
+  function f7Status(s) {
+    return s.status === 'bust' ? h('span', { class: 'f7-status bust' }, '💥 Bust') : s.flip7 ? h('span', { class: 'f7-status flip7' }, '🎉 Flip 7!')
+      : s.status === 'frozen' ? h('span', { class: 'f7-status frozen' }, '🧊 Frozen') : s.status === 'stayed' ? h('span', { class: 'f7-status stayed' }, '✋ Stayed') : null;
+  }
+  function renderFlip7() {
+    const g = game;
+    const meIn = g.order.includes(me);
+    const P = g.pending;
+    // A little sound for news
+    if (g.last && g.last.n !== f7LastSeen) {
+      if (f7LastSeen && soundOn) { if (g.last.what === 'bust') mcSound('capture', true); else if (g.last.what === 'flip7') chime(); else mcSound('seed', true); }
+      f7LastSeen = g.last.n;
+    }
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Round', h('b', null, String(g.round))),
+      h('div', { class: 'info-pill' }, 'First to', h('b', null, String(g.target))),
+      h('div', { class: 'info-pill' }, 'Cards left', h('b', null, String(g.deckCount))),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    // What just happened
+    let banner = null;
+    if (g.last && g.phase !== 'roundEnd' && g.phase !== 'finished') {
+      const L = g.last;
+      const card = L.kind === 'num' ? f7Num(L.value, 'big') : L.kind === 'action' ? h('span', { class: 'f7-card act big', style: { background: F7_ACTION[L.value][2] } }, `${F7_ACTION[L.value][0]} ${F7_ACTION[L.value][1]}`) : h('span', { class: 'f7-card mod big' }, L.text);
+      banner = h('div', { class: `f7-last ${L.what || ''}` }, h('span', null, `${L.pid === me ? 'You' : nameOf(L.pid)} ${L.pid === me ? 'drew' : 'drew'}`), card,
+        L.what === 'bust' ? h('b', null, 'Bust!') : L.what === 'flip7' ? h('b', null, 'FLIP 7!') : L.what === 'saved' ? h('b', null, 'Saved by Second Chance!') : null);
+    }
+
+    // Everyone's row
+    const rows = g.order.map((id) => {
+      const s = g.seats[id];
+      const isTurn = g.phase === 'play' && g.turn === id && !P;
+      return h('div', { class: `f7-row ${id === me ? 'me' : ''} ${isTurn ? 'turn' : ''} ${s.status !== 'in' ? 'out' : ''}` },
+        h('div', { class: 'f7-who' },
+          h('span', { class: 'dot', style: { background: player(id).color } }),
+          h('b', null, id === me ? 'You' : nameOf(id)),
+          id === g.dealer ? h('span', { class: 'tag' }, 'Dealer') : null,
+          s.second ? h('span', { class: 'f7-second', title: 'Has a Second Chance' }, '🛟') : null,
+          f7Status(s),
+          h('span', { class: 'f7-pts' }, h('b', null, String(s.score)), ' this round · ', String(g.totals[id]), ' total')),
+        h('div', { class: 'f7-cards' },
+          [...s.nums].sort((a, b) => a - b).map((v, i, arr) => f7Num(v, s.status === 'bust' && arr.indexOf(v) !== i ? 'dupe' : '')),
+          s.mods.map(f7Mod),
+          !s.nums.length && !s.mods.length ? h('span', { class: 'f7-empty' }, '—') : null));
+    });
+
+    // What I can do
+    let panel = null;
+    if (g.finished) {
+      panel = h('div', { class: 'bid-panel f7-panel' }, h('h3', null, g.winners && g.winners.length ? `🏆 ${g.winners.map((id) => (id === me ? 'You' : nameOf(id))).join(' & ')} win${g.winners.length > 1 || g.winners[0] === me ? '' : 's'}!` : 'Game over'));
+    } else if (g.phase === 'roundEnd') {
+      const last = g.history[g.history.length - 1];
+      panel = h('div', { class: 'bid-panel f7-panel' },
+        h('h3', null, last && last.flip7 ? `🎉 ${last.flip7 === me ? 'You' : nameOf(last.flip7)} flipped 7!` : `Round ${g.round} is over`),
+        h('div', { class: 'f7-round' }, g.order.map((id) => h('div', null, `${id === me ? 'You' : nameOf(id)}: `, h('b', null, `+${last ? last.scores[id] : 0}`), ` → ${g.totals[id]}`))),
+        meIn ? h('button', { class: 'btn primary big', onclick: () => act({ type: 'next' }) }, 'Next round ▶') : null);
+    } else if (P && g.mustChoose) {
+      const [emo, name] = F7_ACTION[P.kind];
+      const what = P.kind === 'freeze' ? 'They stop now and keep their points.' : P.kind === 'flip3' ? 'They must take the next three cards.' : 'It saves them from one bust.';
+      panel = h('div', { class: 'bid-panel f7-panel' },
+        h('h3', null, `${emo} You drew ${name}! Who gets it?`),
+        h('div', { class: 'bid-note' }, what),
+        h('div', { class: 'f7-targets' }, P.options.map((id) => h('button', { class: `btn ${id === me ? '' : 'primary'} big`, onclick: () => act({ type: 'target', to: id }) },
+          `${id === me ? 'Me' : nameOf(id)} (${g.seats[id].score} pts, ${g.seats[id].nums.length} cards)`))));
+    } else if (P) {
+      panel = h('div', { class: 'bid-panel f7-panel' }, h('div', { class: 'bid-note' }, `${F7_ACTION[P.kind][0]} ${nameOf(P.by)} is choosing who gets the ${F7_ACTION[P.kind][1]}…`));
+    } else if (g.myTurn) {
+      const s = g.seats[me];
+      const dupes = s.nums.reduce((a, v) => a + (g.unseen[v] || 0), 0);
+      const risk = s.second ? 0 : g.unseen.total ? Math.round((dupes / g.unseen.total) * 100) : 0;
+      panel = h('div', { class: 'bid-panel f7-panel f7-turn' },
+        h('h3', null, `Your turn — you have ${s.score} points`),
+        s.nums.length || s.mods.length ? h('div', { class: 'f7-cards f7-mine' }, [...s.nums].sort((a, b) => a - b).map((v) => f7Num(v)), s.mods.map(f7Mod), s.second ? h('span', { class: 'f7-second' }, '🛟') : null) : null,
+        h('div', { class: 'bid-buttons' },
+          h('button', { class: 'btn primary big', onclick: () => act({ type: 'hit' }) }, '🃏 Hit (take a card)'),
+          h('button', { class: 'btn big', disabled: s.status !== 'in', onclick: () => act({ type: 'stay' }) }, `✋ Stay (keep ${s.score})`)),
+        h('div', { class: 'bid-note' }, s.second ? '🛟 Your Second Chance will save you from one bust.' : s.nums.length ? `Chance the next card busts you: about ${risk}%` : 'No risk yet — you have no numbers.'));
+    } else if (g.turn) {
+      panel = h('div', { class: 'bid-panel f7-panel' }, h('div', { class: 'bid-note' }, `Waiting for ${nameOf(g.turn)}…`));
+    }
+
+    const log = h('div', { class: 'log f7-log' }, g.log.slice(-6).map((l) => h('div', null, l)));
+    return h('div', { class: 'oh f7' }, info, banner, h('div', { class: 'f7-table' }, rows), panel, log);
   }
 
   // ---------- The Oregon Trail ----------

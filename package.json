@@ -22,7 +22,8 @@
     "test:pictionary": "node test/pictionary.js",
     "test:oregon": "node test/oregon.js",
     "test:spades": "node test/spades.js",
-    "test:uno": "node test/uno.js"
+    "test:uno": "node test/uno.js",
+    "test:flip7": "node test/flip7.js"
   },
   "engines": {
     "node": ">=18"

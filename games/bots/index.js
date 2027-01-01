@@ -18,6 +18,7 @@ const STRATEGIES = {
   boggle: require('./boggle'),
   wumpus: require('./wumpus'),
   oregon: require('./oregon'),
+  flip7: require('./flip7'),
   risk: require('./risk'),
 };
 
