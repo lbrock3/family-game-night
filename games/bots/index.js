@@ -19,6 +19,7 @@ const STRATEGIES = {
   wumpus: require('./wumpus'),
   oregon: require('./oregon'),
   flip7: require('./flip7'),
+  mao: require('./mao'),
   risk: require('./risk'),
 };
 

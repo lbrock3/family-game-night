@@ -138,6 +138,7 @@
     if (g.type === 'wumpus') return !!g.myTurn && g.opts.turns === 'order';
     if (g.type === 'oregon') return g.phase !== 'event' && g.waiting.includes(me);
     if (g.type === 'flip7') return !!(g.myTurn || g.mustChoose);
+    if (g.type === 'mao') return !!(g.myTurn || g.mustPick);
     if (g.type === 'boggle') return g.phase === 'play' && !g.iAmDone;
     if (g.type === 'chess' && ((g.undoRequest && g.undoRequest.by !== me) || (g.drawOffer && g.drawOffer !== me))) return true;
     return !!g.myTurn;
@@ -330,6 +331,7 @@
       else if (game.type === 'risk') main.appendChild(renderRisk());
       else if (game.type === 'oregon') main.appendChild(renderOregon());
       else if (game.type === 'flip7') main.appendChild(renderFlip7());
+      else if (game.type === 'mao') main.appendChild(renderMao());
     } catch (e) {
       reportError(e, `drawing ${game ? game.type : 'lobby'}`);
       main.appendChild(h('div', { class: 'draw-error' }, h('h3', null, '😬 This screen hit a problem'),
@@ -512,7 +514,7 @@
   }
 
   const GAME_GROUPS = [
-    ['🃏 Card games', ['uno', 'flip7', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
+    ['🃏 Card games', ['uno', 'flip7', 'mao', 'hearts', 'spades', 'ohhell', 'rummy', 'president', 'spite', 'holdem']],
     ['♟️ Board & strategy', ['chess', 'risk', 'wahoo', 'mancala']],
     ['🎲 Dice & dominoes', ['yahtzee', 'mexicantrain']],
     ['🔤 Word & party games', ['jacktionary', 'boggle', 'taboo', 'balderdash', 'pictionary']],
@@ -530,6 +532,7 @@
     pictionary: { emoji: '🎨', title: 'Pictionary', min: 3, max: 12, desc: 'Draw the word, and everyone guesses — or play in teams. Works with a mouse, a finger or a pen. People only.' },
     balderdash: { emoji: '📖', title: 'Balderdash', min: 3, max: 10, desc: 'Make up a believable definition for a strange real word, then try to spot the real one. People only.' },
     risk: { emoji: '🌍', title: 'Risk', min: 2, max: 6, desc: 'Build armies, roll dice and conquer territories. Classic world domination, or a faster game with missions, capitals or a round limit. 4 maps. 2–6 players, bots welcome.' },
+    mao: { emoji: '🤫', title: 'Mao', min: 3, max: 10, desc: 'The card game with secret rules. Nobody tells you the rules — you learn them from penalties. Win a round and you add a secret rule. 3–10 players.' },
     flip7: { emoji: '7️⃣', title: 'Flip 7', min: 2, max: 15, desc: 'Push your luck: flip cards for points, but a repeat number busts you. Get 7 different numbers for a bonus. 2–15 players.' },
     oregon: { emoji: '🐂', title: 'The Oregon Trail', min: 1, max: 6, desc: 'Lead a wagon from Missouri to Oregon in 1848, Apple II style. Buy supplies, ford rivers, hunt, and keep your family healthy. Co-op: share one wagon or travel as a wagon train. 1–6 players, bots welcome.' },
     wumpus: { emoji: '👹', title: 'Hunt the Wumpus', min: 1, max: 6, desc: 'Explore a dark cave together. Dodge pits and bats, follow the smell, and shoot the Wumpus before it gets you. Co-op: the whole team wins or loses. 1–6 players, bots welcome.' },
@@ -886,6 +889,12 @@
       tSel.value = String(room.options.target || 200);
       options = h('div', { class: 'options-row' }, h('div', { class: 'field' }, h('label', null, 'Play to'), tSel),
         h('div', { class: 'wait-note' }, 'Push your luck! Take cards for points, but a number you already have busts you. 7 different numbers = Flip 7 (+15). Bots welcome.'));
+    }
+    if (room.gameType === 'mao') {
+      const rSel = h('select', { disabled: !isHost, onchange: (e) => send('setGame', { options: { rounds: Number(e.target.value) } }) }, [3, 5, 7].map((n) => h('option', { value: String(n) }, `${n} rounds${n === 5 ? ' (standard)' : n === 3 ? ' (shorter)' : ' (longer)'}`)));
+      rSel.value = String(room.options.rounds || 5);
+      options = h('div', { class: 'options-row' }, h('div', { class: 'field' }, h('label', null, 'Game length'), rSel),
+        h('div', { class: 'wait-note' }, 'The only rule anyone is told: match the suit or number. The rest are secret — you learn them from penalties. Each round’s winner adds a new secret rule. Bots welcome (they learn too).'));
     }
     if (room.gameType === 'uno') {
       const o = room.options;
@@ -1809,6 +1818,13 @@
         ['Your turn', ['Hit to take another card, or Stay to keep your points and sit out the rest of the round.', 'If you get a number you already have, you bust and score 0 this round.', 'Get 7 different numbers and you Flip 7: +15 points, and the round ends for everyone.']],
         ['Action cards', ['Whoever draws one picks a player still in the round to get it — it can be yourself.', '🧊 Freeze: that player must stay now and keeps their points.', '🔁 Flip Three: that player must take the next three cards, one at a time. A Freeze or Flip Three in those three is dealt with afterwards.', '🛟 Second Chance: keep it. The next time you’d bust, the repeat card and the Second Chance are thrown away instead, and your turn ends. You can only hold one — a second one goes to another player.']],
         ['Scoring', ['Add up your numbers, double them with ×2, then add any +2…+10 cards, and +15 for a Flip 7.', 'The deck isn’t reshuffled between rounds — only when it runs out — so keep an eye on what’s left. The game shows your chance of busting on your turn.']],
+      ];
+      case 'mao': return [
+        ['The first rule of Mao', ['Nobody will tell you the rules. That’s the game! You learn them by breaking them and getting penalty cards.']],
+        ['What you are told', ['Play a card that matches the suit or the number of the top card — or draw a card.', 'Be the first to get rid of all your cards to win the round.']],
+        ['Saying things', ['Some cards need you to say something when you play them. To “say” something, tap the phrase buttons before you tap your card. Everyone hears what you say.', 'Saying things you didn’t need to is a penalty too (“Talking”).']],
+        ['Penalties', ['Break a rule and you get a penalty card with a short hint — “Bad card”, “Failure to say the right thing” or “Talking” — but never the rule itself.', 'A bad card goes back into your hand and your turn is over.', 'If you get a penalty on your last card, you haven’t won yet!']],
+        ['New rules', ['Whoever wins a round secretly adds a new rule from a list — and the game makes everyone follow it. You can always see the rules you made.', `After ${o.rounds || 5} rounds, whoever won the most rounds wins, and all the rules are shown.`]],
       ];
       case 'uno': return [
         ['Goal', ['Be the first to play all your cards.']],
@@ -3516,6 +3532,77 @@
 
     const log = h('div', { class: 'log f7-log' }, g.log.slice(-6).map((l) => h('div', null, l)));
     return h('div', { class: 'oh f7' }, info, banner, h('div', { class: 'f7-table' }, rows), panel, log);
+  }
+
+  // ---------- Mao ----------
+  // Tap phrases to "say" them, then tap a card to play it. Penalties come with a short hint.
+  let maoSay = new Set();
+  let maoLastSeen = 0;
+  function renderMao() {
+    const g = game;
+    const meIn = g.order.includes(me);
+    if (g.last && g.last.n !== maoLastSeen) {
+      if (maoLastSeen && soundOn) { if (g.last.hints.length) mcSound('capture', true); else mcSound('seed', true); }
+      maoLastSeen = g.last.n;
+    }
+    if (!g.myTurn && maoSay.size) maoSay = new Set();
+    const info = h('div', { class: 'oh-info' },
+      h('div', { class: 'info-pill' }, 'Round', h('b', null, `${g.round} / ${g.rounds}`)),
+      h('div', { class: 'info-pill' }, 'Secret rules', h('b', null, g.finished ? String(g.ruleCount) : '🤫 ?')),
+      h('div', { class: 'info-pill' }, 'Deck', h('b', null, String(g.deckCount))),
+      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '8px' } }, hostBar()));
+
+    // What just happened
+    let banner = null;
+    if (g.last) {
+      const L = g.last;
+      const who = L.pid === me ? 'You' : nameOf(L.pid);
+      banner = h('div', { class: `mao-last ${L.hints.length ? 'pen' : ''}` },
+        h('div', { class: 'mao-did' }, h('b', null, who), L.drew ? ' drew a card' : L.bad ? ' tried' : ' played', L.card ? cardEl(L.card, { small: true }) : null,
+          L.said.length ? h('span', { class: 'mao-said' }, L.said.map((w) => `“${w}”`).join(' ')) : null),
+        L.hints.length ? h('div', { class: 'mao-pen' }, `⚠️ Penalt${L.hints.length > 1 ? 'ies' : 'y'}: ${L.hints.join(', ')} (+${L.hints.length} card${L.hints.length > 1 ? 's' : ''}${L.bad ? ', card taken back' : ''})`) : null);
+    }
+
+    // The table: pile and players
+    const seats = h('div', { class: 'mao-seats' }, g.order.map((id) => h('div', { class: `mao-seat ${g.turn === id ? 'turn' : ''} ${id === me ? 'me' : ''}` },
+      h('span', { class: 'dot', style: { background: player(id).color } }),
+      h('b', null, id === me ? 'You' : nameOf(id)),
+      h('span', { class: 'mao-n' }, `🂠 ${g.counts[id]}`),
+      g.wins[id] ? h('span', { class: 'mao-w' }, `🏆 ${g.wins[id]}`) : null)));
+    const pile = g.top ? h('div', { class: 'mao-pile' }, cardEl(g.top), h('div', { class: 'mao-dir' }, g.dir === 1 ? '↻' : '↺')) : null;
+
+    let panel = null;
+    if (g.finished) {
+      panel = h('div', { class: 'bid-panel mao-panel' },
+        h('h3', null, g.winners && g.winners.length ? `🏆 ${g.winners.map((id) => (id === me ? 'You' : nameOf(id))).join(' & ')} win${g.winners.length > 1 || g.winners[0] === me ? '' : 's'}!` : 'Game over'),
+        h('div', { class: 'bid-note' }, 'Here were all the secret rules:'),
+        h('ol', { class: 'mao-rules' }, (g.allRules || []).map((r) => h('li', null, r.text, h('span', { class: 'mao-by' }, r.by ? ` — ${r.by === me ? 'your rule' : `${nameOf(r.by)}’s rule`} (round ${r.round})` : ' — from the start')))));
+    } else if (g.phase === 'newRule') {
+      if (g.mustPick) {
+        const groups = {};
+        for (const c of g.choices) (groups[c.group] = groups[c.group] || []).push(c);
+        panel = h('div', { class: 'bid-panel mao-panel' },
+          h('h3', null, '🎉 You won the round! Add a secret rule'),
+          h('div', { class: 'bid-note' }, 'Only you will know it. The game will hand out penalties for it from now on.'),
+          Object.entries(groups).map(([gname, list]) => h('div', { class: 'mao-group' }, h('div', { class: 'mao-gname' }, gname),
+            list.map((c) => h('button', { class: 'btn mao-choice', onclick: () => { if (confirm(`Add this secret rule?\n\n${c.text}`)) act({ type: 'pickRule', id: c.id }); } }, c.text)))));
+      } else panel = h('div', { class: 'bid-panel mao-panel' }, h('h3', null, `🎉 ${nameOf(g.chooser)} won the round`), h('div', { class: 'bid-note' }, `🤫 ${nameOf(g.chooser)} is making up a secret rule…`));
+    } else if (meIn) {
+      const phrases = h('div', { class: 'mao-phrases' }, g.phrases.map((w) => h('button', {
+        class: `mao-phrase ${maoSay.has(w) ? 'on' : ''}`, disabled: !g.myTurn,
+        onclick: () => { if (maoSay.has(w)) maoSay.delete(w); else maoSay.add(w); render(); },
+      }, w)));
+      const say = () => [...maoSay];
+      const hand = h('div', { class: 'hand mao-hand' }, g.hand.map((c) => cardEl(c, g.myTurn ? { onclick: () => { const s = say(); maoSay = new Set(); act({ type: 'play', card: c.id, say: s }); } } : { cls: 'dim' })));
+      panel = h('div', { class: 'bid-panel mao-panel' },
+        h('div', { class: 'mao-head' }, g.top && g.myTurn ? cardEl(g.top, { small: true }) : null, h('h3', null, g.myTurn ? 'Your turn — play on this card' : `Waiting for ${nameOf(g.turn)}…`)),
+        g.myTurn ? h('div', { class: 'bid-note' }, maoSay.size ? `You'll say: ${say().map((w) => `“${w}”`).join(' ')} — now tap a card` : 'Tap phrases to say them (if you think you need to), then tap a card.') : null,
+        phrases, hand,
+        g.myTurn ? h('button', { class: 'btn big', onclick: () => { const s = say(); maoSay = new Set(); act({ type: 'draw', say: s }); } }, '🂠 Draw a card') : null);
+    }
+    const mine = g.myRules.length && !g.finished ? h('div', { class: 'mao-mine' }, h('b', null, '🤫 Your secret rules: '), g.myRules.join(' · ')) : null;
+    const log = h('div', { class: 'log f7-log' }, g.log.slice(-6).map((l) => h('div', null, l)));
+    return h('div', { class: 'oh mao' }, info, banner, h('div', { class: 'mao-table' }, pile, seats), mine, panel, log);
   }
 
   // ---------- The Oregon Trail ----------

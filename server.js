@@ -34,6 +34,7 @@ const GAMES = {
   wumpus: require('./games/wumpus'),
   oregon: require('./games/oregon'),
   flip7: require('./games/flip7'),
+  mao: require('./games/mao'),
   risk: require('./games/risk'),
 };
 const MAX_ROOM = 15;

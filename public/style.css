@@ -1538,3 +1538,37 @@ button.mc-store { cursor: pointer; }
   .f7-turn .bid-buttons .btn.big { padding: 10px 12px; font-size: 1rem; }
 }
 .f7-mine { justify-content: center; min-height: 0; margin-bottom: 8px; }
+/* Mao */
+.mao-last { padding: 8px 10px; border-radius: 14px; background: rgba(0,0,0,0.2); margin: 8px 0; text-align: center; }
+.mao-last.pen { background: rgba(198,40,40,0.3); }
+.mao-did { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.mao-said { font-style: italic; color: #ffe082; }
+.mao-pen { font-weight: 800; color: #ffcdd2; margin-top: 4px; }
+.mao-table { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0; }
+.mao-pile { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mao-dir { font-size: 1.6rem; opacity: 0.8; }
+.mao-seats { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; align-content: flex-start; }
+.mao-seat { display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,0.08); border: 2px solid transparent; }
+.mao-seat.turn { border-color: #fdd835; box-shadow: 0 0 0 3px rgba(253,216,53,0.22); }
+.mao-seat .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.mao-n, .mao-w { font-size: 0.85rem; opacity: 0.9; }
+.mao-panel { background: #1c2238; border: 2px solid rgba(255,255,255,0.12); box-shadow: 0 -4px 18px rgba(0,0,0,0.35); }
+.mao-phrases { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.mao-phrase { font: inherit; font-size: 0.82rem; padding: 4px 9px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); color: inherit; cursor: pointer; }
+.mao-phrase.on { background: #fdd835; color: #222; border-color: #fdd835; font-weight: 800; }
+.mao-phrase:disabled { opacity: 0.45; cursor: default; }
+.mao-hand { flex-wrap: wrap; justify-content: center; margin: 6px 0; }
+.mao-hand .card.dim { opacity: 0.7; }
+.mao-mine { font-size: 0.9rem; padding: 6px 10px; border-radius: 10px; background: rgba(253,216,53,0.12); margin: 6px 0; }
+.mao-group { margin-top: 8px; }
+.mao-gname { font-weight: 800; opacity: 0.8; margin-bottom: 4px; }
+.mao-choice { display: block; width: 100%; text-align: left; margin: 4px 0; white-space: normal; }
+.mao-rules { text-align: left; margin: 6px 0 0 18px; padding: 0; }
+.mao-by { opacity: 0.7; font-size: 0.88rem; }
+@media (max-width: 600px) {
+  .mao-table { gap: 8px; }
+  .mao-seat { padding: 4px 8px; font-size: 0.9rem; }
+  .mao-phrase { font-size: 0.76rem; padding: 3px 8px; }
+}
+.mao-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.mao-head h3 { margin: 0; }

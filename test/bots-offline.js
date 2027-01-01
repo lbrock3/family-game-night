@@ -12,6 +12,7 @@ function play(type, levels, options = {}, { rounds = 0 } = {}) {
   const ids = levels.map((_, k) => `p${k}`);
   const g = mod.create(ids, options);
   g.names = Object.fromEntries(ids.map((id) => [id, id]));
+  g.botIds = [...ids];
   const levelOf = (id) => levels[Number(id.slice(1))];
   const roundWins = [];
   let steps = 0;
@@ -70,6 +71,7 @@ const plan = [
   ['uno', 4, 10, {}],
   ['uno', 15, 3, {}],
   ['flip7', 4, 60, {}],
+  ['mao', 5, 60, {}],
   ['wahoo', 4, 60, { passing: 'noPassOwn', marbles: 4 }],
   ['spades', 4, 60, { nil: 'nil', target: 300 }],
   ['spades', 4, 20, { nil: 'blind', target: 500, ten200: 'on' }],
