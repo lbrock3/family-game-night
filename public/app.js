@@ -3511,14 +3511,8 @@
 
     // What I can do
     let panel = null;
-    if (g.finished) {
-      panel = h('div', { class: 'bid-panel f7-panel' }, h('h3', null, g.winners && g.winners.length ? `🏆 ${g.winners.map((id) => (id === me ? 'You' : nameOf(id))).join(' & ')} win${g.winners.length > 1 || g.winners[0] === me ? '' : 's'}!` : 'Game over'));
-    } else if (g.phase === 'roundEnd') {
-      const last = g.history[g.history.length - 1];
-      panel = h('div', { class: 'bid-panel f7-panel' },
-        h('h3', null, last && last.flip7 ? `🎉 ${last.flip7 === me ? 'You' : nameOf(last.flip7)} flipped 7!` : `Round ${g.round} is over`),
-        h('div', { class: 'f7-round' }, g.order.map((id) => h('div', null, `${id === me ? 'You' : nameOf(id)}: `, h('b', null, `+${last ? last.scores[id] : 0}`), ` → ${g.totals[id]}`))),
-        meIn ? h('button', { class: 'btn primary big', onclick: () => act({ type: 'next' }) }, 'Next round ▶') : null);
+    if (g.finished || g.phase === 'roundEnd') {
+      panel = f7RoundPanel(g, meIn);
     } else if (P && g.mustChoose) {
       const [emo, name] = F7_ACTION[P.kind];
       const what = P.kind === 'freeze' ? 'They stop now and keep their points.' : P.kind === 'flip3' ? 'They must take the next three cards.' : 'It saves them from one bust.';
@@ -3620,6 +3614,29 @@
     return h('div', { class: 'oh mao' }, info, banner, h('div', { class: 'mao-table' }, pile, seats), mine, panel, log);
   }
 
+  // After each round: scores and Next round. At the end of the game the host chooses: play again or the lobby.
+  function f7RoundPanel(g, meIn) {
+    const nm = (id) => (id === me ? 'You' : nameOf(id));
+    const last = g.history[g.history.length - 1];
+    const amHost = room.hostId === me;
+    const hostName = player(room.hostId) ? player(room.hostId).name : 'the host';
+    const sign = (n) => `${n < 0 ? '' : '+'}${n}`;
+    const standings = [...g.order].sort((a, b) => g.totals[b] - g.totals[a]);
+    const scores = h('div', { class: 'f7-round' }, standings.map((id) => h('div', null, `${nm(id)}: `, h('b', null, sign(last ? last.scores[id] : 0)), ` → ${g.totals[id]}`)));
+    if (g.finished) {
+      return h('div', { class: 'bid-panel f7-panel' },
+        h('h3', null, g.winners && g.winners.length ? `🏆 ${g.winners.map(nm).join(' & ')} win${g.winners.length > 1 || g.winners[0] === me ? '' : 's'}!` : 'Game over'),
+        last ? h('div', { class: 'bid-note' }, `Final scores (last round → total):`) : null, scores,
+        amHost ? [h('div', { class: 'f7-ask' }, 'Play another game?'),
+          h('div', { class: 'bid-buttons' },
+            h('button', { class: 'btn primary big', onclick: () => send('playAgain') }, '🔁 Play again'),
+            h('button', { class: 'btn big', onclick: () => send('endGame') }, 'Back to lobby'))]
+          : h('div', { class: 'bid-note' }, `Waiting for ${hostName} to choose: play again or go back to the lobby…`));
+    }
+    const head = h('h3', null, last && last.flip7 ? `🎉 ${nm(last.flip7)} flipped 7!` : `Round ${g.round} is over`);
+    return h('div', { class: 'bid-panel f7-panel' }, head, scores, meIn ? h('button', { class: 'btn primary big', onclick: () => act({ type: 'next' }) }, 'Next round ▶') : null);
+  }
+
   // ---------- Flip 7: With a Vengeance ----------
   const F7V_ACTION = { jom: ['☝️', 'Just One More!', '#ffd54f', 'takes the next card, then must stay'], swap: ['🔀', 'Swap', '#81d4fa', ''], steal: ['🫳', 'Steal', '#ce93d8', ''],
     discard: ['🗑️', 'Discard', '#bcaaa4', ''], flip4: ['🔁', 'Flip Four!', '#ffb74d', 'must take the next four cards'] };
@@ -3687,14 +3704,8 @@
 
     let panel = null;
     const riskText = (p) => (p > 0 && p < 0.01 ? 'under 1%' : `about ${Math.round(p * 100)}%`);
-    if (g.finished) {
-      panel = h('div', { class: 'bid-panel f7-panel' }, h('h3', null, g.winners && g.winners.length ? `🏆 ${g.winners.map(nm).join(' & ')} win${g.winners.length > 1 || g.winners[0] === me ? '' : 's'}!` : 'Game over'));
-    } else if (g.phase === 'roundEnd') {
-      const last = g.history[g.history.length - 1];
-      panel = h('div', { class: 'bid-panel f7-panel' },
-        h('h3', null, last && last.flip7 ? `🎉 ${nm(last.flip7)} flipped 7!` : `Round ${g.round} is over`),
-        h('div', { class: 'f7-round' }, g.order.map((id) => h('div', null, `${nm(id)}: `, h('b', null, `${last && last.scores[id] < 0 ? '' : '+'}${last ? last.scores[id] : 0}`), ` → ${g.totals[id]}`))),
-        meIn ? h('button', { class: 'btn primary big', onclick: () => act({ type: 'next' }) }, 'Next round ▶') : null);
+    if (g.finished || g.phase === 'roundEnd') {
+      panel = f7RoundPanel(g, meIn);
     } else if (P && g.mustChoose) {
       const who = (id) => `${id === me ? 'Me' : nameOf(id)} (${g.seats[id].score} pts${g.seats[id].status === 'stayed' ? ', stayed' : g.seats[id].status === 'bust' ? ', bust' : ''})`;
       let body;

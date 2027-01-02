@@ -663,6 +663,26 @@ io.on('connection', (socket) => {
     broadcast(room);
   });
 
+  // Host only: start the same game again with the same players and options, without going
+  // back to the lobby (offered at the end of Flip 7).
+  on('playAgain', (_d, ack) => {
+    const { room, player } = getCtx(socket);
+    if (!room || !room.game) return reply(ack, { error: 'No game running.' });
+    if (player.id !== room.hostId) return reply(ack, { error: 'Only the host can start a new game.' });
+    if (!room.game.finished) return reply(ack, { error: 'The game is still going.' });
+    const old = room.game;
+    clearTimeout(room.turnTimer);
+    clearTimeout(room.botTimer); room.botTimer = null;
+    room.game = null;
+    room.claims = [];
+    forgetSave(room);
+    const err = startGame(room);
+    if (err) { room.game = old; return reply(ack, { error: err }); }
+    systemChat(room, `New game of ${GAMES[room.gameType].meta.name} started!`);
+    reply(ack, { ok: true });
+    broadcast(room);
+  });
+
   on('action', (action, ack) => {
     const { room, player } = getCtx(socket);
     if (!room || !room.game) return reply(ack, { error: 'No game running.' });
