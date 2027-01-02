@@ -24,7 +24,7 @@ const meta = {
   name: 'Flip 7',
   minPlayers: 2,
   maxPlayers: 15,
-  defaultOptions: { target: 200 },
+  defaultOptions: { target: 200, version: 'classic' },
 };
 
 const ACTIONS = ['freeze', 'flip3', 'second'];
@@ -371,11 +371,24 @@ function view(state, pid) {
 }
 // What's left in the deck (number cards by value, and the total) — what a careful card
 // counter at the table would know
+// (When the deck has just run out, the next card comes from the thrown-away cards, reshuffled.)
 function unseenCounts(state) {
-  const c = { total: state.deck.length };
+  const pile = state.deck.length ? state.deck : state.discard;
+  const c = { total: pile.length };
   for (let v = 0; v <= 12; v++) c[v] = 0;
-  for (const card of state.deck) if (card.kind === 'num') c[card.value] += 1;
+  for (const card of pile) if (card.kind === 'num') c[card.value] += 1;
   return c;
 }
 
-module.exports = { meta, create, handle, view, removePlayer, roundScore, newDeck, _startRound: startRound };
+// "With a Vengeance" (and its Brutal Mode) lives in flip7v.js; the Version option picks it.
+const V = require('./flip7v');
+const isV = (state) => !!(state && state.variant);
+module.exports = {
+  meta,
+  create: (ids, options = {}) => (['vengeance', 'brutal'].includes(options.version) ? V.create(ids, options) : create(ids, options)),
+  handle: (state, pid, action) => (isV(state) ? V.handle(state, pid, action) : handle(state, pid, action)),
+  view: (state, pid) => (isV(state) ? V.view(state, pid) : view(state, pid)),
+  removePlayer: (state, pid) => (isV(state) ? V.removePlayer(state, pid) : removePlayer(state, pid)),
+  roundScore, newDeck, _startRound: startRound,
+  classic: { create, handle, view, removePlayer },
+};

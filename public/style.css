@@ -1572,3 +1572,17 @@ button.mc-store { cursor: pointer; }
 }
 .mao-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .mao-head h3 { margin: 0; }
+/* Flip 7: With a Vengeance */
+.f7-card.minus { background: #c62828; }
+.f7-card.sp-zero { background: #263238; color: #fff; }
+.f7-card.sp-unlucky { background: #111; color: #ff5252; }
+.f7-card.sp-lucky { background: linear-gradient(135deg, #43a047, #fdd835); }
+.f7-card.face-down { filter: grayscale(0.8) brightness(0.7); }
+button.f7-card { cursor: pointer; font: inherit; font-weight: 800; }
+.f7-card.pick { outline: 3px solid #fdd835; box-shadow: 0 0 10px #fdd835; animation: f7glow 1s infinite alternate; }
+.f7-card.sel { outline: 4px solid #00e5ff; transform: translateY(-4px); }
+@keyframes f7glow { from { box-shadow: 0 0 4px #fdd835; } to { box-shadow: 0 0 14px #fdd835; } }
+.f7-status.zero { background: #263238; color: #fff; }
+.f7-last.unlucky { background: rgba(0,0,0,0.5); }
+.f7-last.lucky { background: rgba(67,160,71,0.35); }
+.bid-note.small { font-size: 0.85rem; opacity: 0.8; }

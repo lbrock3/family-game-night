@@ -1,7 +1,10 @@
 // Flip 7 bots. They weigh the chance of busting (from what's left in the deck) against the
 // points they stand to lose. Easy bots are reckless or timid at random; Hard bots also think
 // about the scoreboard when handing out Freeze and Flip Three.
+const V = require('./flip7v');
+
 function decide(view, level, me) {
+  if (view.variant) return V.decide(view, level, me);
   if (view.finished) return null;
   if (view.phase === 'roundEnd') return { type: 'next', _wait: 4500 };
   if (view.mustChoose && view.pending) return { type: 'target', to: chooseTarget(view, level, me), _wait: 900 };

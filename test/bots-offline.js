@@ -71,6 +71,8 @@ const plan = [
   ['uno', 4, 10, {}],
   ['uno', 15, 3, {}],
   ['flip7', 4, 60, {}],
+  ['flip7', 4, 60, { version: 'vengeance' }],
+  ['flip7', 4, 40, { version: 'brutal' }],
   ['mao', 5, 60, {}],
   ['wahoo', 4, 60, { passing: 'noPassOwn', marbles: 4 }],
   ['spades', 4, 60, { nil: 'nil', target: 300 }],
@@ -97,7 +99,7 @@ for (const [type, players, n0, options] of plan) {
   const r1 = match(type, 'normal', 'easy', players, n, options);
   const r2 = match(type, 'hard', 'normal', players, n, options);
   const r3 = match(type, 'hard', 'easy', players, n, options);
-  const label = `${type}${options.check ? ` (${options.check})` : ''}`.padEnd(24);
+  const label = `${type}${options.check ? ` (${options.check})` : ''}${options.version ? ` (${options.version})` : ''}`.padEnd(24);
   console.log(`${label} Normal beats Easy ${String(r1).padStart(3)}% · Hard beats Normal ${String(r2).padStart(3)}% · Hard beats Easy ${String(r3).padStart(3)}%   (${n} games each, ${((Date.now() - t) / 1000).toFixed(1)} s)`);
 }
 console.log(`\nEvery move was legal. (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
